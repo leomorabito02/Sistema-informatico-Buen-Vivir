@@ -6,7 +6,7 @@ require (
 	firebase.google.com/go/v4 v4.21.0
 	github.com/resend/resend-go/v4 v4.9.0
 	github.com/stretchr/testify v1.12.1
-	golang.org/x/oauth2 v0.36.0
+	golang.org/x/oauth2 v0.38.0
 	google.golang.org/api v0.292.0
 	google.golang.org/grpc v1.84.0
 	google.golang.org/protobuf v1.36.12
