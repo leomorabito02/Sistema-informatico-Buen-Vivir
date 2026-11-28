@@ -27,7 +27,7 @@ type AuditLog struct {
 	RecursoID string    `gorm:"column:recurso_id"`
 	Campos    string    `gorm:"column:campos"`
 	Resultado string    `gorm:"column:resultado;not null"`
-	IP        string    `gorm:"column:ip"`
+	IP        string    `gorm:"column:ip;type:text"`
 	Fecha     time.Time `gorm:"column:fecha;index;not null"`
 }
 
@@ -36,10 +36,11 @@ func (AuditLog) TableName() string { return "auditoria" }
 // TwofaChallengeRecord persists active 2FA challenges across stateless instances.
 type TwofaChallengeRecord struct {
 	Nonce       string    `gorm:"column:nonce;type:varchar(128);primaryKey"`
-	Email       string    `gorm:"column:email;type:varchar(255);index;not null"`
+	Email       string    `gorm:"column:email;type:text;not null"`
+	EmailHash   string    `gorm:"column:email_hash;size:64;index"`
 	UserIDsJSON string    `gorm:"column:user_ids_json;type:text;not null"`
 	Method      string    `gorm:"column:method;type:varchar(16);not null"`
-	Code        string    `gorm:"column:code;type:varchar(64)"`
+	Code        string    `gorm:"column:code;type:text"`
 	Secret      string    `gorm:"column:secret;type:text"`
 	Attempts    int       `gorm:"column:attempts;not null;default:0"`
 	ExpiresAt   time.Time `gorm:"column:expires_at;index;not null"`

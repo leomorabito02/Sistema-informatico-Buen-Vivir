@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -427,6 +428,73 @@ func TestGrpcIssueActionLink(t *testing.T) {
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, "123456", resp.ActionUrl)
+}
+
+func TestGrpcAuthController_DashboardAndListRPCs(t *testing.T) {
+	// Arrange
+	partSvc := new(MockParticipantService)
+	userSvc := new(MockUserService)
+	ctrl := controllers.NewGrpcAuthController(partSvc, nil, userSvc, nil)
+
+	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	approvedAt := now.Add(time.Hour)
+	deletedAt := now.Add(2 * time.Hour)
+
+	partSvc.On("GetAllParticipants", mock.Anything).Return([]dto.ParticipantResponse{
+		{ParticipantID: "p-1", UserID: "u-1", ApprovalStatus: "approved", DNI: "30111222"},
+	}, nil)
+	userSvc.On("GetAllUsers", mock.Anything).Return([]dto.UserResponse{
+		{UserID: "u-1", FirstName: "Ana", LastName: "Perez"},
+	}, nil)
+	userSvc.On("GetParticipantsHistory", mock.Anything).Return([]dto.ParticipantHistoryResponse{
+		{UserID: "u-1", Status: "active", ApprovalStatus: "approved", CreatedAt: now, UpdatedAt: now, ApprovalDate: &approvedAt, DeletedAt: &deletedAt},
+	}, nil)
+	userSvc.On("GetActiveStaffCounts", mock.Anything).Return(&dto.ActiveStaffCounts{
+		Empresas: 4, Docentes: 7, Voluntarios: 12,
+	}, nil)
+
+	// Act & Assert: ListParticipants
+	pResp, err := ctrl.ListParticipants(context.Background(), &authpb.ListParticipantsRequest{})
+	assert.NoError(t, err)
+	assert.Len(t, pResp.Participants, 1)
+	assert.Equal(t, "p-1", pResp.Participants[0].Id)
+
+	// Act & Assert: ListUsers
+	uResp, err := ctrl.ListUsers(context.Background(), &authpb.ListUsersRequest{})
+	assert.NoError(t, err)
+	assert.Len(t, uResp.Users, 1)
+	assert.Equal(t, "Ana", uResp.Users[0].FirstName)
+
+	// Act & Assert: GetParticipantsHistory
+	hResp, err := ctrl.GetParticipantsHistory(context.Background(), &authpb.GetParticipantsHistoryRequest{})
+	assert.NoError(t, err)
+	assert.Len(t, hResp.Items, 1)
+	assert.Equal(t, approvedAt.UTC().Format(time.RFC3339), hResp.Items[0].ApprovalDate)
+	assert.Equal(t, deletedAt.UTC().Format(time.RFC3339), hResp.Items[0].DeletedAt)
+
+	// Act & Assert: GetActiveStaffCounts
+	cResp, err := ctrl.GetActiveStaffCounts(context.Background(), &authpb.GetActiveStaffCountsRequest{})
+	assert.NoError(t, err)
+	assert.Equal(t, int32(4), cResp.Empresas)
+	assert.Equal(t, int32(7), cResp.Docentes)
+	assert.Equal(t, int32(12), cResp.Voluntarios)
+
+	// Error paths
+	partSvcErr := new(MockParticipantService)
+	userSvcErr := new(MockUserService)
+	partSvcErr.On("GetAllParticipants", mock.Anything).Return(nil, errors.New("db fail"))
+	userSvcErr.On("GetAllUsers", mock.Anything).Return(nil, errors.New("db fail"))
+	userSvcErr.On("GetParticipantsHistory", mock.Anything).Return(nil, errors.New("db fail"))
+	userSvcErr.On("GetActiveStaffCounts", mock.Anything).Return(nil, errors.New("db fail"))
+	ctrlErr := controllers.NewGrpcAuthController(partSvcErr, nil, userSvcErr, nil)
+	_, err = ctrlErr.ListParticipants(context.Background(), &authpb.ListParticipantsRequest{})
+	assert.Equal(t, codes.Internal, status.Code(err))
+	_, err = ctrlErr.ListUsers(context.Background(), &authpb.ListUsersRequest{})
+	assert.Equal(t, codes.Internal, status.Code(err))
+	_, err = ctrlErr.GetParticipantsHistory(context.Background(), &authpb.GetParticipantsHistoryRequest{})
+	assert.Equal(t, codes.Internal, status.Code(err))
+	_, err = ctrlErr.GetActiveStaffCounts(context.Background(), &authpb.GetActiveStaffCountsRequest{})
+	assert.Equal(t, codes.Internal, status.Code(err))
 }
 
 

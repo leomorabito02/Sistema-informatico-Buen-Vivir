@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"buenvivir/notifications/api/proto/authpb"
+	"buenvivir/notifications/internal/transport"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 const (
@@ -95,7 +95,7 @@ func NewAuthClient(target string, opts ...AuthClientOption) (AuthClient, error) 
 	if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
 		return &httpAuthClient{
 			baseURL:    target,
-			httpClient: &http.Client{Timeout: defaultAuthTimeout},
+			httpClient: transport.NewHardenedHTTPClient(defaultAuthTimeout),
 			idToken:    o.idToken,
 			jwtSecret:  o.jwtSecret,
 		}, nil
@@ -104,7 +104,11 @@ func NewAuthClient(target string, opts ...AuthClientOption) (AuthClient, error) 
 	if target == "" {
 		target = "localhost:50051"
 	}
-	conn, err := grpc.NewClient(target, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	grpcCfg := transport.GRPCClientConfigFromEnv(target, "auth", "notifications")
+	if o.jwtSecret != "" && grpcCfg.ServiceJWTSecret == "" {
+		grpcCfg.ServiceJWTSecret = o.jwtSecret
+	}
+	conn, err := transport.NewGRPCClientConn(context.Background(), grpcCfg)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to auth service: %w", err)
 	}

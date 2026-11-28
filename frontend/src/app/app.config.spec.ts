@@ -1,5 +1,4 @@
 import { appConfig } from "./app.config";
-import { ApplicationConfig } from "@angular/core";
 
 describe("AppConfig", () => {
   it("should have providers configured", () => {

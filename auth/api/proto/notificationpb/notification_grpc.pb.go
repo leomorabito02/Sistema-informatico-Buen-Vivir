@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.2
 // - protoc             v4.25.1
-// source: api/proto/notificationpb/notification.proto
+// source: notification.proto
 
 package notificationpb
 
@@ -194,5 +194,5 @@ var NotificationIngestionService_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "api/proto/notificationpb/notification.proto",
+	Metadata: "notification.proto",
 }

@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"buenvivir/education/internal/crypto"
 	"buenvivir/education/internal/events/producers"
 	"buenvivir/education/internal/models"
 )
@@ -51,6 +52,7 @@ type TeacherContentRepository interface {
 type teacherContentRepository struct {
 	client *firestore.Client
 	events *producers.Educacion
+	cipher crypto.Cipher
 	now    func() time.Time
 }
 
@@ -58,6 +60,17 @@ type teacherContentRepository struct {
 // eventos (contenido_docente.subido / .moderado).
 func NewTeacherContentRepository(client *firestore.Client, events ...*producers.Educacion) TeacherContentRepository {
 	return &teacherContentRepository{client: client, events: firstProducer(events), now: time.Now}
+}
+
+// SetTeacherContentCipher enables field-level encryption on library download PII records.
+func SetTeacherContentCipher(repo TeacherContentRepository, c crypto.Cipher) {
+	if r, ok := repo.(*teacherContentRepository); ok {
+		r.cipher = c
+	}
+}
+
+func descargaFieldAAD(docID, field string) string {
+	return libraryDownloadsCol + ":" + docID + ":" + field
 }
 
 func (r *teacherContentRepository) col() *firestore.CollectionRef {
@@ -202,7 +215,23 @@ func (r *teacherContentRepository) Delete(ctx context.Context, id string) error 
 
 func (r *teacherContentRepository) CreateDescarga(ctx context.Context, d *models.DescargaBiblioteca) error {
 	ref := r.client.Collection(libraryDownloadsCol).NewDoc()
-	if _, err := ref.Create(ctx, d); err != nil {
+	toStore := *d
+	if r.cipher != nil {
+		var err error
+		if toStore.Nombre, err = r.cipher.Encrypt(d.Nombre, descargaFieldAAD(ref.ID, "nombre")); err != nil {
+			return fmt.Errorf("error cifrando descarga: %w", err)
+		}
+		if toStore.Apellido, err = r.cipher.Encrypt(d.Apellido, descargaFieldAAD(ref.ID, "apellido")); err != nil {
+			return fmt.Errorf("error cifrando descarga: %w", err)
+		}
+		if toStore.Email, err = r.cipher.Encrypt(d.Email, descargaFieldAAD(ref.ID, "email")); err != nil {
+			return fmt.Errorf("error cifrando descarga: %w", err)
+		}
+		if toStore.Telefono, err = r.cipher.Encrypt(d.Telefono, descargaFieldAAD(ref.ID, "telefono")); err != nil {
+			return fmt.Errorf("error cifrando descarga: %w", err)
+		}
+	}
+	if _, err := ref.Create(ctx, &toStore); err != nil {
 		return fmt.Errorf("error registrando la descarga: %w", err)
 	}
 	d.ID = ref.ID
@@ -221,13 +250,39 @@ func (r *teacherContentRepository) ListDescargas(ctx context.Context) ([]models.
 		if err != nil {
 			return nil, fmt.Errorf("error listando descargas: %w", err)
 		}
-		var d models.DescargaBiblioteca
-		if err := doc.DataTo(&d); err != nil {
-			return nil, fmt.Errorf("error leyendo descarga: %w", err)
+		d, err := r.decodeDescarga(doc)
+		if err != nil {
+			return nil, err
 		}
-		d.ID = doc.Ref.ID
 		out = append(out, d)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Fecha.After(out[j].Fecha) })
 	return out, nil
+}
+
+func (r *teacherContentRepository) decodeDescarga(doc *firestore.DocumentSnapshot) (models.DescargaBiblioteca, error) {
+	var d models.DescargaBiblioteca
+	if err := doc.DataTo(&d); err != nil {
+		return models.DescargaBiblioteca{}, fmt.Errorf("error leyendo descarga: %w", err)
+	}
+	d.ID = doc.Ref.ID
+	if r.cipher == nil {
+		return d, nil
+	}
+	for _, f := range []struct {
+		ptr  *string
+		name string
+	}{
+		{&d.Nombre, "nombre"},
+		{&d.Apellido, "apellido"},
+		{&d.Email, "email"},
+		{&d.Telefono, "telefono"},
+	} {
+		dec, err := r.cipher.DecryptOrPlaintext(*f.ptr, descargaFieldAAD(d.ID, f.name))
+		if err != nil {
+			return models.DescargaBiblioteca{}, fmt.Errorf("error descifrando descarga %s: %w", d.ID, err)
+		}
+		*f.ptr = dec
+	}
+	return d, nil
 }

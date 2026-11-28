@@ -21,10 +21,11 @@ type Notification struct {
 	TargetRole *string    `gorm:"size:64;index" json:"target_role,omitempty"`
 	UserID     string     `gorm:"size:64;index" json:"user_id,omitempty"`
 
-	Title     string  `gorm:"size:255;not null" json:"title"`
+	Title     string  `gorm:"type:text;not null" json:"title"`
 	Message   string  `gorm:"type:text;not null" json:"message"`
-	ActionURL *string `gorm:"size:512" json:"action_url,omitempty"`
+	ActionURL *string `gorm:"type:text" json:"action_url,omitempty"`
 	Data      string  `gorm:"type:jsonb;default:'{}'" json:"data,omitempty"`
+	DataEnc   string  `gorm:"column:data_enc;type:text" json:"-"`
 
 	IsCritical bool `gorm:"default:false;index" json:"is_critical"`
 	SendEmail  bool `gorm:"default:false" json:"send_email"`

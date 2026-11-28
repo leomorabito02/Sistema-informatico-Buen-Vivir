@@ -28,7 +28,7 @@ type FichaService interface {
 
 type fichaService struct {
 	repo   repositories.FichaRepository
-	cipher crypto.FieldCipher
+	cipher crypto.Cipher
 	auth   repositories.AuthDirectory
 	// skills puede ser nil (EDUCATION_SERVICE_URL sin configurar): la
 	// ficha se arma igual, sin habilidades.
@@ -36,7 +36,7 @@ type fichaService struct {
 	now    func() time.Time
 }
 
-func NewFichaService(repo repositories.FichaRepository, cipher crypto.FieldCipher, auth repositories.AuthDirectory, skills repositories.SkillDirectory) FichaService {
+func NewFichaService(repo repositories.FichaRepository, cipher crypto.Cipher, auth repositories.AuthDirectory, skills repositories.SkillDirectory) FichaService {
 	return &fichaService{repo: repo, cipher: cipher, auth: auth, skills: skills, now: time.Now}
 }
 
@@ -60,7 +60,7 @@ func (s *fichaService) Create(ctx context.Context, actorID string, input models.
 		return nil, err
 	}
 
-	encSituacion, encAvances, err := s.encryptContenido(situacion, avances)
+	encSituacion, encAvances, err := s.encryptContenido(participanteID, situacion, avances)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func (s *fichaService) Update(ctx context.Context, id string, input models.Updat
 		return nil, err
 	}
 
-	encSituacion, encAvances, err := s.encryptContenido(situacion, avances)
+	encSituacion, encAvances, err := s.encryptContenido(current.ParticipanteID, situacion, avances)
 	if err != nil {
 		return nil, err
 	}
@@ -157,12 +157,14 @@ func validateContenido(situacionRaw, avancesRaw string) (string, string, error) 
 	return situacion, avances, nil
 }
 
-func (s *fichaService) encryptContenido(situacion, avances string) (string, string, error) {
-	encSituacion, err := s.cipher.Encrypt(situacion)
+const fichaAADPrefix = "ficha:"
+
+func (s *fichaService) encryptContenido(participanteID, situacion, avances string) (string, string, error) {
+	encSituacion, err := s.cipher.Encrypt(situacion, fichaAADPrefix+participanteID+":situacion_actual")
 	if err != nil {
 		return "", "", fmt.Errorf("error cifrando la ficha: %w", err)
 	}
-	encAvances, err := s.cipher.Encrypt(avances)
+	encAvances, err := s.cipher.Encrypt(avances, fichaAADPrefix+participanteID+":avances")
 	if err != nil {
 		return "", "", fmt.Errorf("error cifrando la ficha: %w", err)
 	}
@@ -170,11 +172,11 @@ func (s *fichaService) encryptContenido(situacion, avances string) (string, stri
 }
 
 func (s *fichaService) decryptFicha(id string, doc *models.FichaDocument) (*models.FichaProcesoPersonal, error) {
-	situacion, err := s.cipher.Decrypt(doc.SituacionActual)
+	situacion, err := s.cipher.Decrypt(doc.SituacionActual, fichaAADPrefix+doc.ParticipanteID+":situacion_actual")
 	if err != nil {
 		return nil, fmt.Errorf("error descifrando la ficha %s: %w", id, err)
 	}
-	avances, err := s.cipher.Decrypt(doc.Avances)
+	avances, err := s.cipher.Decrypt(doc.Avances, fichaAADPrefix+doc.ParticipanteID+":avances")
 	if err != nil {
 		return nil, fmt.Errorf("error descifrando la ficha %s: %w", id, err)
 	}

@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -18,8 +19,10 @@ import (
 	"sync"
 
 	"buenvivir/education/api/proto/educationpb"
+	"buenvivir/education/internal/audit"
 	"buenvivir/education/internal/config"
 	"buenvivir/education/internal/controllers"
+	"buenvivir/education/internal/crypto"
 	"buenvivir/education/internal/events"
 	"buenvivir/education/internal/events/consumers"
 	"buenvivir/education/internal/events/producers"
@@ -29,6 +32,7 @@ import (
 	"buenvivir/education/internal/repositories"
 	"buenvivir/education/internal/routes"
 	"buenvivir/education/internal/services"
+	"buenvivir/education/internal/transport"
 )
 
 func main() {
@@ -39,8 +43,16 @@ func main() {
 	if err != nil {
 		log.Fatalf("configuración inválida: %v", err)
 	}
+	if err := transport.ValidateProductionEnvironment(string(cfg.AppEnv)); err != nil {
+		log.Fatalf("configuración de entorno insegura: %v", err)
+	}
 
 	ctx := context.Background()
+	cipher, err := crypto.LoadKeyRingFromEnv(ctx)
+	if err != nil {
+		log.Fatalf("anillo de claves de cifrado inválido: %v", err)
+	}
+	audit.SetCipher(cipher)
 
 	contentfulClient := repositories.NewContentfulClient(cfg)
 
@@ -63,6 +75,7 @@ func main() {
 	}
 	if storageClient != nil {
 		defer func() { _ = storageClient.Close() }()
+		fileStorage = repositories.WithFileStorageCipher(fileStorage, cipher)
 	} else {
 		log.Printf("ENTREGAS_BUCKET vacío: las entregas se aceptan solo con texto, sin adjuntos")
 	}
@@ -84,24 +97,27 @@ func main() {
 	enrollmentRepo := repositories.NewEnrollmentRepository(firestoreClient, eventProducer)
 	attendanceRepo := repositories.NewAttendanceRepository(firestoreClient)
 	submissionRepo := repositories.NewSubmissionRepository(firestoreClient, eventProducer)
+	repositories.SetSubmissionCipher(submissionRepo, cipher)
 	generalAttendanceRepo := repositories.NewGeneralAttendanceRepository(firestoreClient, eventProducer)
+	repositories.SetGeneralAttendanceCipher(generalAttendanceRepo, cipher)
 	skillRepo := repositories.NewSkillRepository(firestoreClient, eventProducer)
-	commentRepo := repositories.NewCommentRepository(firestoreClient)
+	commentRepo := repositories.NewCommentRepository(firestoreClient, cipher)
 	teacherContentRepo := repositories.NewTeacherContentRepository(firestoreClient, eventProducer)
-	authTarget := cfg.AuthServiceURL
+	repositories.SetTeacherContentCipher(teacherContentRepo, cipher)
+	authTarget := cfg.AuthServiceGRPCTarget
 	if authTarget == "" {
-		authTarget = cfg.AuthServiceGRPCTarget
+		authTarget = cfg.AuthServiceURL
 	}
 	var authIDToken func(context.Context) (string, error)
 	if authTarget == "" {
-		slog.Warn("AUTH_SERVICE_URL / AUTH_SERVICE_GRPC_TARGET no está configurado: endpoints de participantes/asistencia responderán 502")
-	} else if cfg.UpstreamIDToken && cfg.AuthServiceURL != "" {
-		authIDToken = idTokenPara(ctx, cfg.AuthServiceURL)
+		slog.Warn("AUTH_SERVICE_GRPC_TARGET / AUTH_SERVICE_URL no está configurado: endpoints de participantes/asistencia responderán 502")
+	} else if cfg.UpstreamIDToken && strings.HasPrefix(authTarget, "https://") {
+		authIDToken = idTokenPara(ctx, authTarget)
 	}
 	authServiceClient := repositories.NewAuthServiceClient(authTarget, authIDToken)
 	defer func() { _ = authServiceClient.Close() }()
 	cursoBajaRepo := repositories.NewCursoBajaRepository(firestoreClient)
-	auditRepo := repositories.NewAuditRepository(firestoreClient)
+	auditRepo := repositories.NewAuditRepository(firestoreClient, cipher)
 
 	jwtService := services.NewJWTService()
 	kvSyncService := services.NewKVSyncService(courseRepo)
@@ -143,16 +159,11 @@ func main() {
 	participanteController := controllers.NewParticipanteController(services.NewParticipanteService(authServiceClient, enrollmentRepo, activityRepo, attendanceRepo, courseRepo))
 	auditoriaController := controllers.NewAuditoriaController(services.NewAuditoriaService(auditRepo, authServiceClient))
 	skillController := controllers.NewSkillController(courseService, activityService, skillService, skillSuggestionService, submissionService)
-	grpcEducationController := controllers.NewGrpcEducationController(skillService)
-	startGRPCServer(cfg.GRPCPort, grpcEducationController)
+	grpcEducationController := controllers.NewGrpcEducationController(skillService).
+		WithDashboardServices(courseService, trainingAreaService, activityService)
 
 	r := chi.NewRouter()
-	r.Use(observability.HTTPMiddleware(metrics, func(req *http.Request) string {
-		if rc := chi.RouteContext(req.Context()); rc != nil {
-			return rc.RoutePattern()
-		}
-		return ""
-	}))
+	r.Use(observability.HTTPMiddleware(metrics, routePatternFromRequest))
 	middlewares.SetupMiddlewares(r)
 	r.Use(middlewares.RateLimiter())
 
@@ -181,7 +192,11 @@ func main() {
 		r.Handle("/metrics", metrics.Handler())
 	}
 
-	handler := routes.WithAsync(r, asyncEndpoints(cfg, firestoreClient, enrollmentRepo, activityRepo, contentfulClient, eventProducer, relay))
+	handler := mountEducationGRPC(
+		cfg.GRPCPort,
+		routes.WithAsync(r, asyncEndpoints(cfg, firestoreClient, enrollmentRepo, activityRepo, contentfulClient, eventProducer, relay)),
+		grpcEducationController,
+	)
 
 	log.Printf("Servicio Education escuchando en :%s (appEnv=%s, contentfulEnvironment=%s)", cfg.Port, cfg.AppEnv, cfg.ContentfulEnvironment)
 	srv := &http.Server{
@@ -200,7 +215,36 @@ func main() {
 	}
 }
 
-func startGRPCServer(port string, grpcCtrl educationpb.EducationServiceServer) {
+func routePatternFromRequest(req *http.Request) string {
+	if rc := chi.RouteContext(req.Context()); rc != nil {
+		return rc.RoutePattern()
+	}
+	return ""
+}
+
+func mountEducationGRPC(grpcPort string, handler http.Handler, grpcCtrl educationpb.EducationServiceServer) http.Handler {
+	grpcServer, grpcMode := buildEducationGRPCServer(grpcCtrl)
+	if grpcMode == "mtls" || grpcMode == "tls" || grpcMode == "insecure" {
+		startGRPCServer(grpcPort, grpcServer)
+	}
+	if grpcMode == "h2c" || grpcMode == "insecure" {
+		return transport.NewH2CMuxHandler(handler, grpcServer)
+	}
+	return handler
+}
+
+func buildEducationGRPCServer(grpcCtrl educationpb.EducationServiceServer) (*grpc.Server, string) {
+	grpcCfg := transport.GRPCServerConfigFromEnv("education")
+	opts, err := transport.NewGRPCServerOptions(grpcCfg)
+	if err != nil {
+		log.Fatalf("configuración gRPC inválida: %v", err)
+	}
+	grpcServer := grpc.NewServer(opts...)
+	educationpb.RegisterEducationServiceServer(grpcServer, grpcCtrl)
+	return grpcServer, grpcCfg.TLSMode
+}
+
+func startGRPCServer(port string, grpcServer *grpc.Server) {
 	if port == "" {
 		return
 	}
@@ -210,8 +254,6 @@ func startGRPCServer(port string, grpcCtrl educationpb.EducationServiceServer) {
 			log.Printf("error al escuchar en puerto gRPC %s: %v", port, err)
 			return
 		}
-		grpcServer := grpc.NewServer()
-		educationpb.RegisterEducationServiceServer(grpcServer, grpcCtrl)
 		log.Printf("Servicio Education (gRPC) escuchando en :%s", port)
 		if err := grpcServer.Serve(lis); err != nil {
 			log.Printf("error en servidor gRPC Education: %v", err)

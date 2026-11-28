@@ -3,6 +3,7 @@ package services_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -77,6 +78,7 @@ func (m *mockPasswordRecoveryRepo) DeleteExpired(ctx context.Context) error {
 }
 
 type mockRefreshTokenRepoForRecovery struct {
+	mu             sync.Mutex
 	revokedUserIDs []string
 }
 
@@ -90,8 +92,17 @@ func (m *mockRefreshTokenRepoForRecovery) Revoke(ctx context.Context, id string)
 	return nil
 }
 func (m *mockRefreshTokenRepoForRecovery) RevokeAllForUser(ctx context.Context, userID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.revokedUserIDs = append(m.revokedUserIDs, userID)
 	return nil
+}
+func (m *mockRefreshTokenRepoForRecovery) getRevokedUserIDs() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]string, len(m.revokedUserIDs))
+	copy(out, m.revokedUserIDs)
+	return out
 }
 func (m *mockRefreshTokenRepoForRecovery) DeleteExpired(ctx context.Context) error {
 	return nil
@@ -326,7 +337,18 @@ func TestPasswordRecoveryService_ResetPassword_Success(t *testing.T) {
 		assert.True(t, utils.CheckPasswordHash("NewSecurePassword123!", u.PasswordHash))
 		assert.True(t, u.IsEmailVerified)
 	}
-	// Check all refresh tokens revoked for both roles
-	assert.Contains(t, rtRepo.revokedUserIDs, "usr-1")
-	assert.Contains(t, rtRepo.revokedUserIDs, "usr-2")
+	// Check all refresh tokens revoked for both roles (async goroutine)
+	assert.Eventually(t, func() bool {
+		revoked := rtRepo.getRevokedUserIDs()
+		has1, has2 := false, false
+		for _, id := range revoked {
+			if id == "usr-1" {
+				has1 = true
+			}
+			if id == "usr-2" {
+				has2 = true
+			}
+		}
+		return has1 && has2
+	}, 2*time.Second, 10*time.Millisecond)
 }

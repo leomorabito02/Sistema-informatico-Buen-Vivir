@@ -14,11 +14,11 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 
 	"buenvivir/human-promotion/api/proto/authpb"
 	"buenvivir/human-promotion/internal/models"
+	"buenvivir/human-promotion/internal/transport"
 )
 
 // authCallTimeout acota cada llamada a Auth para que una caída del
@@ -260,12 +260,13 @@ func NewAuthDirectory(target string, idTokenFn ...func(ctx context.Context) (str
 		}
 		return &httpAuthDirectory{
 			baseURL:    target,
-			httpClient: &http.Client{Timeout: authCallTimeout},
+			httpClient: transport.NewHardenedHTTPClient(authCallTimeout),
 			idToken:    idToken,
 		}, nil
 	}
 
-	conn, err := grpc.NewClient(target, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	grpcCfg := transport.GRPCClientConfigFromEnv(target, "auth", "human-promotion")
+	conn, err := transport.NewGRPCClientConn(context.Background(), grpcCfg)
 	if err != nil {
 		return nil, fmt.Errorf("no se pudo conectar con auth-service: %w", err)
 	}

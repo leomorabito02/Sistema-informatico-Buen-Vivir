@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package cvrenderer;
+
+option go_package = "buenvivir/pkg/proto/cvrendererpb";
+
+service CVRendererService {
+  rpc RenderPDF(RenderPDFRequest) returns (RenderPDFResponse);
+}
+
+message RenderPDFRequest {
+  bytes cv_json = 1;
+  string template = 2;
+  string picture_url = 3;
+  string primary_color = 4;
+}
+
+message RenderPDFResponse {
+  bytes pdf_bytes = 1;
+}

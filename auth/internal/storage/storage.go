@@ -1,12 +1,15 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"fmt"
 	"io"
 	"os"
 	"strings"
+
+	"auth/internal/crypto"
 
 	"cloud.google.com/go/storage"
 	"google.golang.org/api/option"
@@ -22,6 +25,15 @@ type gcsStorageService struct {
 	client     *storage.Client
 	bucketName string
 	emulator   string
+	cipher     crypto.Cipher
+}
+
+// WithCipher attaches client-side stream envelope encryption (S2) to an ObjectStorageService.
+func WithCipher(svc ObjectStorageService, c crypto.Cipher) ObjectStorageService {
+	if g, ok := svc.(*gcsStorageService); ok {
+		g.cipher = c
+	}
+	return svc
 }
 
 // NewObjectStorageService initializes a GCP Cloud Storage client with local emulator fallback support.
@@ -92,17 +104,31 @@ func resolveStorageClientOptions(emulatorHost, credsPath string) ([]option.Clien
 	return ResolveGoogleClientOptions(credsPath)
 }
 
-// UploadFile uploads a reader stream to GCP Object Storage and returns the public or emulated file URL.
+// UploadFile uploads a reader stream to GCP Object Storage with optional S2 client-side envelope encryption.
 func (s *gcsStorageService) UploadFile(ctx context.Context, objectName string, content io.Reader, contentType string) (string, error) {
 	bucket := s.client.Bucket(s.bucketName)
 	obj := bucket.Object(objectName)
 
 	wc := obj.NewWriter(ctx)
-	wc.ContentType = contentType
-
-	if _, err := io.Copy(wc, content); err != nil {
-		_ = wc.Close()
-		return "", fmt.Errorf("failed to write object bytes: %w", err)
+	if s.cipher != nil {
+		var encBuf bytes.Buffer
+		hdr, err := crypto.EncryptStream(s.cipher, s.bucketName+"/"+objectName, contentType, content, &encBuf)
+		if err != nil {
+			_ = wc.Close()
+			return "", fmt.Errorf("failed to encrypt object stream: %w", err)
+		}
+		wc.ContentType = "application/octet-stream"
+		wc.Metadata = hdr.ToMetadata()
+		if _, err := io.Copy(wc, &encBuf); err != nil {
+			_ = wc.Close()
+			return "", fmt.Errorf("failed to write encrypted object bytes: %w", err)
+		}
+	} else {
+		wc.ContentType = contentType
+		if _, err := io.Copy(wc, content); err != nil {
+			_ = wc.Close()
+			return "", fmt.Errorf("failed to write object bytes: %w", err)
+		}
 	}
 
 	if err := wc.Close(); err != nil {
@@ -122,8 +148,40 @@ func (s *gcsStorageService) DeleteFile(ctx context.Context, objectName string) e
 	return bucket.Object(objectName).Delete(ctx)
 }
 
-// DownloadFile gets a reader stream from GCP Object Storage.
+// DownloadFile gets a reader stream from GCP Object Storage, transparently decrypting S2 envelopes.
 func (s *gcsStorageService) DownloadFile(ctx context.Context, objectName string) (io.ReadCloser, error) {
-	bucket := s.client.Bucket(s.bucketName)
-	return bucket.Object(objectName).NewReader(ctx)
+	obj := s.client.Bucket(s.bucketName).Object(objectName)
+	if s.cipher == nil {
+		return obj.NewReader(ctx)
+	}
+
+	attrs, err := obj.Attrs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rc, err := obj.NewReader(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	hdr, encrypted := crypto.StreamHeaderFromMetadata(attrs.Metadata)
+	if !encrypted {
+		// Allow legacy unencrypted objects only when plaintext fallback is enabled.
+		if _, fbErr := s.cipher.DecryptOrPlaintext("probe", "probe"); fbErr != nil {
+			_ = rc.Close()
+			return nil, crypto.ErrPlaintextForbidden
+		}
+		return rc, nil
+	}
+
+	pr, pw := io.Pipe()
+	go func() {
+		defer func() { _ = rc.Close() }()
+		if decErr := crypto.DecryptStream(s.cipher, s.bucketName+"/"+objectName, hdr, rc, pw); decErr != nil {
+			_ = pw.CloseWithError(decErr)
+			return
+		}
+		_ = pw.Close()
+	}()
+	return pr, nil
 }

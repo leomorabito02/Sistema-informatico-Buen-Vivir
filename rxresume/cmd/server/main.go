@@ -11,6 +11,7 @@ import (
 
 	"buenvivir/rxresume/internal/config"
 	"buenvivir/rxresume/internal/controllers"
+	"buenvivir/rxresume/internal/crypto"
 	"buenvivir/rxresume/internal/models"
 	"buenvivir/rxresume/internal/observability"
 	"buenvivir/rxresume/internal/renderer"
@@ -18,6 +19,7 @@ import (
 	"buenvivir/rxresume/internal/routes"
 	"buenvivir/rxresume/internal/services"
 	"buenvivir/rxresume/internal/storage"
+	"buenvivir/rxresume/internal/transport"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -30,29 +32,48 @@ func main() {
 	}
 	observability.InitLogger("rxresume", cfg.AppEnv)
 	metrics := observability.NewRegistry("rxresume")
+	if err := transport.ValidateProductionEnvironment(cfg.AppEnv); err != nil {
+		log.Fatalf("insecure environment configuration: %v", err)
+	}
+	if err := transport.ValidatePostgresDSN(cfg.DatabaseURL, cfg.AppEnv); err != nil {
+		log.Fatalf("insecure PostgreSQL DSN: %v", err)
+	}
+
+	ctx := context.Background()
+	cipher, err := crypto.LoadKeyRingFromEnv(ctx)
+	if err != nil {
+		log.Fatalf("encryption keyring initialization failed: %v", err)
+	}
 
 	db, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{})
 	if err != nil {
 		log.Printf("Warning: Database connection failed (%v). Running with fallback memory/storage.", err)
 	} else {
+		if sqlDB, poolErr := db.DB(); poolErr == nil {
+			sqlDB.SetMaxOpenConns(10)
+			sqlDB.SetMaxIdleConns(5)
+			sqlDB.SetConnMaxLifetime(30 * time.Minute)
+			sqlDB.SetConnMaxIdleTime(5 * time.Minute)
+		}
 		if err := db.AutoMigrate(&models.Resume{}, &models.AuditEntry{}); err != nil {
 			log.Printf("Warning: AutoMigrate failed: %v", err)
 		}
 	}
 
-	ctx := context.Background()
 	storageService, err := storage.NewObjectStorageService(ctx, cfg.GCPProjectID, cfg.GCPBucketName, cfg.ApplicationCreds)
 	if err != nil {
 		log.Printf("Warning: Storage service initialization warning: %v", err)
+	} else {
+		storageService = storage.WithCipher(storageService, cipher)
 	}
 
-	rendererClient := renderer.NewClient(cfg.RendererURL)
-	repo := repositories.NewResumeRepository(db)
+	rendererClient := renderer.NewClient(cfg.RendererGRPCTarget)
+	repo := repositories.NewResumeRepository(db, cipher)
 
 	service := services.NewResumeService(repo, storageService, rendererClient)
 	var auditRepo repositories.AuditRepository
 	if db != nil {
-		auditRepo = repositories.NewAuditRepository(db)
+		auditRepo = repositories.NewAuditRepository(db, cipher)
 	}
 	controller := controllers.NewResumeController(service).WithAudit(auditRepo)
 

@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package labor;
+
+option go_package = "buenvivir/pkg/proto/laborpb";
+
+service LaborService {
+  rpc ListApplicationsSummary(ListApplicationsSummaryRequest) returns (ListApplicationsSummaryResponse);
+}
+
+message ListApplicationsSummaryRequest {}
+
+message ApplicationSummaryItem {
+  string id = 1;
+  string participant_id = 2;
+  string status = 3;
+  string application_date = 4;
+  string updated_at = 5;
+}
+
+message ListApplicationsSummaryResponse {
+  repeated ApplicationSummaryItem applications = 1;
+}

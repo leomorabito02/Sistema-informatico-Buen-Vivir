@@ -27,11 +27,15 @@ type HitoService interface {
 type hitoService struct {
 	hitos  repositories.HitoRepository
 	fichas repositories.FichaRepository
-	cipher crypto.FieldCipher
+	cipher crypto.Cipher
 	auth   repositories.AuthDirectory
 }
 
-func NewHitoService(hitos repositories.HitoRepository, fichas repositories.FichaRepository, cipher crypto.FieldCipher, auth repositories.AuthDirectory) HitoService {
+func hitoDescripcionAAD(fichaID string) string {
+	return "hito:" + fichaID + ":descripcion"
+}
+
+func NewHitoService(hitos repositories.HitoRepository, fichas repositories.FichaRepository, cipher crypto.Cipher, auth repositories.AuthDirectory) HitoService {
 	return &hitoService{hitos: hitos, fichas: fichas, cipher: cipher, auth: auth}
 }
 
@@ -58,7 +62,7 @@ func (s *hitoService) Create(ctx context.Context, actorID, fichaID string, input
 	}
 	visible := input.VisibleParticipante != nil && *input.VisibleParticipante
 
-	encDescripcion, err := s.cipher.Encrypt(descripcion)
+	encDescripcion, err := s.cipher.Encrypt(descripcion, hitoDescripcionAAD(fichaID))
 	if err != nil {
 		return nil, fmt.Errorf("error cifrando el hito: %w", err)
 	}
@@ -116,7 +120,7 @@ func (s *hitoService) Update(ctx context.Context, fichaID, hitoID string, input 
 		visible = *input.VisibleParticipante
 	}
 
-	encDescripcion, err := s.cipher.Encrypt(descripcion)
+	encDescripcion, err := s.cipher.Encrypt(descripcion, hitoDescripcionAAD(fichaID))
 	if err != nil {
 		return nil, fmt.Errorf("error cifrando el hito: %w", err)
 	}
@@ -153,7 +157,7 @@ func (s *hitoService) ListByFicha(ctx context.Context, fichaID string) ([]models
 
 	out := make([]models.Hito, 0, len(docs))
 	for id, doc := range docs {
-		descripcion, err := s.cipher.Decrypt(doc.Descripcion)
+		descripcion, err := s.cipher.Decrypt(doc.Descripcion, hitoDescripcionAAD(doc.FichaID))
 		if err != nil {
 			return nil, fmt.Errorf("error descifrando el hito %s: %w", id, err)
 		}

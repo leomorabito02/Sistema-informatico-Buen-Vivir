@@ -637,12 +637,12 @@ func (s *authService) UpdateMyPassword(ctx context.Context, userID, oldPassword,
 		return errors.New("la contraseña actual es incorrecta")
 	}
 
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	hashedPassword, err := utils.HashPassword(newPassword)
 	if err != nil {
 		return errors.New("error al encriptar la nueva contraseña")
 	}
 
-	user.PasswordHash = string(hashedPassword)
+	user.PasswordHash = hashedPassword
 	if err := s.userRepo.Update(ctx, user); err != nil {
 		return errors.New("error al guardar la nueva contraseña")
 	}

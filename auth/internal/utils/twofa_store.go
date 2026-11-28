@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"auth/internal/crypto"
 	"auth/internal/models"
 	"gorm.io/gorm"
 )
@@ -35,8 +36,9 @@ type TwofaChallenge struct {
 type TwofaStore struct {
 	mu         sync.Mutex
 	db         *gorm.DB
+	cipher     crypto.Cipher
 	challenges map[string]*TwofaChallenge
-	byEmail    map[string]string // email -> nonce for deduplication / retrieval by request ID
+	byEmail    map[string]string
 }
 
 var globalTwofaStore = newTwofaStore()
@@ -62,28 +64,51 @@ func (s *TwofaStore) SetDB(db *gorm.DB) {
 	s.db = db
 }
 
-func (s *TwofaStore) getDB() *gorm.DB {
+// SetCipher configures encryption for persisted 2FA challenges (code, secret, email).
+func (s *TwofaStore) SetCipher(c crypto.Cipher) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.db
+	s.cipher = c
+}
+
+func (s *TwofaStore) getDBAndCipher() (*gorm.DB, crypto.Cipher) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.db, s.cipher
 }
 
 func normalizeEmailKey(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
 
-func recordToChallenge(rec *models.TwofaChallengeRecord) *TwofaChallenge {
+func twofaFieldAAD(nonce, field string) string {
+	return "twofa_challenges:" + nonce + ":" + field
+}
+
+func recordToChallenge(rec *models.TwofaChallengeRecord, c crypto.Cipher) *TwofaChallenge {
 	var userIDs []string
 	if rec.UserIDsJSON != "" {
 		_ = json.Unmarshal([]byte(rec.UserIDsJSON), &userIDs)
 	}
+	email, code, secret := rec.Email, rec.Code, rec.Secret
+	if c != nil {
+		if dec, err := c.DecryptOrPlaintext(email, twofaFieldAAD(rec.Nonce, "email")); err == nil {
+			email = dec
+		}
+		if dec, err := c.DecryptOrPlaintext(code, twofaFieldAAD(rec.Nonce, "code")); err == nil {
+			code = dec
+		}
+		if dec, err := c.DecryptOrPlaintext(secret, twofaFieldAAD(rec.Nonce, "secret")); err == nil {
+			secret = dec
+		}
+	}
 	return &TwofaChallenge{
 		Nonce:     rec.Nonce,
-		Email:     rec.Email,
+		Email:     email,
 		UserIDs:   userIDs,
 		Method:    rec.Method,
-		Code:      rec.Code,
-		Secret:    rec.Secret,
+		Code:      code,
+		Secret:    secret,
 		Attempts:  rec.Attempts,
 		ExpiresAt: rec.ExpiresAt,
 	}
@@ -99,7 +124,7 @@ func (s *TwofaStore) CreateChallenge(email string, userIDs []string, method, cod
 	emailKey := normalizeEmailKey(email)
 	expiresAt := time.Now().Add(ttl)
 
-	if db := s.getDB(); db != nil {
+	if db, c := s.getDBAndCipher(); db != nil {
 		if userIDs == nil {
 			userIDs = []string{}
 		}
@@ -107,18 +132,39 @@ func (s *TwofaStore) CreateChallenge(email string, userIDs []string, method, cod
 		if err != nil {
 			return "", err
 		}
+
+		storedEmail, storedCode, storedSecret := emailKey, code, secret
+		emailHash := ""
+		if c != nil {
+			emailHash = c.BlindIndex(emailKey, "twofa_challenges.email")
+			if storedEmail, err = c.Encrypt(emailKey, twofaFieldAAD(nonce, "email")); err != nil {
+				return "", err
+			}
+			if storedCode, err = c.Encrypt(code, twofaFieldAAD(nonce, "code")); err != nil {
+				return "", err
+			}
+			if storedSecret, err = c.Encrypt(secret, twofaFieldAAD(nonce, "secret")); err != nil {
+				return "", err
+			}
+		}
+
 		rec := &models.TwofaChallengeRecord{
 			Nonce:       nonce,
-			Email:       emailKey,
+			Email:       storedEmail,
+			EmailHash:   emailHash,
 			UserIDsJSON: string(userIDsBytes),
 			Method:      method,
-			Code:        code,
-			Secret:      secret,
+			Code:        storedCode,
+			Secret:      storedSecret,
 			Attempts:    0,
 			ExpiresAt:   expiresAt,
 		}
 		err = db.Transaction(func(tx *gorm.DB) error {
-			if err := tx.Where("email = ?", emailKey).Delete(&models.TwofaChallengeRecord{}).Error; err != nil {
+			q := tx.Where("email = ?", emailKey)
+			if emailHash != "" {
+				q = tx.Where("email_hash = ? OR email = ?", emailHash, emailKey)
+			}
+			if err := q.Delete(&models.TwofaChallengeRecord{}).Error; err != nil {
 				return err
 			}
 			return tx.Create(rec).Error
@@ -156,7 +202,7 @@ func (s *TwofaStore) CreateChallenge(email string, userIDs []string, method, cod
 
 // GetChallenge retrieves an active, unexpired challenge.
 func (s *TwofaStore) GetChallenge(nonce string) (*TwofaChallenge, bool) {
-	if db := s.getDB(); db != nil {
+	if db, c := s.getDBAndCipher(); db != nil {
 		var rec models.TwofaChallengeRecord
 		err := db.Where(whereNonceActive, nonce, time.Now()).Take(&rec).Error
 		if err != nil {
@@ -165,7 +211,7 @@ func (s *TwofaStore) GetChallenge(nonce string) (*TwofaChallenge, bool) {
 			}
 			return nil, false
 		}
-		return recordToChallenge(&rec), true
+		return recordToChallenge(&rec, c), true
 	}
 
 	s.mu.Lock()
@@ -181,16 +227,21 @@ func (s *TwofaStore) GetChallenge(nonce string) (*TwofaChallenge, bool) {
 // GetChallengeByEmail retrieves an active, unexpired challenge by email.
 func (s *TwofaStore) GetChallengeByEmail(email string) (*TwofaChallenge, bool) {
 	emailKey := normalizeEmailKey(email)
-	if db := s.getDB(); db != nil {
+	if db, c := s.getDBAndCipher(); db != nil {
 		var rec models.TwofaChallengeRecord
-		err := db.Where("email = ? AND expires_at > ?", emailKey, time.Now()).Order("created_at DESC").Take(&rec).Error
+		q := db.Where("email = ? AND expires_at > ?", emailKey, time.Now())
+		if c != nil {
+			emailHash := c.BlindIndex(emailKey, "twofa_challenges.email")
+			q = db.Where("(email_hash = ? OR email = ?) AND expires_at > ?", emailHash, emailKey, time.Now())
+		}
+		err := q.Order("created_at DESC").Take(&rec).Error
 		if err != nil {
 			if !errors.Is(err, gorm.ErrRecordNotFound) {
 				slog.Error("twofa_store: failed to get challenge by email", "error", err)
 			}
 			return nil, false
 		}
-		return recordToChallenge(&rec), true
+		return recordToChallenge(&rec, c), true
 	}
 
 	s.mu.Lock()
@@ -218,7 +269,7 @@ func (s *TwofaStore) GetCodeByEmail(email string) string {
 
 // RecordFailedAttempt increments the failed attempt count. If attempts >= 5, removes the challenge.
 func (s *TwofaStore) RecordFailedAttempt(nonce string) (attemptsLeft int, locked bool) {
-	if db := s.getDB(); db != nil {
+	if db, _ := s.getDBAndCipher(); db != nil {
 		locked = true
 		err := db.Transaction(func(tx *gorm.DB) error {
 			var rec models.TwofaChallengeRecord
@@ -271,7 +322,7 @@ func (s *TwofaStore) RecordFailedAttempt(nonce string) (attemptsLeft int, locked
 
 // ConsumeChallenge removes and returns the challenge on successful verification.
 func (s *TwofaStore) ConsumeChallenge(nonce string) (*TwofaChallenge, bool) {
-	if db := s.getDB(); db != nil {
+	if db, c := s.getDBAndCipher(); db != nil {
 		var consumed *TwofaChallenge
 		var ok bool
 		err := db.Transaction(func(tx *gorm.DB) error {
@@ -285,7 +336,7 @@ func (s *TwofaStore) ConsumeChallenge(nonce string) (*TwofaChallenge, bool) {
 			if err := tx.Where(whereNonce, nonce).Delete(&models.TwofaChallengeRecord{}).Error; err != nil {
 				return err
 			}
-			consumed = recordToChallenge(&rec)
+			consumed = recordToChallenge(&rec, c)
 			ok = true
 			return nil
 		})
@@ -311,12 +362,20 @@ func (s *TwofaStore) ConsumeChallenge(nonce string) (*TwofaChallenge, bool) {
 
 // UpdateCode updates the expected code (e.g. on OTP resend) and extends expiry.
 func (s *TwofaStore) UpdateCode(nonce, newCode string, ttl time.Duration) bool {
-	if db := s.getDB(); db != nil {
+	if db, c := s.getDBAndCipher(); db != nil {
 		now := time.Now()
+		storedCode := newCode
+		if c != nil {
+			var err error
+			if storedCode, err = c.Encrypt(newCode, twofaFieldAAD(nonce, "code")); err != nil {
+				slog.Error("twofa_store: failed encrypting updated code", "error", err)
+				return false
+			}
+		}
 		res := db.Model(&models.TwofaChallengeRecord{}).
 			Where(whereNonceActive, nonce, now).
 			Updates(map[string]any{
-				"code":       newCode,
+				"code":       storedCode,
 				"expires_at": now.Add(ttl),
 			})
 		if res.Error != nil {

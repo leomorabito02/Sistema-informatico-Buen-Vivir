@@ -6,15 +6,12 @@ import (
 
 	"cloud.google.com/go/firestore"
 	"google.golang.org/api/iterator"
+
+	"buenvivir/campaigns/internal/crypto"
 )
 
-// AuditCollection guarda la auditoría de Campañas, separada de la colección "auditoria"
-// de Educación y Promoción Humana, que comparten la base.
 const AuditCollection = "auditoria_campanas"
 
-// AuditEntry: quién hizo qué sobre qué campaña, cuándo y desde qué IP.
-// No guarda el contenido de la campaña. Mismo formato que la auditoría de
-// Inserción Laboral, Educación y Promoción Humana.
 type AuditEntry struct {
 	ID        string    `firestore:"-" json:"id"`
 	UsuarioID string    `firestore:"usuario_id" json:"usuario_id"`
@@ -26,28 +23,43 @@ type AuditEntry struct {
 	IP        string    `firestore:"ip" json:"ip,omitempty"`
 }
 
-// AuditFilter filtra la lectura (Desde inclusive, Hasta exclusivo).
 type AuditFilter struct {
 	Desde, Hasta time.Time
 	Accion       string
 }
 
-// AuditRepository solo agrega y lee: no hay edición ni borrado.
 type AuditRepository interface {
 	Record(ctx context.Context, e AuditEntry) error
 	List(ctx context.Context, f AuditFilter) ([]AuditEntry, error)
 }
 
-type firestoreAuditRepository struct{ client *firestore.Client }
+type firestoreAuditRepository struct {
+	client *firestore.Client
+	cipher crypto.Cipher
+}
 
-// NewAuditRepository arma el repositorio sobre Firestore.
-func NewAuditRepository(client *firestore.Client) AuditRepository {
-	return &firestoreAuditRepository{client: client}
+func NewAuditRepository(client *firestore.Client, c ...crypto.Cipher) AuditRepository {
+	var cip crypto.Cipher
+	if len(c) > 0 {
+		cip = c[0]
+	}
+	return &firestoreAuditRepository{client: client, cipher: cip}
+}
+
+func campaignsAuditIPAAD(accion, recurso string) string {
+	return AuditCollection + ":" + accion + ":" + recurso + ":ip"
 }
 
 func (r *firestoreAuditRepository) Record(ctx context.Context, e AuditEntry) error {
 	if e.Fecha.IsZero() {
 		e.Fecha = time.Now().UTC()
+	}
+	if r.cipher != nil && e.IP != "" {
+		enc, err := r.cipher.Encrypt(e.IP, campaignsAuditIPAAD(e.Accion, e.Recurso))
+		if err != nil {
+			return err
+		}
+		e.IP = enc
 	}
 	_, err := r.client.Collection(AuditCollection).NewDoc().Create(ctx, e)
 	return err
@@ -72,15 +84,32 @@ func (r *firestoreAuditRepository) List(ctx context.Context, f AuditFilter) ([]A
 		if err != nil {
 			return nil, err
 		}
-		var e AuditEntry
-		if err := doc.DataTo(&e); err != nil {
+		e, include, err := r.decodeAuditEntry(doc, f.Accion)
+		if err != nil {
 			return nil, err
 		}
-		if f.Accion != "" && e.Accion != f.Accion {
-			continue
+		if include {
+			out = append(out, e)
 		}
-		e.ID = doc.Ref.ID
-		out = append(out, e)
 	}
 	return out, nil
+}
+
+func (r *firestoreAuditRepository) decodeAuditEntry(doc *firestore.DocumentSnapshot, accionFilter string) (AuditEntry, bool, error) {
+	var e AuditEntry
+	if err := doc.DataTo(&e); err != nil {
+		return AuditEntry{}, false, err
+	}
+	if accionFilter != "" && e.Accion != accionFilter {
+		return AuditEntry{}, false, nil
+	}
+	e.ID = doc.Ref.ID
+	if r.cipher != nil && e.IP != "" {
+		dec, err := r.cipher.DecryptOrPlaintext(e.IP, campaignsAuditIPAAD(e.Accion, e.Recurso))
+		if err != nil {
+			return AuditEntry{}, false, err
+		}
+		e.IP = dec
+	}
+	return e, true, nil
 }

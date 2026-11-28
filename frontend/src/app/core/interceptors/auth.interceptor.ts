@@ -8,7 +8,7 @@ import { SessionPromptService } from "../../services/session-prompt.service";
 import { environment } from "../../../environments/environment";
 
 let isRefreshing = false;
-const refreshTokenSubject = new BehaviorSubject<any>(null);
+const refreshTokenSubject = new BehaviorSubject<unknown>(null);
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const isApiUrl =

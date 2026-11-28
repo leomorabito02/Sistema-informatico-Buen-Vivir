@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -158,6 +159,7 @@ func (c *GrpcAuthController) GetUsersByIDs(ctx context.Context, req *authpb.GetU
 	}
 	return &authpb.GetUsersByIDsResponse{Users: out}, nil
 }
+
 
 func toParticipantProfile(row *repositories.ParticipantProfileRow) *authpb.ParticipantProfile {
 	birthdate := ""
@@ -373,3 +375,41 @@ func (c *GrpcAuthController) ListUsers(ctx context.Context, _ *authpb.ListUsersR
 	}
 	return &authpb.GetUsersByIDsResponse{Users: out}, nil
 }
+
+func (c *GrpcAuthController) GetParticipantsHistory(ctx context.Context, _ *authpb.GetParticipantsHistoryRequest) (*authpb.GetParticipantsHistoryResponse, error) {
+	rows, err := c.userService.GetParticipantsHistory(serviceCtx(ctx))
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	items := make([]*authpb.ParticipantHistoryItem, 0, len(rows))
+	for _, r := range rows {
+		item := &authpb.ParticipantHistoryItem{
+			UserId:         r.UserID,
+			Status:         r.Status,
+			ApprovalStatus: r.ApprovalStatus,
+			CreatedAt:      r.CreatedAt.UTC().Format(time.RFC3339),
+			UpdatedAt:      r.UpdatedAt.UTC().Format(time.RFC3339),
+		}
+		if r.ApprovalDate != nil && !r.ApprovalDate.IsZero() {
+			item.ApprovalDate = r.ApprovalDate.UTC().Format(time.RFC3339)
+		}
+		if r.DeletedAt != nil && !r.DeletedAt.IsZero() {
+			item.DeletedAt = r.DeletedAt.UTC().Format(time.RFC3339)
+		}
+		items = append(items, item)
+	}
+	return &authpb.GetParticipantsHistoryResponse{Items: items}, nil
+}
+
+func (c *GrpcAuthController) GetActiveStaffCounts(ctx context.Context, _ *authpb.GetActiveStaffCountsRequest) (*authpb.GetActiveStaffCountsResponse, error) {
+	counts, err := c.userService.GetActiveStaffCounts(serviceCtx(ctx))
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	return &authpb.GetActiveStaffCountsResponse{
+		Empresas:    int32(counts.Empresas),    // #nosec G115 -- active counts fit comfortably in int32.
+		Docentes:    int32(counts.Docentes),    // #nosec G115
+		Voluntarios: int32(counts.Voluntarios), // #nosec G115
+	}, nil
+}
+

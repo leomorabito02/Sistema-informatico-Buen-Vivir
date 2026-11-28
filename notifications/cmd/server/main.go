@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"buenvivir/notifications/internal/config"
 	"buenvivir/notifications/internal/consumers"
 	"buenvivir/notifications/internal/controllers"
+	"buenvivir/notifications/internal/crypto"
 	"buenvivir/notifications/internal/database"
 	"buenvivir/notifications/internal/delivery"
 	"buenvivir/notifications/internal/events"
@@ -27,6 +29,7 @@ import (
 	"buenvivir/notifications/internal/services"
 	"buenvivir/notifications/internal/store"
 	"buenvivir/notifications/internal/templates"
+	"buenvivir/notifications/internal/transport"
 
 	"golang.org/x/oauth2"
 	"google.golang.org/api/idtoken"
@@ -37,10 +40,18 @@ import (
 func main() {
 	cfg := config.LoadConfig()
 	observability.InitLogger("notifications", cfg.Environment)
+	if err := transport.ValidateProductionEnvironment(cfg.Environment); err != nil {
+		log.Fatalf("insecure environment configuration: %v", err)
+	}
 	metrics := observability.NewRegistry("notifications")
 
+	cipher, err := crypto.LoadKeyRingFromEnv(context.Background())
+	if err != nil {
+		log.Fatalf("encryption keyring initialization failed: %v", err)
+	}
+
 	db := setupDatabase(cfg.DatabaseURL)
-	repo := repositories.NewNotificationRepository(db)
+	repo := repositories.NewNotificationRepository(db, cipher)
 
 	var serviceOpts []services.NotificationServiceOption
 	emailSvc := initEmailService(cfg, &serviceOpts)
@@ -51,8 +62,10 @@ func main() {
 	service := services.NewNotificationService(repo, serviceOpts...)
 	controller := controllers.NewNotificationController(service)
 	grpcController := controllers.NewGrpcNotificationController(service)
-
-	startGRPCServer(cfg.GRPCPort, grpcController)
+	grpcServer, grpcMode := buildNotificationGRPCServer(grpcController)
+	if grpcMode == "mtls" || grpcMode == "tls" || grpcMode == "insecure" {
+		startGRPCServer(cfg.GRPCPort, grpcServer)
+	}
 
 	workerCtx, cancelWorkers := context.WithCancel(context.Background())
 	deliveryWorker := delivery.NewWorker(repo, emailSvc, pushSvc, authClient, tmplEngine, nil)
@@ -117,6 +130,9 @@ func main() {
 
 	// CORS en el propio servicio: en GCP no hay nginx que lo agregue.
 	handler := observability.HTTPMiddleware(metrics, nil)(middlewares.CORS(middlewares.ParseOrigins(os.Getenv("CORS_ALLOWED_ORIGINS")))(mux))
+	if grpcMode == "h2c" || grpcMode == "insecure" {
+		handler = transport.NewH2CMuxHandler(handler, grpcServer)
+	}
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
@@ -159,16 +175,16 @@ func initPushService(opts *[]services.NotificationServiceOption) services.PushSe
 }
 
 func initAuthClient(cfg *config.Config, opts *[]services.NotificationServiceOption) clients.AuthClient {
-	authTarget := cfg.AuthServiceURL
+	authTarget := cfg.AuthGRPCURL
 	if authTarget == "" {
-		authTarget = cfg.AuthGRPCURL
+		authTarget = cfg.AuthServiceURL
 	}
 	if authTarget == "" {
 		return nil
 	}
 	var authIDToken func(context.Context) (string, error)
-	if cfg.UpstreamIDToken && cfg.AuthServiceURL != "" {
-		authIDToken = idTokenPara(context.Background(), cfg.AuthServiceURL)
+	if cfg.UpstreamIDToken && strings.HasPrefix(authTarget, "https://") {
+		authIDToken = idTokenPara(context.Background(), authTarget)
 	}
 	authCl, err := clients.NewAuthClient(authTarget, clients.WithIDToken(authIDToken), clients.WithJWTSecret(cfg.JWTSecret))
 	if err != nil {
@@ -206,15 +222,27 @@ func buildPushVerifier(cfg *config.Config) events.Verifier {
 	return pushVerifier
 }
 
-func startGRPCServer(port string, grpcController *controllers.GrpcNotificationController) {
+func buildNotificationGRPCServer(grpcController *controllers.GrpcNotificationController) (*grpc.Server, string) {
+	grpcCfg := transport.GRPCServerConfigFromEnv("notifications")
+	opts, err := transport.NewGRPCServerOptions(grpcCfg)
+	if err != nil {
+		log.Fatalf("invalid gRPC server security configuration: %v", err)
+	}
+	grpcServer := grpc.NewServer(opts...)
+	notificationpb.RegisterNotificationIngestionServiceServer(grpcServer, grpcController)
+	return grpcServer, grpcCfg.TLSMode
+}
+
+func startGRPCServer(port string, grpcServer *grpc.Server) {
+	if port == "" {
+		return
+	}
 	go func() {
 		lis, err := net.Listen("tcp", ":"+port)
 		if err != nil {
 			log.Printf("Error: failed to listen on gRPC port %s: %v", port, err)
 			return
 		}
-		grpcServer := grpc.NewServer()
-		notificationpb.RegisterNotificationIngestionServiceServer(grpcServer, grpcController)
 		log.Printf("Servicio Notifications (gRPC) escuchando en :%s", port)
 		if err := grpcServer.Serve(lis); err != nil {
 			log.Printf("Error serving gRPC: %v", err)

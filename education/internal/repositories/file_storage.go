@@ -1,6 +1,7 @@
 package repositories
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,31 +10,32 @@ import (
 	"cloud.google.com/go/storage"
 	"google.golang.org/api/iterator"
 	"google.golang.org/api/option"
+
+	"buenvivir/education/internal/crypto"
 )
 
-// ErrFileStorageNotConfigured se devuelve cuando ENTREGAS_BUCKET está
-// vacío: el resto de education funciona igual (y se pueden hacer
-// entregas solo con texto), pero no se pueden adjuntar archivos.
 var ErrFileStorageNotConfigured = errors.New("ENTREGAS_BUCKET no está configurado")
 
-// FileStorage guarda los binarios de los adjuntos de las entregas. Es
-// privado: los objetos no tienen URL pública, se leen solo a través de
-// education (GET /api/entregas/{id}/archivos/{indice}), que valida
-// permisos antes de abrirlos.
 type FileStorage interface {
 	Upload(ctx context.Context, path, contentType string, data []byte) error
 	Open(ctx context.Context, path string) (io.ReadCloser, error)
-	// DeletePrefix borra todos los objetos bajo un prefijo (ej. todos
-	// los adjuntos de una actividad al eliminarla).
 	DeletePrefix(ctx context.Context, prefix string) error
 }
 
 type gcsFileStorage struct {
-	bucket *storage.BucketHandle
+	bucket     *storage.BucketHandle
+	bucketName string
+	cipher     crypto.Cipher
 }
 
-// NewGCSFileStorage crea el FileStorage sobre un bucket de Cloud Storage con las mismas
-// credenciales de Firestore (nil = ADC). Si bucketName está vacío devuelve (nil, nil).
+// WithFileStorageCipher attaches client-side S2 stream envelope encryption to GCS file storage.
+func WithFileStorageCipher(fs FileStorage, c crypto.Cipher) FileStorage {
+	if g, ok := fs.(*gcsFileStorage); ok {
+		g.cipher = c
+	}
+	return fs
+}
+
 func NewGCSFileStorage(ctx context.Context, bucketName string, credentialsJSON []byte) (FileStorage, *storage.Client, error) {
 	if bucketName == "" {
 		return nil, nil, nil
@@ -46,15 +48,29 @@ func NewGCSFileStorage(ctx context.Context, bucketName string, credentialsJSON [
 	if err != nil {
 		return nil, nil, fmt.Errorf("no se pudo inicializar Cloud Storage: %w", err)
 	}
-	return &gcsFileStorage{bucket: client.Bucket(bucketName)}, client, nil
+	return &gcsFileStorage{bucket: client.Bucket(bucketName), bucketName: bucketName}, client, nil
 }
 
 func (s *gcsFileStorage) Upload(ctx context.Context, path, contentType string, data []byte) error {
 	w := s.bucket.Object(path).If(storage.Conditions{DoesNotExist: true}).NewWriter(ctx)
-	w.ContentType = contentType
-	if _, err := w.Write(data); err != nil {
-		_ = w.Close()
-		return fmt.Errorf("error subiendo archivo: %w", err)
+	if s.cipher != nil {
+		enc, hdr, err := crypto.EncryptBytes(s.cipher, s.bucketName+"/"+path, contentType, data)
+		if err != nil {
+			_ = w.Close()
+			return fmt.Errorf("error cifrando archivo: %w", err)
+		}
+		w.ContentType = "application/octet-stream"
+		w.Metadata = hdr.ToMetadata()
+		if _, err := io.Copy(w, bytes.NewReader(enc)); err != nil {
+			_ = w.Close()
+			return fmt.Errorf("error subiendo archivo: %w", err)
+		}
+	} else {
+		w.ContentType = contentType
+		if _, err := w.Write(data); err != nil {
+			_ = w.Close()
+			return fmt.Errorf("error subiendo archivo: %w", err)
+		}
 	}
 	if err := w.Close(); err != nil {
 		return fmt.Errorf("error subiendo archivo: %w", err)
@@ -63,7 +79,46 @@ func (s *gcsFileStorage) Upload(ctx context.Context, path, contentType string, d
 }
 
 func (s *gcsFileStorage) Open(ctx context.Context, path string) (io.ReadCloser, error) {
-	r, err := s.bucket.Object(path).NewReader(ctx)
+	obj := s.bucket.Object(path)
+	if s.cipher == nil {
+		return openPlainReader(ctx, obj)
+	}
+
+	attrs, err := obj.Attrs(ctx)
+	if err != nil {
+		if errors.Is(err, storage.ErrObjectNotExist) {
+			return nil, ErrNotFound
+		}
+		return nil, fmt.Errorf("error leyendo metadatos del archivo: %w", err)
+	}
+	r, err := openPlainReader(ctx, obj)
+	if err != nil {
+		return nil, err
+	}
+
+	hdr, encrypted := crypto.StreamHeaderFromMetadata(attrs.Metadata)
+	if !encrypted {
+		if _, fbErr := s.cipher.DecryptOrPlaintext("probe", "probe"); fbErr != nil {
+			_ = r.Close()
+			return nil, crypto.ErrPlaintextForbidden
+		}
+		return r, nil
+	}
+
+	pr, pw := io.Pipe()
+	go func() {
+		defer func() { _ = r.Close() }()
+		if decErr := crypto.DecryptStream(s.cipher, s.bucketName+"/"+path, hdr, r, pw); decErr != nil {
+			_ = pw.CloseWithError(decErr)
+			return
+		}
+		_ = pw.Close()
+	}()
+	return pr, nil
+}
+
+func openPlainReader(ctx context.Context, obj *storage.ObjectHandle) (io.ReadCloser, error) {
+	r, err := obj.NewReader(ctx)
 	if err != nil {
 		if errors.Is(err, storage.ErrObjectNotExist) {
 			return nil, ErrNotFound

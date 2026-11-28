@@ -7,6 +7,9 @@ option go_package = "buenvivir/education/api/proto/educationpb";
 service EducationService {
   rpc GetGrantedSkills(GetGrantedSkillsRequest) returns (GetGrantedSkillsResponse);
   rpc GetParticipantSkills(GetParticipantSkillsRequest) returns (GetParticipantSkillsResponse);
+  rpc ListTrainingAreas(ListTrainingAreasRequest) returns (ListTrainingAreasResponse);
+  rpc ListCoursesWithActivities(ListCoursesWithActivitiesRequest) returns (ListCoursesWithActivitiesResponse);
+  rpc ListGrantedSkillsDetailed(ListGrantedSkillsDetailedRequest) returns (ListGrantedSkillsDetailedResponse);
 }
 
 message GrantedSkillItem {
@@ -26,4 +29,50 @@ message GetParticipantSkillsRequest {
 
 message GetParticipantSkillsResponse {
   repeated string nombres = 1;
+}
+
+message ListTrainingAreasRequest {}
+
+message TrainingAreaItem {
+  string id = 1;
+  string name = 2;
+}
+
+message ListTrainingAreasResponse {
+  repeated TrainingAreaItem areas = 1;
+}
+
+message ListCoursesWithActivitiesRequest {}
+
+message ActivitySummaryItem {
+  string id = 1;
+  string fecha = 2;
+}
+
+message CourseSummaryItem {
+  string id = 1;
+  string title = 2;
+  string area_id = 3;
+  string estado = 4;
+  string created_at = 5;
+  repeated ActivitySummaryItem actividades = 6;
+}
+
+message ListCoursesWithActivitiesResponse {
+  repeated CourseSummaryItem courses = 1;
+}
+
+message ListGrantedSkillsDetailedRequest {}
+
+message GrantedSkillDetailedItem {
+  string participante_id = 1;
+  string habilidad_id = 2;
+  string curso_id = 3;
+  string area_id = 4;
+  string origen = 5;
+  string fecha = 6;
+}
+
+message ListGrantedSkillsDetailedResponse {
+  repeated GrantedSkillDetailedItem skills = 1;
 }

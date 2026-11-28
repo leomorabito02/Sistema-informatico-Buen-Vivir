@@ -14,6 +14,7 @@ import (
 
 	"buenvivir/campaigns/internal/config"
 	"buenvivir/campaigns/internal/controllers"
+	"buenvivir/campaigns/internal/crypto"
 	"buenvivir/campaigns/internal/events"
 	"buenvivir/campaigns/internal/events/producers"
 	"buenvivir/campaigns/internal/middlewares"
@@ -22,6 +23,7 @@ import (
 	"buenvivir/campaigns/internal/repositories"
 	"buenvivir/campaigns/internal/routes"
 	"buenvivir/campaigns/internal/services"
+	"buenvivir/campaigns/internal/transport"
 )
 
 func main() {
@@ -30,6 +32,15 @@ func main() {
 
 	cfg := config.LoadConfig()
 	ctx := context.Background()
+	if err := transport.ValidateProductionEnvironment(os.Getenv("APP_ENV")); err != nil {
+		slog.Error("configuración de entorno insegura", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+	cipher, err := crypto.LoadKeyRingFromEnv(ctx)
+	if err != nil {
+		slog.Error("no se pudo inicializar el anillo de claves de cifrado", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
 
 	jwtService := services.NewJWTService()
 
@@ -70,7 +81,7 @@ func main() {
 	if observability.MetricsEnabled() {
 		r.Handle("/metrics", metrics.Handler())
 	}
-	routes.RegisterRoutes(r, jwtService, controllers.NewCampaignController(service).WithAudit(repositories.NewAuditRepository(firestoreClient)))
+	routes.RegisterRoutes(r, jwtService, controllers.NewCampaignController(service).WithAudit(repositories.NewAuditRepository(firestoreClient, cipher)))
 
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
