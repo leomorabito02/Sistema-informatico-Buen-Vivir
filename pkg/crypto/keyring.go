@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
 )
 
@@ -429,11 +430,68 @@ func LoadKeyRingFromEnv(ctx context.Context) (*KeyRing, error) {
 	})
 }
 
+// resolveGoogleCredentialsJSON extracts valid service-account JSON bytes from base64,
+// inline JSON, or a readable GOOGLE_APPLICATION_CREDENTIALS file path, ignoring corrupted env values.
+func resolveGoogleCredentialsJSON(getenv func(string) string, readFile func(string) ([]byte, error)) ([]byte, bool) {
+	for _, key := range []string{"GOOGLE_APPLICATION_CREDENTIALS_BASE64", "FIREBASE_CREDENTIALS_BASE64"} {
+		if decoded, ok := decodeBase64JSON(getenv(key)); ok {
+			return decoded, true
+		}
+	}
+	if raw := strings.TrimSpace(getenv("FIREBASE_CREDENTIALS_JSON")); raw != "" && json.Valid([]byte(raw)) {
+		return []byte(raw), true
+	}
+	return resolveInlineOrFileJSON(getenv("GOOGLE_APPLICATION_CREDENTIALS"), readFile)
+}
+
+func decodeBase64JSON(raw string) ([]byte, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, false
+	}
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding} {
+		if decoded, err := enc.DecodeString(trimmed); err == nil && json.Valid(decoded) {
+			return decoded, true
+		}
+	}
+	return nil, false
+}
+
+func resolveInlineOrFileJSON(raw string, readFile func(string) ([]byte, error)) ([]byte, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, false
+	}
+	if json.Valid([]byte(trimmed)) {
+		return []byte(trimmed), true
+	}
+	if data, err := readFile(trimmed); err == nil && json.Valid(data) {
+		return data, true
+	}
+	return nil, false
+}
+
+func resolveGoogleTokenSource(ctx context.Context, scope string) (oauth2.TokenSource, error) {
+	if credJSON, ok := resolveGoogleCredentialsJSON(os.Getenv, os.ReadFile); ok {
+		creds, err := google.CredentialsFromJSON(ctx, credJSON, scope)
+		if err == nil {
+			return creds.TokenSource, nil
+		}
+	}
+	// Try Cloud Run/GCE metadata first only when no local ADC file applies, otherwise let DefaultTokenSource run cleanly.
+	if gac := strings.TrimSpace(os.Getenv("GOOGLE_APPLICATION_CREDENTIALS")); gac == "" {
+		if ts, err := google.DefaultTokenSource(ctx, scope); err == nil {
+			return ts, nil
+		}
+	}
+	return google.ComputeTokenSource(""), nil
+}
+
 func fetchSecretManagerPayload(ctx context.Context, secretName string) (string, error) {
 	if !secretNamePattern.MatchString(secretName) {
 		return "", fmt.Errorf("%w: invalid secret manager resource name", ErrInvalidKeyConfig)
 	}
-	ts, err := google.DefaultTokenSource(ctx, "https://www.googleapis.com/auth/cloud-platform")
+	ts, err := resolveGoogleTokenSource(ctx, "https://www.googleapis.com/auth/cloud-platform")
 	if err != nil {
 		return "", fmt.Errorf("failed obtaining google credentials for secret manager: %w", err)
 	}
