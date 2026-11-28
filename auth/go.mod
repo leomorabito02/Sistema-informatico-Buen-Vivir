@@ -16,7 +16,7 @@ require (
 	golang.org/x/crypto v0.58.0
 	google.golang.org/api v0.292.0
 	google.golang.org/grpc v1.83.2
-	google.golang.org/protobuf v1.36.11
+	google.golang.org/protobuf v1.36.12
 	gorm.io/driver/postgres v1.6.2
 	gorm.io/gorm v1.31.2
 )
