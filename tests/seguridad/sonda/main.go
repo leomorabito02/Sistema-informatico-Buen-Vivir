@@ -3,12 +3,14 @@
 // before touching database state (safe for shared Neon/Firestore environments).
 //
 // Local usage:
-//   JWT_SECRET=... go run ./tests/seguridad/sonda/main.go > tests/seguridad/sonda/resultado.json
+//
+//	JWT_SECRET=... go run ./tests/seguridad/sonda/main.go > tests/seguridad/sonda/resultado.json
 //
 // CD usage:
-//   Set GATEWAY_URL and per-service *_URL / *_ID_TOKEN environment variables.
-//   Cloud Run IAM tokens are sent via X-Serverless-Authorization so they never
-//   collide with application-level Authorization JWT headers.
+//
+//	Set GATEWAY_URL and per-service *_URL / *_ID_TOKEN environment variables.
+//	Cloud Run IAM tokens are sent via X-Serverless-Authorization so they never
+//	collide with application-level Authorization JWT headers.
 package main
 
 import (
@@ -71,11 +73,12 @@ type caso struct {
 	Resultado string `json:"resultado"` // OK | FALLA | ERROR
 	Nota      string `json:"nota,omitempty"`
 
-	token     string
-	idToken   string
-	headers   map[string]string
-	body      string
-	checkCORS bool
+	token        string
+	idToken      string
+	headers      map[string]string
+	expectHeader map[string]string
+	body         string
+	checkCORS    bool
 }
 
 var enc = base64.RawURLEncoding
@@ -215,9 +218,24 @@ func buildDirectServiceCases(cfg probeConfig, adminFalso, otraClave string) []ca
 	addIfConfigured(&casos, cfg.rx, caso{Grupo: "autenticacion", Nombre: "rxresume directo token alg=none", Metodo: "GET", URL: pathRxResumeMe, Espera: []int{401}, token: adminFalso})
 	addIfConfigured(&casos, cfg.rx, caso{Grupo: groupHeaderSpoofing, Nombre: "rxresume directo con X-User-ID/X-User-Role falsificados", Metodo: "GET", URL: pathRxResumeMe, Espera: []int{401}, headers: spoofHeaders})
 
-	// CV Renderer (internal service)
-	addIfConfigured(&casos, cfg.rend, caso{Grupo: "entradas", Nombre: "cv-renderer POST /render sin campo cv", Metodo: "POST", URL: "/render", Espera: []int{400}, body: "{}"})
+	// CV Renderer (internal gRPC service; HTTP /render disabled in Cloud Run strict mode)
+	expectedRenderStatuses := []int{404}
+	if cfg.isLocal {
+		expectedRenderStatuses = []int{400, 404}
+	}
+	addIfConfigured(&casos, cfg.rend, caso{Grupo: "entradas", Nombre: "cv-renderer POST /render rechazado", Metodo: "POST", URL: "/render", Espera: expectedRenderStatuses, body: "{}"})
 	addIfConfigured(&casos, cfg.rend, caso{Grupo: "entradas", Nombre: "cv-renderer ruta inexistente", Metodo: "GET", URL: "/audit-nonexistent", Espera: []int{404}})
+	if !cfg.isLocal {
+		addIfConfigured(&casos, cfg.rend, caso{
+			Grupo:        "autenticacion",
+			Nombre:       "cv-renderer gRPC RenderPDF sin Service JWT",
+			Metodo:       "POST",
+			URL:          "/cvrenderer.CVRendererService/RenderPDF",
+			Espera:       []int{200},
+			headers:      map[string]string{"Content-Type": "application/grpc"},
+			expectHeader: map[string]string{"grpc-status": "16"},
+		})
+	}
 
 	return casos
 }
@@ -296,6 +314,19 @@ func runCase(cli *http.Client, c *caso) {
 	for _, e := range c.Espera {
 		if e == res.StatusCode {
 			c.Resultado = "OK"
+		}
+	}
+	if c.Resultado == "OK" {
+		for k, expected := range c.expectHeader {
+			actual := res.Header.Get(k)
+			if actual == "" {
+				actual = res.Trailer.Get(k)
+			}
+			if actual != expected {
+				c.Resultado = "FALLA"
+				c.Nota = fmt.Sprintf("cabecera %s esperaba %q, obtuvo %q", k, expected, actual)
+				break
+			}
 		}
 	}
 	if c.checkCORS {

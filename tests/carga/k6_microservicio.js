@@ -78,7 +78,8 @@ const SERVICE_PROFILES = {
     protectedPath: '/render',
     protectedMethod: 'POST',
     protectedBody: '{}',
-    expectedStatuses: [400],
+    // Strict Cloud Run mode serves gRPC only and disables legacy HTTP POST /render.
+    expectedStatuses: [404],
     testInvalidToken: false,
   },
 };
