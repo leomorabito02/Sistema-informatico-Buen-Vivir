@@ -1,0 +1,127 @@
+<footer class="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <!-- Col 1: Brand & Bio -->
+      <div class="footer-col brand-col">
+        <div class="logo-row">
+          <div class="logo-wrapper">
+            <img src="assets/logo.png" alt="Logo Buen Vivir" class="logo-img" />
+          </div>
+          <span class="logo-name">Buen Vivir</span>
+        </div>
+        <p class="footer-desc">
+          Centro de Ecología Integral<br />
+          Centro Barrial "La Otra Orilla"<br />
+          Alta Gracia, Provincia de Córdoba
+        </p>
+      </div>
+
+      <!-- Col 2: Navigation Links -->
+      <div class="footer-col">
+        <h3>Navegación</h3>
+        <div class="footer-links">
+          <a routerLink="/">Inicio</a>
+          <a routerLink="/contacto">Contacto</a>
+          <a routerLink="/login">Iniciar sesión</a>
+          <a routerLink="/register">Registrarse</a>
+        </div>
+      </div>
+
+      <!-- Col 3: Legal & Transparency -->
+      <div class="footer-col">
+        <h3>Legales y transparencia</h3>
+        <div class="footer-links">
+          <a routerLink="/privacidad">Política de privacidad</a>
+          <a routerLink="/terminos">Términos y condiciones</a>
+          <a routerLink="/cookies">Política de cookies</a>
+        </div>
+      </div>
+
+      <!-- Col 4: Contact Information -->
+      <div class="footer-col">
+        <h3>Contacto</h3>
+        <ul class="footer-contact-list">
+          <li>
+            <lucide-angular
+              [img]="MailIcon"
+              class="contact-icon"
+            ></lucide-angular>
+            <a href="mailto:ceibuenvivir7@gmail.com"
+              >ceibuenvivir7&#64;gmail.com</a
+            >
+          </li>
+          <li>
+            <lucide-angular
+              [img]="PhoneIcon"
+              class="contact-icon"
+            ></lucide-angular>
+            <div class="phone-group">
+              <a href="tel:+5493547612118">+54 9 3547 61 2118</a>
+              <a href="tel:+5493547456184">+54 9 3547 45 6184</a>
+            </div>
+          </li>
+          <li>
+            <lucide-angular
+              [img]="MapPinIcon"
+              class="contact-icon"
+            ></lucide-angular>
+            <span>Alta Gracia, Córdoba</span>
+          </li>
+          <li>
+            <i class="pi pi-instagram contact-icon" aria-hidden="true"></i>
+            <a
+              href="https://www.instagram.com/buenvivirag/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Instagram @buenvivirag"
+              >&#64;buenvivirag</a
+            >
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <div class="footer-bottom-content">
+        <p class="copyright-text">
+          &copy; 2026 Buen Vivir - Centro de Ecología Integral. Todos los
+          derechos reservados.
+        </p>
+
+        <div class="credits-wrapper">
+          <span class="credits-label">
+            Hecho con
+            <lucide-angular
+              [img]="HeartIcon"
+              class="heart-icon"
+            ></lucide-angular>
+            por
+          </span>
+          <div class="authors-badges">
+            <a
+              href="https://www.linkedin.com/in/sofia-ines-cuozzo-941a36274/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="author-badge"
+              title="Ver perfil de Sofía Cuozzo en LinkedIn"
+            >
+              <i class="pi pi-linkedin linkedin-icon" aria-hidden="true"></i>
+              <span>Sofía Cuozzo</span>
+            </a>
+            <span class="author-separator">&</span>
+            <a
+              href="https://www.linkedin.com/in/leonardo-morabito/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="author-badge"
+              title="Ver perfil de Leonardo Morabito en LinkedIn"
+            >
+              <i class="pi pi-linkedin linkedin-icon" aria-hidden="true"></i>
+              <span>Leonardo Morabito</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>

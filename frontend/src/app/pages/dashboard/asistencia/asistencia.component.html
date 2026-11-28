@@ -1,0 +1,64 @@
+<div class="page-container">
+  <div class="header-section">
+    <div>
+      <h1 class="page-title">Asistencia de mis cursos</h1>
+      <p class="page-subtitle">
+        La asistencia se registra cuando el participante entrega la actividad.
+      </p>
+    </div>
+  </div>
+
+  <app-error-state *ngIf="error" [message]="error"></app-error-state>
+
+  <app-loading-state
+    *ngIf="loadingCourses"
+    variant="list"
+    [rows]="1"
+    label="Cargando tus cursos…"
+  ></app-loading-state>
+
+  <ng-container *ngIf="!loadingCourses">
+    <app-empty-state
+      *ngIf="courseOptions.length === 0 && !error"
+      [compact]="true"
+    >
+      No tenés cursos publicados como docente responsable.
+    </app-empty-state>
+
+    <div *ngIf="courseOptions.length > 0" class="toolbar">
+      <div class="course-picker">
+        <label for="curso-asistencia">Curso</label>
+        <p-select
+          appendTo="body"
+          inputId="curso-asistencia"
+          [options]="courseOptions"
+          optionLabel="label"
+          optionValue="value"
+          [(ngModel)]="selectedCourseId"
+          (onChange)="onCourseChange()"
+          placeholder="Elegí un curso"
+          [style]="{ minWidth: '280px', width: '100%' }"
+        ></p-select>
+      </div>
+      <p-button
+        *ngIf="selectedCourseId"
+        label="Gestionar actividades"
+        icon="pi pi-list-check"
+        [outlined]="true"
+        [routerLink]="['/dashboard/cursos', selectedCourseId]"
+      ></p-button>
+    </div>
+
+    <app-loading-state
+      *ngIf="loadingMatrix"
+      variant="table"
+      label="Cargando asistencia…"
+    ></app-loading-state>
+
+    <app-attendance-matrix
+      *ngIf="selectedCourseId && !loadingMatrix"
+      [activities]="activities"
+      [rows]="rows"
+    ></app-attendance-matrix>
+  </ng-container>
+</div>

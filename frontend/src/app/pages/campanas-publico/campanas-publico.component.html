@@ -1,0 +1,159 @@
+<div class="publico-page">
+  <header class="publico-header">
+    <div class="container">
+      <div class="publico-nav-top">
+        <a [routerLink]="inicio" class="btn-back">
+          <lucide-angular
+            [img]="ArrowLeftIcon"
+            class="icon-sm icon-mr"
+          ></lucide-angular>
+          Volver al inicio
+        </a>
+        <div class="publico-brand">
+          <img
+            src="assets/logo.png"
+            alt="Logo Buen Vivir"
+            class="publico-logo"
+          />
+          <span>Buen Vivir</span>
+        </div>
+      </div>
+      <div class="publico-hero">
+        <div class="publico-badge">
+          <lucide-angular
+            [img]="MegaphoneIcon"
+            class="icon-sm icon-mr"
+          ></lucide-angular>
+          Concientización
+        </div>
+        <h1 class="publico-title">Campañas del centro</h1>
+        <p class="publico-subtitle">
+          Iniciativas ambientales y sociales del Centro de Ecología Integral "La
+          Otra Orilla".
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <main class="container publico-content">
+    <label class="buscador">
+      <span class="sr-only">Buscar campañas por título</span>
+      <lucide-angular
+        [img]="SearchIcon"
+        class="icon-sm"
+        aria-hidden="true"
+      ></lucide-angular>
+      <input
+        type="search"
+        name="busqueda"
+        [(ngModel)]="busqueda"
+        (ngModelChange)="buscar($event)"
+        placeholder="Buscar por título…"
+      />
+    </label>
+
+    <output *ngIf="cargando" class="mensaje">Cargando campañas…</output>
+    <p *ngIf="!cargando && error" class="mensaje mensaje-error" role="alert">
+      {{ error }}
+    </p>
+    <p *ngIf="!cargando && !error && campanas.length === 0" class="mensaje">
+      {{
+        busqueda.trim()
+          ? "No hay campañas que coincidan con «" + busqueda.trim() + "»."
+          : "Todavía no hay campañas publicadas."
+      }}
+    </p>
+
+    <div class="grid" *ngIf="!cargando && campanas.length">
+      <article
+        *ngFor="let c of campanas"
+        class="tarjeta"
+        role="button"
+        tabindex="0"
+        [attr.aria-label]="'Ver detalle de ' + c.titulo"
+        (click)="verDetalle(c)"
+        (keydown.enter)="verDetalle(c)"
+        (keydown.space)="$event.preventDefault(); verDetalle(c)"
+      >
+        <img
+          [src]="c.imagen_url"
+          [alt]="c.titulo"
+          class="tarjeta-img"
+          loading="lazy"
+          (error)="onImageError($event)"
+        />
+        <div class="tarjeta-body">
+          <h2 class="tarjeta-titulo">{{ c.titulo }}</h2>
+          <p class="tarjeta-fecha">
+            <lucide-angular
+              [img]="CalendarIcon"
+              class="icon-sm icon-mr"
+              aria-hidden="true"
+            ></lucide-angular>
+            {{ fechaDMY(c.fecha) }}
+          </p>
+          <p class="tarjeta-texto">{{ c.texto }}</p>
+          <span class="tarjeta-ver-mas">Ver detalle y comentarios</span>
+        </div>
+      </article>
+    </div>
+    <div class="ver-mas" *ngIf="!cargando && hayMas">
+      <button
+        type="button"
+        class="btn-ver-mas"
+        (click)="verMas()"
+        [disabled]="cargandoMas"
+      >
+        {{ cargandoMas ? "Cargando…" : "Ver más campañas" }}
+      </button>
+    </div>
+  </main>
+
+  <div
+    *ngIf="seleccionada as s"
+    class="detalle-fondo"
+    (click)="cerrarDetalle()"
+  >
+    <div
+      class="detalle"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="detalle-titulo"
+      (click)="$event.stopPropagation()"
+    >
+      <button
+        type="button"
+        class="detalle-cerrar"
+        aria-label="Cerrar detalle"
+        (click)="cerrarDetalle()"
+      >
+        <lucide-angular [img]="XIcon" class="icon-md"></lucide-angular>
+      </button>
+      <img
+        [src]="s.imagen_url"
+        [alt]="s.titulo"
+        class="detalle-img"
+        (error)="onImageError($event)"
+      />
+      <div class="detalle-body">
+        <h2 id="detalle-titulo" class="detalle-titulo">{{ s.titulo }}</h2>
+        <p class="tarjeta-fecha">
+          <lucide-angular
+            [img]="CalendarIcon"
+            class="icon-sm icon-mr"
+            aria-hidden="true"
+          ></lucide-angular>
+          {{ fechaDMY(s.fecha) }}
+        </p>
+        <p class="detalle-texto">{{ s.texto }}</p>
+        <h3 class="detalle-subtitulo">Comentarios</h3>
+        <app-comentarios
+          entidadTipo="campana"
+          [entidadId]="s.id"
+        ></app-comentarios>
+      </div>
+    </div>
+  </div>
+
+  <app-footer></app-footer>
+</div>

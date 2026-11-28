@@ -1,0 +1,297 @@
+<div class="page-container">
+  <p-toast></p-toast>
+  <div class="header-section">
+    <div>
+      <h1 class="page-title">Mis cursos asignados</h1>
+      <p class="page-subtitle">
+        Cursos en los que sos docente responsable. Los que creás quedan
+        pendientes hasta que el administrador los aprueba y publica.
+      </p>
+    </div>
+    <p-button
+      label="Nuevo curso"
+      icon="pi pi-plus"
+      (onClick)="openCourseForm()"
+    ></p-button>
+  </div>
+
+  <app-loading-state
+    *ngIf="loading"
+    variant="table"
+    label="Cargando tus cursos…"
+  ></app-loading-state>
+
+  <app-error-state
+    *ngIf="!loading && error"
+    [message]="error"
+  ></app-error-state>
+
+  <ng-container *ngIf="!loading && !error">
+    <div class="course-grid" *ngIf="courses.length; else sinCursos">
+      <article class="course-card" *ngFor="let course of courses">
+        <header class="course-card__head">
+          <h2 class="course-card__title">{{ course.title }}</h2>
+          <p-tag
+            [value]="course.publicado ? 'Publicado' : 'Pendiente de aprobación'"
+            [severity]="course.publicado ? 'success' : 'warn'"
+          ></p-tag>
+        </header>
+
+        <p class="course-card__area">
+          <i class="pi pi-sitemap" aria-hidden="true"></i>
+          {{ course.area }}
+        </p>
+
+        <dl class="course-card__meta">
+          <div>
+            <dt>Modalidad</dt>
+            <dd>{{ course.mode }}</dd>
+          </div>
+          <div>
+            <dt>Duración</dt>
+            <dd>{{ course.duration }}</dd>
+          </div>
+          <div>
+            <dt>Materiales</dt>
+            <dd>{{ course.materialsCount }}</dd>
+          </div>
+        </dl>
+
+        <footer class="course-card__actions">
+          <p-button
+            *ngIf="course.publicado"
+            label="Ver detalle"
+            icon="pi pi-list-check"
+            size="small"
+            [routerLink]="['/dashboard/cursos', course.id]"
+          ></p-button>
+          <p-button
+            label="Materiales"
+            icon="pi pi-folder-open"
+            size="small"
+            [outlined]="true"
+            (onClick)="openMaterials(course)"
+          ></p-button>
+          <p-button
+            label="Editar"
+            icon="pi pi-pencil"
+            size="small"
+            [outlined]="true"
+            (onClick)="openCourseForm(course)"
+          ></p-button>
+          <p-button
+            *ngIf="!course.publicado"
+            label="Eliminar"
+            icon="pi pi-trash"
+            size="small"
+            severity="danger"
+            [outlined]="true"
+            (onClick)="askDelete(course)"
+          ></p-button>
+        </footer>
+      </article>
+    </div>
+
+    <ng-template #sinCursos>
+      <p class="empty-state">
+        Todavía no tenés cursos. Creá uno con "Nuevo curso": queda pendiente
+        hasta que el administrador lo aprueba y publica.
+      </p>
+    </ng-template>
+  </ng-container>
+</div>
+
+<p-dialog
+  [(visible)]="matDialog"
+  [modal]="true"
+  [style]="{ width: '560px' }"
+  [header]="'Materiales — ' + (matCourse?.title || '')"
+>
+  <div *ngIf="matCourse">
+    <h4 class="mat-h">Materiales del curso</h4>
+    <ul class="mat-list" *ngIf="matCourse.raw.material?.length; else sinMat">
+      <li *ngFor="let m of matCourse.raw.material">
+        <i
+          class="pi"
+          [ngClass]="{
+            'pi-file-pdf': m.type === 'PDF',
+            'pi-video': m.type === 'Video',
+            'pi-link': m.type === 'Link',
+            'pi-file': !m.type,
+          }"
+        ></i>
+        <a
+          *ngIf="matHref(m) as href; else soloT"
+          [href]="href"
+          target="_blank"
+          rel="noopener"
+          >{{ m.title }}</a
+        >
+        <ng-template #soloT>{{ m.title }}</ng-template>
+      </li>
+    </ul>
+    <ng-template #sinMat
+      ><p class="muted">Todavía no hay materiales.</p></ng-template
+    >
+
+    <h4 class="mat-h">Agregar material</h4>
+    <div class="mat-form">
+      <label>
+        Título
+        <input pInputText [(ngModel)]="matForm.title" />
+      </label>
+      <label>
+        Tipo
+        <p-select
+          appendTo="body"
+          [options]="[
+            { label: 'PDF', value: 'PDF' },
+            { label: 'Video', value: 'Video' },
+            { label: 'Link', value: 'Link' },
+          ]"
+          optionLabel="label"
+          optionValue="value"
+          [(ngModel)]="matForm.type"
+          (ngModelChange)="onMatTypeChange()"
+        ></p-select>
+      </label>
+      <label *ngIf="matForm.type !== 'PDF'">
+        URL ({{ matForm.type === "Video" ? "video" : "recurso externo" }})
+        <input
+          pInputText
+          [(ngModel)]="matForm.url"
+          placeholder="https://…"
+          [class.p-invalid]="matUrlInvalid"
+        />
+        <small class="muted" [class.err]="matUrlInvalid" *ngIf="matUrlInvalid">
+          Debe empezar con http:// o https://
+        </small>
+      </label>
+      <label *ngIf="matForm.type === 'PDF'">
+        Subir archivo (JPG/PNG/WEBP ≤ 5 MB · PDF/DOC ≤ 10 MB)
+        <input
+          type="file"
+          accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx"
+          (change)="onMatFile($event)"
+        />
+        <small class="muted" [class.err]="matFileError">
+          {{ matFileError || (matFile ? matFile.name + " listo" : "") }}
+        </small>
+      </label>
+    </div>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <p-button
+      label="Cerrar"
+      [text]="true"
+      (onClick)="matDialog = false"
+    ></p-button>
+    <p-button
+      [label]="matFile ? 'Subir y agregar' : 'Agregar'"
+      icon="pi pi-plus"
+      [loading]="savingMat"
+      [disabled]="!matForm.title.trim() || matUrlInvalid || !!matFileError"
+      (onClick)="addMaterial()"
+    ></p-button>
+  </ng-template>
+</p-dialog>
+
+<!-- Crear / editar curso: el docente crea a su nombre y el curso queda en
+     borrador hasta que el administrador lo publica. -->
+<p-dialog
+  [(visible)]="courseDialog"
+  [modal]="true"
+  [style]="{ width: '560px' }"
+  [breakpoints]="{ '640px': '95vw' }"
+  [header]="editingCourse ? 'Editar curso' : 'Nuevo curso'"
+>
+  <div class="mat-form">
+    <label>
+      Título *
+      <input pInputText [(ngModel)]="courseForm.title" maxlength="120" />
+    </label>
+    <label>
+      Descripción *
+      <textarea
+        pInputText
+        rows="4"
+        [(ngModel)]="courseForm.description"
+      ></textarea>
+    </label>
+    <label>
+      Área formativa *
+      <p-select
+        appendTo="body"
+        [options]="areaOptions"
+        optionLabel="label"
+        optionValue="value"
+        [(ngModel)]="courseForm.trainingAreaId"
+        placeholder="Elegí un área"
+      ></p-select>
+    </label>
+    <label>
+      Modalidad *
+      <p-select
+        appendTo="body"
+        [options]="modeOptions"
+        optionLabel="label"
+        optionValue="value"
+        [(ngModel)]="courseForm.mode"
+      ></p-select>
+    </label>
+    <label>
+      Duración *
+      <input
+        pInputText
+        [(ngModel)]="courseForm.duration"
+        placeholder="Ej.: 8 semanas"
+      />
+    </label>
+    <small class="muted" *ngIf="!editingCourse">
+      El curso queda pendiente de aprobación: el administrador lo revisa y lo
+      publica en el catálogo.
+    </small>
+  </div>
+  <ng-template pTemplate="footer">
+    <p-button
+      label="Cancelar"
+      [text]="true"
+      (onClick)="courseDialog = false"
+    ></p-button>
+    <p-button
+      [label]="editingCourse ? 'Guardar cambios' : 'Crear curso'"
+      icon="pi pi-check"
+      [loading]="savingCourse"
+      [disabled]="!courseFormValid"
+      (onClick)="saveCourse()"
+    ></p-button>
+  </ng-template>
+</p-dialog>
+
+<p-dialog
+  [(visible)]="deleteDialog"
+  [modal]="true"
+  [style]="{ width: '420px' }"
+  [breakpoints]="{ '640px': '95vw' }"
+  header="Eliminar curso"
+>
+  <p>
+    ¿Eliminar «{{ deletingCourse?.title }}»? Todavía no fue publicado, así que
+    nadie está inscripto.
+  </p>
+  <ng-template pTemplate="footer">
+    <p-button
+      label="Cancelar"
+      [text]="true"
+      (onClick)="deleteDialog = false"
+    ></p-button>
+    <p-button
+      label="Eliminar"
+      icon="pi pi-trash"
+      severity="danger"
+      [loading]="deletingBusy"
+      (onClick)="confirmDelete()"
+    ></p-button>
+  </ng-template>
+</p-dialog>

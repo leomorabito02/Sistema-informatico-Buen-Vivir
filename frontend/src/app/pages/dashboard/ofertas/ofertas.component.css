@@ -1,0 +1,211 @@
+/* Buscador, filtro y "Publicar oferta" en una sola fila y a la misma altura. */
+.header-actions {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.header-actions .search-box {
+  flex: 0 1 16rem;
+  min-width: 11rem;
+}
+
+.header-actions .search-box input {
+  min-height: var(--tap-target);
+  font-size: var(--font-size-sm);
+}
+
+:host ::ng-deep .header-actions .p-select {
+  width: 10rem;
+  min-height: var(--tap-target);
+}
+
+:host ::ng-deep .header-actions .p-button {
+  min-height: var(--tap-target);
+  white-space: nowrap;
+}
+
+.grid-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1.5rem;
+}
+
+.tags-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .header-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .header-actions .search-box {
+    flex: none;
+    width: 100%;
+  }
+  :host ::ng-deep .header-actions .p-select {
+    width: 100%;
+  }
+  :host ::ng-deep .header-actions .p-button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Formulario de la oferta: dos columnas desde tablet; los campos col-12 sin
+   md:col-6 ocupan la fila. */
+.dialog-body.grid {
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .dialog-body.grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dialog-body .col-12:not(.md\:col-6) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Tarjeta: textos en dos tamaños (contenido 15px, metadatos 13px) y acciones
+   de a dos por fila; si queda una sola, ocupa la fila. */
+.card-body p {
+  margin-top: 0;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.card-actions > * {
+  flex: 1 1 calc(50% - var(--space-2));
+  min-width: 0;
+}
+
+:host ::ng-deep .card-actions .p-button {
+  width: 100%;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.section-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tabs-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.followup-panel {
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-secondary);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+
+.followup-block + .followup-block {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.followup-title {
+  display: block;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-1);
+}
+
+.followup-links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.followup-link {
+  color: var(--color-link);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  word-break: break-word;
+}
+
+.followup-link:hover {
+  text-decoration: underline;
+}
+
+.followup-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-primary);
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.followup-cta:hover {
+  background: var(--color-primary-soft);
+}
+
+.followup-retry {
+  border: none;
+  background: transparent;
+  color: var(--color-link);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.candidate-group-label {
+  display: block;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+  margin-bottom: var(--space-1);
+}
+
+.candidate-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cupo-completo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-soft);
+  border: 1px solid var(--ochre-200);
+}
