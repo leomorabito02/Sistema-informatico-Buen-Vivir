@@ -1,8 +1,4 @@
 import { routes } from "./app.routes";
-import { LandingComponent } from "./pages/landing/landing.component";
-import { LoginComponent } from "./pages/login/login.component";
-import { RegisterComponent } from "./pages/register/register.component";
-import { DashboardComponent } from "./pages/dashboard/dashboard.component";
 import { authGuard } from "./core/guards/auth.guard";
 import { guestGuard } from "./core/guards/guest.guard";
 

@@ -191,7 +191,7 @@ describe("CvComponent", () => {
         // @ts-ignore
         component["rxResumeService"].constructor,
       );
-      spyOn(rxResumeService, "updateMyResume").and.callFake((data: any) => {
+      spyOn(rxResumeService, "updateMyResume").and.callFake((_data: any) => {
         return { subscribe: () => {} } as any;
       });
 
