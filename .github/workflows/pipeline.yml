@@ -1331,11 +1331,11 @@ jobs:
       - name: Verificar variables de aislamiento
         if: needs.cd-setup.outputs.env_name == 'PROD'
         env:
-          FIRESTORE_DATABASE: ${{ vars.FIRESTORE_DATABASE }}
-          GCP_BUCKET_NAME: ${{ vars.GCP_BUCKET_NAME }}
-          ENTREGAS_BUCKET: ${{ vars.ENTREGAS_BUCKET }}
-          REPORTES_BUCKET: ${{ vars.REPORTES_BUCKET }}
-          PUBSUB_TOPIC_SUFFIX: ${{ vars.PUBSUB_TOPIC_SUFFIX }}
+          FIRESTORE_DATABASE: ${{ secrets.FIRESTORE_DATABASE || vars.FIRESTORE_DATABASE }}
+          GCP_BUCKET_NAME: ${{ secrets.GCP_BUCKET_NAME || vars.GCP_BUCKET_NAME }}
+          ENTREGAS_BUCKET: ${{ secrets.ENTREGAS_BUCKET || vars.ENTREGAS_BUCKET }}
+          REPORTES_BUCKET: ${{ secrets.REPORTES_BUCKET || vars.REPORTES_BUCKET }}
+          PUBSUB_TOPIC_SUFFIX: ${{ secrets.PUBSUB_TOPIC_SUFFIX || vars.PUBSUB_TOPIC_SUFFIX }}
         run: |
           FAIL=0
           case "$FIRESTORE_DATABASE" in
@@ -1426,7 +1426,7 @@ jobs:
             ENCRYPTION_KEYS_SECRET=${{ vars.AUTH_ENCRYPTION_KEYS_SECRET }}
             ALLOW_PLAINTEXT_FALLBACK=${{ vars.ALLOW_PLAINTEXT_FALLBACK || 'true' }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
-            PUBSUB_TOPIC_USUARIOS=usuarios-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
+            PUBSUB_TOPIC_USUARIOS=usuarios-eventos${{ secrets.PUBSUB_TOPIC_SUFFIX || vars.PUBSUB_TOPIC_SUFFIX }}
             DATABASE_URL_AUTH=${{ secrets.DATABASE_URL_AUTH }}
             JWT_SECRET=${{ secrets.JWT_SECRET }}
             JWT_REFRESH_EXPIRATION_DAYS=${{ secrets.JWT_REFRESH_EXPIRATION_DAYS }}
@@ -1434,8 +1434,8 @@ jobs:
             FIREBASE_CREDENTIALS_BASE64=${{ env.FIREBASE_CREDENTIALS_BASE64 }}
             GOOGLE_APPLICATION_CREDENTIALS_BASE64=${{ env.FIREBASE_CREDENTIALS_BASE64 }}
             GCP_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
-            FIRESTORE_DATABASE=${{ vars.FIRESTORE_DATABASE || '(default)' }}
-            GCP_BUCKET_NAME=${{ vars.GCP_BUCKET_NAME || 'ceibuenvivir-bucket' }}
+            FIRESTORE_DATABASE=${{ secrets.FIRESTORE_DATABASE || vars.FIRESTORE_DATABASE || '(default)' }}
+            GCP_BUCKET_NAME=${{ secrets.GCP_BUCKET_NAME || vars.GCP_BUCKET_NAME || 'ceibuenvivir-bucket' }}
             CORS_ALLOWED_ORIGINS=${{ env.CORS_ALLOWED_ORIGINS_ESCAPED }}
             WORKER_IMPACT_URL=${{ secrets.WORKER_IMPACT_URL }}
             WORKER_SYNC_TOKEN=${{ secrets.WORKER_SYNC_TOKEN }}
@@ -1654,8 +1654,8 @@ jobs:
             ENCRYPTION_KEYS_SECRET=${{ vars.EDUCATION_ENCRYPTION_KEYS_SECRET }}
             ALLOW_PLAINTEXT_FALLBACK=${{ vars.ALLOW_PLAINTEXT_FALLBACK || 'true' }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
-            PUBSUB_TOPIC_EDUCACION=educacion-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
-            PUBSUB_TOPIC_CONTENIDO=contenido-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
+            PUBSUB_TOPIC_EDUCACION=educacion-eventos${{ secrets.PUBSUB_TOPIC_SUFFIX || vars.PUBSUB_TOPIC_SUFFIX }}
+            PUBSUB_TOPIC_CONTENIDO=contenido-eventos${{ secrets.PUBSUB_TOPIC_SUFFIX || vars.PUBSUB_TOPIC_SUFFIX }}
             PUBSUB_PUSH_AUDIENCE=${{ steps.pre-deploy.outputs.current_url }}
             PUBSUB_PUSH_SERVICE_ACCOUNTS=sa-push-edu-usuarios@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com\,sa-push-edu-contenido@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com\,sa-scheduler-outbox@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com
             CONTENTFUL_ENVIRONMENT=${{ needs.cd-setup.outputs.contentful_environment }}
@@ -1665,14 +1665,14 @@ jobs:
             CONTENTFUL_LOCALE=${{ secrets.CONTENTFUL_LOCALE }}
             JWT_SECRET=${{ secrets.JWT_SECRET }}
             GOOGLE_APPLICATION_CREDENTIALS_BASE64=${{ env.GOOGLE_APPLICATION_CREDENTIALS_BASE64 }}
-            FIRESTORE_DATABASE=${{ vars.FIRESTORE_DATABASE || '(default)' }}
+            FIRESTORE_DATABASE=${{ secrets.FIRESTORE_DATABASE || vars.FIRESTORE_DATABASE || '(default)' }}
             CORS_ALLOWED_ORIGINS=${{ env.CORS_ALLOWED_ORIGINS_ESCAPED }}
             WORKER_IMPACT_URL=${{ secrets.WORKER_IMPACT_URL }}
             WORKER_SYNC_TOKEN=${{ secrets.WORKER_SYNC_TOKEN }}
             AUTH_SERVICE_URL=${{ needs.cd-auth.outputs.service_url }}
             AUTH_SERVICE_GRPC_TARGET=${{ needs.cd-auth.outputs.service_url }}
             UPSTREAM_ID_TOKEN=true
-            ENTREGAS_BUCKET=${{ vars.ENTREGAS_BUCKET || 'ceibuenvivir-bucket' }}
+            ENTREGAS_BUCKET=${{ secrets.ENTREGAS_BUCKET || vars.ENTREGAS_BUCKET || 'ceibuenvivir-bucket' }}
             VERTEX_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
 
       - name: Sync Pub/Sub push audience on first deploy or URL change
@@ -1785,12 +1785,12 @@ jobs:
             INTERNAL_GRPC_JWT_SECRET=${{ secrets.INTERNAL_GRPC_JWT_SECRET || secrets.JWT_SECRET }}
             ALLOW_PLAINTEXT_FALLBACK=${{ vars.ALLOW_PLAINTEXT_FALLBACK || 'true' }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
-            PUBSUB_TOPIC_PROMOCION_HUMANA=promocion-humana-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
+            PUBSUB_TOPIC_PROMOCION_HUMANA=promocion-humana-eventos${{ secrets.PUBSUB_TOPIC_SUFFIX || vars.PUBSUB_TOPIC_SUFFIX }}
             PUBSUB_PUSH_AUDIENCE=${{ steps.pre-deploy.outputs.current_url }}
             PUBSUB_PUSH_SERVICE_ACCOUNTS=sa-push-ph-educacion@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com\,sa-push-ph-usuarios@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com\,sa-scheduler-outbox@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com
             JWT_SECRET=${{ secrets.JWT_SECRET }}
             GOOGLE_APPLICATION_CREDENTIALS_BASE64=${{ env.GOOGLE_APPLICATION_CREDENTIALS_BASE64 }}
-            FIRESTORE_DATABASE=${{ vars.FIRESTORE_DATABASE || '(default)' }}
+            FIRESTORE_DATABASE=${{ secrets.FIRESTORE_DATABASE || vars.FIRESTORE_DATABASE || '(default)' }}
             CORS_ALLOWED_ORIGINS=${{ env.CORS_ALLOWED_ORIGINS_ESCAPED }}
             ENCRYPTION_KEY_SECRET=${{ vars.HUMAN_PROMOTION_ENCRYPTION_KEY_SECRET }}
             AUTH_SERVICE_URL=${{ needs.cd-auth.outputs.service_url }}
@@ -1883,10 +1883,10 @@ jobs:
             ALLOW_PLAINTEXT_FALLBACK=${{ vars.ALLOW_PLAINTEXT_FALLBACK || 'true' }}
             GOOGLE_CLOUD_PROJECT=${{ secrets.GCP_PROJECT_ID }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
-            PUBSUB_TOPIC_INSERCION_LABORAL=insercion-laboral-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
+            PUBSUB_TOPIC_INSERCION_LABORAL=insercion-laboral-eventos${{ secrets.PUBSUB_TOPIC_SUFFIX || vars.PUBSUB_TOPIC_SUFFIX }}
             JWT_SECRET=${{ secrets.JWT_SECRET }}
             GOOGLE_APPLICATION_CREDENTIALS_BASE64=${{ env.GOOGLE_APPLICATION_CREDENTIALS_BASE64 }}
-            FIRESTORE_DATABASE=${{ vars.FIRESTORE_DATABASE || '(default)' }}
+            FIRESTORE_DATABASE=${{ secrets.FIRESTORE_DATABASE || vars.FIRESTORE_DATABASE || '(default)' }}
             CORS_ALLOWED_ORIGINS=${{ env.CORS_ALLOWED_ORIGINS_ESCAPED }}
             AUTH_SERVICE_URL=${{ needs.cd-auth.outputs.service_url }}
             AUTH_SERVICE_GRPC_TARGET=${{ needs.cd-auth.outputs.service_url }}
@@ -1960,10 +1960,10 @@ jobs:
             ENCRYPTION_KEYS_SECRET=${{ vars.CAMPAIGNS_ENCRYPTION_KEYS_SECRET }}
             ALLOW_PLAINTEXT_FALLBACK=${{ vars.ALLOW_PLAINTEXT_FALLBACK || 'true' }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
-            PUBSUB_TOPIC_CAMPANAS=campanas-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
+            PUBSUB_TOPIC_CAMPANAS=campanas-eventos${{ secrets.PUBSUB_TOPIC_SUFFIX || vars.PUBSUB_TOPIC_SUFFIX }}
             JWT_SECRET=${{ secrets.JWT_SECRET }}
             GOOGLE_APPLICATION_CREDENTIALS_BASE64=${{ env.GOOGLE_APPLICATION_CREDENTIALS_BASE64 }}
-            FIRESTORE_DATABASE=${{ vars.FIRESTORE_DATABASE || '(default)' }}
+            FIRESTORE_DATABASE=${{ secrets.FIRESTORE_DATABASE || vars.FIRESTORE_DATABASE || '(default)' }}
             CORS_ALLOWED_ORIGINS=${{ env.CORS_ALLOWED_ORIGINS_ESCAPED }}
 
       - name: Ensure 100% traffic routed to latest Cloud Run revision
@@ -2061,10 +2061,10 @@ jobs:
             LABOR_SERVICE_URL=${{ needs.cd-labor-integration.outputs.service_url }}
             LABOR_SERVICE_GRPC_TARGET=${{ needs.cd-labor-integration.outputs.service_url }}
             UPSTREAM_ID_TOKEN=true
-            REPORTES_BUCKET=${{ vars.REPORTES_BUCKET || 'ceibuenvivir-bucket' }}
+            REPORTES_BUCKET=${{ secrets.REPORTES_BUCKET || vars.REPORTES_BUCKET || 'ceibuenvivir-bucket' }}
             CORS_ALLOWED_ORIGINS=${{ env.CORS_ALLOWED_ORIGINS_ESCAPED }}
             GOOGLE_APPLICATION_CREDENTIALS_BASE64=${{ env.GOOGLE_APPLICATION_CREDENTIALS_BASE64 }}
-            FIRESTORE_DATABASE=${{ vars.FIRESTORE_DATABASE || '(default)' }}
+            FIRESTORE_DATABASE=${{ secrets.FIRESTORE_DATABASE || vars.FIRESTORE_DATABASE || '(default)' }}
 
       - name: Sync Pub/Sub push audience on first deploy or URL change
         run: |
@@ -2197,7 +2197,7 @@ jobs:
             ENCRYPTION_KEYS_SECRET=${{ vars.RXRESUME_ENCRYPTION_KEYS_SECRET }}
             ALLOW_PLAINTEXT_FALLBACK=${{ vars.ALLOW_PLAINTEXT_FALLBACK || 'true' }}
             GCP_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
-            GCP_BUCKET_NAME=${{ vars.GCP_BUCKET_NAME || 'ceibuenvivir-bucket' }}
+            GCP_BUCKET_NAME=${{ secrets.GCP_BUCKET_NAME || vars.GCP_BUCKET_NAME || 'ceibuenvivir-bucket' }}
             APP_ENV=${{ env.APP_ENV }}
             GOOGLE_APPLICATION_CREDENTIALS_BASE64=${{ env.GOOGLE_APPLICATION_CREDENTIALS_BASE64 }}
             JWT_SECRET=${{ secrets.JWT_SECRET }}
