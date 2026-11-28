@@ -125,3 +125,16 @@ func TestUsuariosProducer(t *testing.T) {
 	})
 }
 
+func TestUsuariosProducer_TopicDesdeVariable(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("PUBSUB_TOPIC_USUARIOS", "usuarios-eventos-prod")
+
+	repo := new(mockOutboxRepo)
+	repo.On("EnqueueTx", ctx, (*gorm.DB)(nil), mock.MatchedBy(func(e *models.OutboxEvent) bool {
+		return e.Topic == "usuarios-eventos-prod"
+	})).Return(nil)
+
+	p := producers.NewUsuariosProducer(repo)
+	assert.NoError(t, p.UsuarioCreado(ctx, "u-1", "r-1"))
+	repo.AssertExpectations(t)
+}

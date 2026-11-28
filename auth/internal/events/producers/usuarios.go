@@ -3,6 +3,8 @@ package producers
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"strings"
 	"time"
 
 	"auth/internal/events"
@@ -15,6 +17,16 @@ import (
 const (
 	TopicUsuarios = "usuarios-eventos"
 )
+
+// topicUsuarios devuelve el tópico donde se publican los eventos de usuarios.
+// PUBSUB_TOPIC_USUARIOS permite que producción y testing usen tópicos distintos
+// dentro del mismo proyecto de GCP.
+func topicUsuarios() string {
+	if t := strings.TrimSpace(os.Getenv("PUBSUB_TOPIC_USUARIOS")); t != "" {
+		return t
+	}
+	return TopicUsuarios
+}
 
 // UsuariosProducer defines methods to enqueue domain events in Auth's outbox.
 type UsuariosProducer interface {
@@ -62,7 +74,7 @@ func (p *usuariosProducer) emit(ctx context.Context, eventType string, payload a
 
 	err = p.repo.EnqueueTx(ctx, gormTx, &models.OutboxEvent{
 		ID:          env.EventID,
-		Topic:       TopicUsuarios,
+		Topic:       topicUsuarios(),
 		EventType:   eventType,
 		Payload:     raw,
 		OrderingKey: orderingKey,
