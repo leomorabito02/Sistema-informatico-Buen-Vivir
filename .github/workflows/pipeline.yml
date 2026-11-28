@@ -161,6 +161,16 @@ jobs:
       - name: Verify shared pkg copies are in sync
         run: bash scripts/sync-eventlib.sh --check
 
+      - name: Setup protoc
+        uses: arduino/setup-protoc@v3
+        with:
+          version: '25.1'
+
+      - name: Install Go protobuf plugins
+        run: |
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+          go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
+
       - name: Verify canonical proto stubs are in sync
         run: bash scripts/sync-proto.sh --check
 

@@ -1,7 +1,4 @@
-import {
-  ComponentFixture,
-  TestBed,
-} from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MiPerfilComponent } from "./mi-perfil.component";
 import { ProfileService } from "../../../services/profile.service";
 import { of, throwError } from "rxjs";
