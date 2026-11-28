@@ -225,19 +225,34 @@ func TestTransport_ConfigsH2CMuxAndHardenedHTTPClient(t *testing.T) {
 		t.Fatal("expected empty target error")
 	}
 
-	// Env config resolution
-	t.Setenv("ENVIRONMENT", "production")
+	// Env config resolution (APP_ENV + UPSTREAM_ID_TOKEN + defaults)
+	t.Setenv("ENVIRONMENT", "")
+	t.Setenv("ENV", "")
+	t.Setenv("APP_ENV", "testing")
 	t.Setenv("GRPC_TLS_MODE", "h2c")
 	t.Setenv("INTERNAL_GRPC_JWT_SECRET", "prod-secret")
-	t.Setenv("GRPC_USE_OIDC", "false")
+	t.Setenv("GRPC_USE_OIDC", "")
+	t.Setenv("UPSTREAM_ID_TOKEN", "")
 
 	srvCfg := transport.GRPCServerConfigFromEnv("auth")
-	if srvCfg.TLSMode != "h2c" || srvCfg.ExpectedAudience != "auth" || srvCfg.ServiceJWTSecret != "prod-secret" {
+	if srvCfg.TLSMode != "h2c" || srvCfg.ExpectedAudience != "auth" || srvCfg.ServiceJWTSecret != "prod-secret" || srvCfg.Environment != "testing" {
 		t.Fatalf("unexpected server cfg: %+v", srvCfg)
 	}
 	cliCfg := transport.GRPCClientConfigFromEnv("https://auth-xyz.a.run.app", "auth", "dashboard")
-	if cliCfg.Target != "auth-xyz.a.run.app:443" || cliCfg.TLSMode != "tls" || cliCfg.Audience != "auth" || cliCfg.Issuer != "dashboard" {
-		t.Fatalf("unexpected client cfg: %+v", cliCfg)
+	if cliCfg.Target != "auth-xyz.a.run.app:443" || cliCfg.TLSMode != "tls" || !cliCfg.UseOIDC || cliCfg.OIDCAudience != "https://auth-xyz.a.run.app" || cliCfg.Audience != "auth" || cliCfg.Issuer != "dashboard" {
+		t.Fatalf("unexpected client cfg for Cloud Run testing APP_ENV: %+v", cliCfg)
+	}
+
+	t.Setenv("UPSTREAM_ID_TOKEN", "false")
+	cliDisabledOIDC := transport.GRPCClientConfigFromEnv("https://auth-xyz.a.run.app", "auth", "dashboard")
+	if cliDisabledOIDC.UseOIDC {
+		t.Fatalf("expected UPSTREAM_ID_TOKEN=false to disable OIDC when GRPC_USE_OIDC is unset, got %+v", cliDisabledOIDC)
+	}
+
+	t.Setenv("GRPC_USE_OIDC", "true")
+	cliForcedOIDC := transport.GRPCClientConfigFromEnv("https://auth-xyz.a.run.app", "auth", "dashboard")
+	if !cliForcedOIDC.UseOIDC {
+		t.Fatalf("expected explicit GRPC_USE_OIDC=true to override UPSTREAM_ID_TOKEN, got %+v", cliForcedOIDC)
 	}
 
 	// H2C mux dispatches REST requests cleanly

@@ -258,8 +258,12 @@ func GRPCClientConfigFromEnv(rawTarget, targetService, callerService string) GRP
 	useOIDC := false
 	if oidcRaw := strings.ToLower(strings.TrimSpace(os.Getenv("GRPC_USE_OIDC"))); oidcRaw != "" {
 		useOIDC = oidcRaw == "true" || oidcRaw == "1"
-	} else if mode == "tls" && audience != "" && IsStrictEnvironment(env) {
-		useOIDC = true
+	} else if mode == "tls" && audience != "" {
+		if upstreamRaw := strings.ToLower(strings.TrimSpace(os.Getenv("UPSTREAM_ID_TOKEN"))); upstreamRaw != "" {
+			useOIDC = upstreamRaw == "true" || upstreamRaw == "1"
+		} else if IsStrictEnvironment(env) {
+			useOIDC = true
+		}
 	}
 
 	secret := strings.TrimSpace(os.Getenv("INTERNAL_GRPC_JWT_SECRET"))
@@ -414,9 +418,10 @@ func (c *servicePerRPCCreds) RequireTransportSecurity() bool {
 }
 
 func currentEnv() string {
-	env := strings.TrimSpace(os.Getenv("ENVIRONMENT"))
-	if env == "" {
-		env = strings.TrimSpace(os.Getenv("ENV"))
+	for _, key := range []string{"APP_ENV", "ENVIRONMENT", "ENV"} {
+		if env := strings.TrimSpace(os.Getenv(key)); env != "" {
+			return env
+		}
 	}
-	return env
+	return ""
 }
