@@ -19,10 +19,10 @@ import (
 )
 
 const (
-	colDescargas          = "descargas_biblioteca"
-	colAsistenciaGeneral  = "asistencia_general"
-	colEntregas           = "entregas"
-	colComentarios        = "comentarios"
+	colDescargas         = "descargas_biblioteca"
+	colAsistenciaGeneral = "asistencia_general"
+	colEntregas          = "entregas"
+	colComentarios       = "comentarios"
 )
 
 type docTransform func(kr *crypto.KeyRing, mode, docID string, data map[string]any) (map[string]any, bool, error)
@@ -344,6 +344,81 @@ func main() {
 	}
 }
 
+func isEducationAuditResource(recurso string) bool {
+	return recurso == audit.RecursoCurso || recurso == audit.RecursoAsistenciaGeneral
+}
+
+func migrateLegacyAuditCollection(ctx context.Context, client *firestore.Client, kr *crypto.KeyRing, opts crypto.BackfillOptions) (crypto.BackfillStats, error) {
+	stats := crypto.BackfillStats{
+		Service:  "education",
+		Resource: "firestore:" + audit.LegacyCollection + "->" + audit.Collection,
+		Mode:     opts.Mode,
+		DryRun:   opts.DryRun,
+	}
+	iter := client.Collection(audit.LegacyCollection).Documents(ctx)
+	defer iter.Stop()
+	for {
+		snap, err := iter.Next()
+		if err == iterator.Done {
+			break
+		}
+		if err != nil {
+			return stats, err
+		}
+		data := snap.Data()
+		recurso, _ := data["recurso"].(string)
+		if !isEducationAuditResource(recurso) {
+			continue
+		}
+		stats.Scanned++
+		if opts.Mode == crypto.BackfillModeVerify {
+			stats.Failed++
+			slog.Error("unmigrated education audit record in legacy collection", slog.String("doc_id", snap.Ref.ID), slog.String("recurso", recurso))
+			continue
+		}
+		moved, err := prepareMigratedEducationAuditDoc(kr, data)
+		if err != nil {
+			stats.Failed++
+			slog.Error("legacy audit migration error", slog.String("doc_id", snap.Ref.ID), slog.String("error", err.Error()))
+			continue
+		}
+		if !opts.DryRun {
+			destRef := client.Collection(audit.Collection).Doc(snap.Ref.ID)
+			if err := client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+				if err := tx.Set(destRef, moved); err != nil {
+					return err
+				}
+				return tx.Delete(snap.Ref)
+			}); err != nil {
+				stats.Failed++
+				slog.Error("legacy audit atomic move error", slog.String("doc_id", snap.Ref.ID), slog.String("error", err.Error()))
+				continue
+			}
+		}
+		stats.Updated++
+	}
+	return stats, nil
+}
+
+func prepareMigratedEducationAuditDoc(kr *crypto.KeyRing, data map[string]any) (map[string]any, error) {
+	cloned := make(map[string]any, len(data))
+	for k, v := range data {
+		cloned[k] = v
+	}
+	raw, _ := cloned["ip"].(string)
+	if raw == "" {
+		return cloned, nil
+	}
+	accion, _ := cloned["accion"].(string)
+	recurso, _ := cloned["recurso"].(string)
+	enc, _, err := crypto.ReencryptString(kr, raw, audit.IPAAD(accion, recurso))
+	if err != nil {
+		return nil, err
+	}
+	cloned["ip"] = enc
+	return cloned, nil
+}
+
 func runFirestoreBackfills(ctx context.Context, kr *crypto.KeyRing, opts crypto.BackfillOptions) int {
 	if opts.SkipFirestore {
 		return 0
@@ -365,6 +440,12 @@ func runFirestoreBackfills(ctx context.Context, kr *crypto.KeyRing, opts crypto.
 		{audit.Collection, transformAuditDoc},
 	}
 	failed := 0
+	if migStats, migErr := migrateLegacyAuditCollection(ctx, fsClient, kr, opts); migErr != nil || migStats.Failed > 0 {
+		fmt.Println(migStats.FormatJSON())
+		failed++
+	} else {
+		fmt.Println(migStats.FormatJSON())
+	}
 	for _, t := range targets {
 		stats, err := backfillCollection(ctx, fsClient, t.col, t.fn, kr, opts)
 		fmt.Println(stats.FormatJSON())

@@ -65,4 +65,7 @@ func TestHumanPromotionBackfill_UpgradesLegacyV1AndEncryptsPlaintext(t *testing.
 	if err != nil || !ch || !strings.HasPrefix(audUp["ip"].(string), "v2:k1:") {
 		t.Fatalf("transformAuditDoc failed: ch=%v err=%v", ch, err)
 	}
+	if _, _, err := transformAuditDoc(kr, crypto.BackfillModeEncrypt, "edu-1", map[string]any{"accion": "baja", "recurso": "curso", "ip": "127.0.0.1"}); err == nil {
+		t.Fatal("expected error when encountering unmigrated education audit record")
+	}
 }

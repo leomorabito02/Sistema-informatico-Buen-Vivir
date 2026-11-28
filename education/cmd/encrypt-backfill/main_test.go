@@ -90,4 +90,23 @@ func testComentarioAndAuditTransform(t *testing.T, kr *crypto.KeyRing) {
 	if _, _, err := transformAuditDoc(kr, crypto.BackfillModeVerify, "au1", aud); err != nil {
 		t.Fatalf("verify audit failed: %v", err)
 	}
+
+	if !isEducationAuditResource("curso") || !isEducationAuditResource("asistencia_general") {
+		t.Fatal("expected curso and asistencia_general to be recognized as education audit resources")
+	}
+	if isEducationAuditResource("ficha") || isEducationAuditResource("hito") {
+		t.Fatal("did not expect human-promotion resources to be treated as education audit resources")
+	}
+
+	migrated, err := prepareMigratedEducationAuditDoc(kr, map[string]any{
+		"accion":  "baja",
+		"recurso": "curso",
+		"ip":      "190.10.20.30",
+	})
+	if err != nil {
+		t.Fatalf("prepareMigratedEducationAuditDoc: %v", err)
+	}
+	if _, _, err := transformAuditDoc(kr, crypto.BackfillModeVerify, "mig1", migrated); err != nil {
+		t.Fatalf("migrated audit doc failed verification: %v", err)
+	}
 }

@@ -15,7 +15,11 @@ import (
 	"buenvivir/education/internal/events"
 )
 
-const Collection = "auditoria"
+// Collection isolates education audit records from human-promotion's legacy collection.
+const Collection = "auditoria_educacion"
+
+// LegacyCollection identifies the historical shared audit collection migrated during backfill.
+const LegacyCollection = "auditoria"
 
 const (
 	AccionBaja       = "baja"
