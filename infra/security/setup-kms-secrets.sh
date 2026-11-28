@@ -7,12 +7,17 @@
 #   4. Least-privilege Secret Accessor bindings for the Cloud Run runtime service account.
 #
 # Usage:
-#   PROJECT_ID=my-gcp-project REGION=southamerica-east1 RUNTIME_SA=sa@my-gcp-project.iam.gserviceaccount.com \
-#     ENV_SUFFIX=testing bash infra/security/setup-kms-secrets.sh
+#   PROJECT_ID=ceibuenvivir REGION=us-central1 RUNTIME_SA=github-deployer@ceibuenvivir.iam.gserviceaccount.com \
+#     ENV_SUFFIX=testing GCS_BUCKET=ceibuenvivir-bucket bash infra/security/setup-kms-secrets.sh
 set -euo pipefail
 
+export CLOUDSDK_CORE_DISABLE_PROMPTS=1
+if ! command -v gcloud >/dev/null 2>&1 && [ -x "${HOME}/google-cloud-sdk/bin/gcloud" ]; then
+  export PATH="${HOME}/google-cloud-sdk/bin:${PATH}"
+fi
+
 PROJECT_ID="${PROJECT_ID:?Set PROJECT_ID}"
-REGION="${REGION:-southamerica-east1}"
+REGION="${REGION:-us-central1}"
 ENV_SUFFIX="${ENV_SUFFIX:-testing}" # testing | prod
 RUNTIME_SA="${RUNTIME_SA:?Set RUNTIME_SA (Cloud Run runtime service account email)}"
 KEYRING_NAME="${KEYRING_NAME:-buenvivir-cmek-${ENV_SUFFIX}}"
@@ -60,21 +65,29 @@ GCS_KEY_RESOURCE="projects/${PROJECT_ID}/locations/${REGION}/keyRings/${KEYRING_
 FS_KEY_RESOURCE="projects/${PROJECT_ID}/locations/${REGION}/keyRings/${KEYRING_NAME}/cryptoKeys/firestore-cmek-key"
 
 echo "==> Granting Cloud KMS CryptoKey Encrypter/Decrypter to GCP service agents"
-GCS_SA="$(gcloud storage service-agent --project="$PROJECT_ID" 2>/dev/null || echo "service-${PROJECT_NUMBER}@gs-project-accounts.iam.gserviceaccount.com")"
-gcloud kms keys add-iam-policy-binding "gcs-cmek-key" \
+GCS_SA="$(gcloud storage service-agent --project="$PROJECT_ID" 2>/dev/null | tr -d '[:space:]' || true)"
+if [ -z "$GCS_SA" ] && command -v gsutil >/dev/null 2>&1; then
+  GCS_SA="$(gsutil kms serviceaccount -p "$PROJECT_ID" 2>/dev/null | tail -n 1 | tr -d '[:space:]' || true)"
+fi
+GCS_SA="${GCS_SA:-service-${PROJECT_NUMBER}@gs-project-accounts.iam.gserviceaccount.com}"
+if ! gcloud kms keys add-iam-policy-binding "gcs-cmek-key" \
   --keyring="$KEYRING_NAME" \
   --location="$REGION" \
   --member="serviceAccount:${GCS_SA}" \
   --role="roles/cloudkms.cryptoKeyEncrypterDecrypter" \
-  --project="$PROJECT_ID" >/dev/null
+  --project="$PROJECT_ID" >/dev/null 2>&1; then
+  echo "    WARN: could not bind ${GCS_SA} on gcs-cmek-key yet (retry after service-agent propagation)"
+fi
 
 FIRESTORE_SA="service-${PROJECT_NUMBER}@gcp-sa-firestore.iam.gserviceaccount.com"
-gcloud kms keys add-iam-policy-binding "firestore-cmek-key" \
+if ! gcloud kms keys add-iam-policy-binding "firestore-cmek-key" \
   --keyring="$KEYRING_NAME" \
   --location="$REGION" \
   --member="serviceAccount:${FIRESTORE_SA}" \
   --role="roles/cloudkms.cryptoKeyEncrypterDecrypter" \
-  --project="$PROJECT_ID" >/dev/null
+  --project="$PROJECT_ID" >/dev/null 2>&1; then
+  echo "    INFO: ${FIRESTORE_SA} not provisioned yet; skipped firestore-cmek-key binding"
+fi
 
 if [ -n "$GCS_BUCKET" ]; then
   echo "==> Setting default CMEK key on gs://${GCS_BUCKET}"
@@ -114,7 +127,6 @@ echo "==> Provisioning per-service encryption KeyRings in Secret Manager"
 SERVICES=(
   "auth"
   "education"
-  "human-promotion"
   "rxresume"
   "notifications"
   "dashboard"
@@ -125,6 +137,10 @@ SERVICES=(
 for SVC in "${SERVICES[@]}"; do
   ensure_keyring_secret "buenvivir-${SVC}-enc-keys-${ENV_SUFFIX}"
 done
+
+# human-promotion preserves the repository's existing HUMAN_PROMOTION_ENCRYPTION_KEY_SECRET naming.
+HP_SECRET_NAME="human-promotion-encryption-key-${ENV_SUFFIX}"
+ensure_keyring_secret "$HP_SECRET_NAME"
 
 # Shared HS256 secret for internal inter-service gRPC Service JWTs.
 GRPC_JWT_SECRET="buenvivir-internal-grpc-jwt-${ENV_SUFFIX}"
@@ -152,10 +168,10 @@ for SVC in "${SERVICES[@]}"; do
   UPPER_SVC="$(echo "$SVC" | tr '[:lower:]-' '[:upper:]_')"
   echo "  ${UPPER_SVC}_ENCRYPTION_KEYS_SECRET=projects/${PROJECT_ID}/secrets/buenvivir-${SVC}-enc-keys-${ENV_SUFFIX}/versions/latest"
 done
+echo "  HUMAN_PROMOTION_ENCRYPTION_KEY_SECRET=projects/${PROJECT_ID}/secrets/${HP_SECRET_NAME}/versions/latest"
 echo "  INTERNAL_GRPC_JWT_SECRET_NAME=buenvivir-internal-grpc-jwt-${ENV_SUFFIX}"
 echo "  GCS_CMEK_KEY=${GCS_KEY_RESOURCE}"
 echo "  FIRESTORE_CMEK_KEY=${FS_KEY_RESOURCE}"
 echo ""
-echo "Note: For human-promotion existing v1 data, keep the legacy 32-byte key as k0 in"
-echo "buenvivir-human-promotion-enc-keys-${ENV_SUFFIX} ({\"active\":\"k1\",\"blind_index_key\":\"blind-k1\",\"keys\":{\"k0\":\"<old>\",\"k1\":\"<new>\",\"blind-k1\":\"<blind>\"}})"
-echo "so legacy v1: records decrypt seamlessly before running backfill."
+echo "Note: For human-promotion existing v1 data, keep the legacy 32-byte key as k1 in"
+echo "${HP_SECRET_NAME} ({\"active\":\"k2\",\"blind_index_key\":\"blind-k2\",\"keys\":{\"k1\":\"<old>\",\"k2\":\"<new>\",\"blind-k2\":\"<blind>\"}}) after deploying the new image."
