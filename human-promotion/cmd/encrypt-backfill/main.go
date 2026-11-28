@@ -82,13 +82,20 @@ func transformLineaTiempoDoc(kr *crypto.KeyRing, mode, docID string, data map[st
 	return map[string]any{"descripcion": enc}, true, nil
 }
 
+func isForeignEducationAuditResource(recurso string) bool {
+	return recurso == "curso" || recurso == "asistencia_general"
+}
+
 func transformAuditDoc(kr *crypto.KeyRing, mode, _ string, data map[string]any) (map[string]any, bool, error) {
+	recurso, _ := data["recurso"].(string)
+	if isForeignEducationAuditResource(recurso) {
+		return nil, false, fmt.Errorf("foreign education audit record (recurso=%s) in auditoria; run education encrypt-backfill first", recurso)
+	}
 	raw, _ := data["ip"].(string)
 	if raw == "" {
 		return nil, false, nil
 	}
 	accion, _ := data["accion"].(string)
-	recurso, _ := data["recurso"].(string)
 	aad := audit.IPAAD(accion, recurso)
 	if mode == crypto.BackfillModeVerify {
 		return nil, false, crypto.VerifyEncryptedString(kr, raw, aad)
