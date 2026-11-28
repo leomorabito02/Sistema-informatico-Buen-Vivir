@@ -430,9 +430,12 @@ func LoadKeyRingFromEnv(ctx context.Context) (*KeyRing, error) {
 	})
 }
 
-// resolveGoogleCredentialsJSON extracts valid service-account JSON bytes from base64,
-// inline JSON, or a readable GOOGLE_APPLICATION_CREDENTIALS file path, ignoring corrupted env values.
-func resolveGoogleCredentialsJSON(getenv func(string) string, readFile func(string) ([]byte, error)) ([]byte, bool) {
+// resolveLocalCredentialsJSON extracts valid service-account JSON bytes for non-Cloud-Run
+// environments, prioritizing explicit GOOGLE_APPLICATION_CREDENTIALS before base64 Firebase fallbacks.
+func resolveLocalCredentialsJSON(getenv func(string) string, readFile func(string) ([]byte, error)) ([]byte, bool) {
+	if credJSON, ok := resolveInlineOrFileJSON(getenv("GOOGLE_APPLICATION_CREDENTIALS"), readFile); ok {
+		return credJSON, true
+	}
 	for _, key := range []string{"GOOGLE_APPLICATION_CREDENTIALS_BASE64", "FIREBASE_CREDENTIALS_BASE64"} {
 		if decoded, ok := decodeBase64JSON(getenv(key)); ok {
 			return decoded, true
@@ -441,7 +444,11 @@ func resolveGoogleCredentialsJSON(getenv func(string) string, readFile func(stri
 	if raw := strings.TrimSpace(getenv("FIREBASE_CREDENTIALS_JSON")); raw != "" && json.Valid([]byte(raw)) {
 		return []byte(raw), true
 	}
-	return resolveInlineOrFileJSON(getenv("GOOGLE_APPLICATION_CREDENTIALS"), readFile)
+	return nil, false
+}
+
+func isCloudRunRuntime(getenv func(string) string) bool {
+	return strings.TrimSpace(getenv("K_SERVICE")) != ""
 }
 
 func decodeBase64JSON(raw string) ([]byte, bool) {
@@ -472,16 +479,19 @@ func resolveInlineOrFileJSON(raw string, readFile func(string) ([]byte, error)) 
 }
 
 func resolveGoogleTokenSource(ctx context.Context, scope string) (oauth2.TokenSource, error) {
-	if credJSON, ok := resolveGoogleCredentialsJSON(os.Getenv, os.ReadFile); ok {
-		creds, err := google.CredentialsFromJSON(ctx, credJSON, scope)
-		if err == nil {
-			return creds.TokenSource, nil
-		}
+	// In Cloud Run, Secret Manager access belongs to the attached Cloud Run Service Account
+	// via metadata rather than legacy Firebase Admin credentials in *_CREDENTIALS_BASE64.
+	if isCloudRunRuntime(os.Getenv) {
+		return google.ComputeTokenSource(""), nil
 	}
-	// Try Cloud Run/GCE metadata first only when no local ADC file applies, otherwise let DefaultTokenSource run cleanly.
 	if gac := strings.TrimSpace(os.Getenv("GOOGLE_APPLICATION_CREDENTIALS")); gac == "" {
 		if ts, err := google.DefaultTokenSource(ctx, scope); err == nil {
 			return ts, nil
+		}
+	}
+	if credJSON, ok := resolveLocalCredentialsJSON(os.Getenv, os.ReadFile); ok {
+		if creds, err := google.CredentialsFromJSON(ctx, credJSON, scope); err == nil {
+			return creds.TokenSource, nil
 		}
 	}
 	return google.ComputeTokenSource(""), nil

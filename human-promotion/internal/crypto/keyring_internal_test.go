@@ -8,75 +8,79 @@ import (
 	"testing"
 )
 
-func TestResolveGoogleCredentialsJSON(t *testing.T) {
+func TestResolveLocalCredentialsJSON(t *testing.T) {
 	validJSON := `{"type":"service_account","project_id":"ceibuenvivir"}`
+	firebaseJSON := `{"type":"service_account","project_id":"firebase-only"}`
 	validB64 := base64.StdEncoding.EncodeToString([]byte(validJSON))
+	firebaseB64 := base64.StdEncoding.EncodeToString([]byte(firebaseJSON))
 	emptyRead := func(string) ([]byte, error) {
 		return nil, errors.New("unexpected file read")
 	}
-	fileRead := func(path string) ([]byte, error) {
-		if path != "/var/secrets/sa.json" {
-			return nil, errors.New("wrong path")
+
+	t.Run("prefers explicit GOOGLE_APPLICATION_CREDENTIALS file over base64", func(t *testing.T) {
+		env := map[string]string{
+			"GOOGLE_APPLICATION_CREDENTIALS":        "/var/secrets/sa.json",
+			"GOOGLE_APPLICATION_CREDENTIALS_BASE64": firebaseB64,
 		}
-		return []byte(validJSON), nil
-	}
-
-	cases := []struct {
-		name     string
-		env      map[string]string
-		readFile func(string) ([]byte, error)
-		wantOK   bool
-	}{
-		{
-			name: "prefers GOOGLE_APPLICATION_CREDENTIALS_BASE64 over malformed GAC",
-			env: map[string]string{
-				"GOOGLE_APPLICATION_CREDENTIALS":        `{"type":"service_account"`,
-				"GOOGLE_APPLICATION_CREDENTIALS_BASE64": validB64,
+		got, ok := resolveLocalCredentialsJSON(
+			func(k string) string { return env[k] },
+			func(path string) ([]byte, error) {
+				if path != "/var/secrets/sa.json" {
+					return nil, errors.New("wrong path")
+				}
+				return []byte(validJSON), nil
 			},
-			readFile: emptyRead,
-			wantOK:   true,
-		},
-		{
-			name:     "falls back to FIREBASE_CREDENTIALS_BASE64",
-			env:      map[string]string{"FIREBASE_CREDENTIALS_BASE64": validB64},
-			readFile: emptyRead,
-			wantOK:   true,
-		},
-		{
-			name:     "falls back to FIREBASE_CREDENTIALS_JSON",
-			env:      map[string]string{"FIREBASE_CREDENTIALS_JSON": validJSON},
-			readFile: emptyRead,
-			wantOK:   true,
-		},
-		{
-			name:     "supports file path GAC",
-			env:      map[string]string{"GOOGLE_APPLICATION_CREDENTIALS": "/var/secrets/sa.json"},
-			readFile: fileRead,
-			wantOK:   true,
-		},
-		{
-			name:     "ignores corrupted GAC string",
-			env:      map[string]string{"GOOGLE_APPLICATION_CREDENTIALS": `{"type":"service_account"`},
-			readFile: emptyRead,
-			wantOK:   false,
-		},
-	}
+		)
+		if !ok || string(got) != validJSON {
+			t.Fatalf("expected file read json %q, got ok=%v data=%q", validJSON, ok, string(got))
+		}
+	})
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			getenv := func(k string) string { return tc.env[k] }
+	t.Run("ignores corrupted GAC and falls back to base64 then firebase JSON", func(t *testing.T) {
+		env := map[string]string{
+			"GOOGLE_APPLICATION_CREDENTIALS":        `{"type":"service_account"`,
+			"GOOGLE_APPLICATION_CREDENTIALS_BASE64": validB64,
+		}
+		got, ok := resolveLocalCredentialsJSON(func(k string) string { return env[k] }, emptyRead)
+		if !ok || string(got) != validJSON {
+			t.Fatalf("expected base64 fallback %q, got ok=%v data=%q", validJSON, ok, string(got))
+		}
 
-			// Act
-			got, ok := resolveGoogleCredentialsJSON(getenv, tc.readFile)
+		env = map[string]string{
+			"FIREBASE_CREDENTIALS_BASE64": firebaseB64,
+		}
+		got, ok = resolveLocalCredentialsJSON(func(k string) string { return env[k] }, emptyRead)
+		if !ok || string(got) != firebaseJSON {
+			t.Fatalf("expected firebase base64 match, got ok=%v", ok)
+		}
 
-			// Assert
-			if ok != tc.wantOK {
-				t.Fatalf("expected ok=%v, got ok=%v (data=%q)", tc.wantOK, ok, string(got))
+		env = map[string]string{
+			"FIREBASE_CREDENTIALS_JSON": firebaseJSON,
+		}
+		got, ok = resolveLocalCredentialsJSON(func(k string) string { return env[k] }, emptyRead)
+		if !ok || string(got) != firebaseJSON {
+			t.Fatalf("expected firebase raw json match, got ok=%v", ok)
+		}
+
+		env = map[string]string{
+			"GOOGLE_APPLICATION_CREDENTIALS": `{"type":"service_account"`,
+		}
+		if _, ok := resolveLocalCredentialsJSON(func(k string) string { return env[k] }, emptyRead); ok {
+			t.Fatal("expected corrupted GOOGLE_APPLICATION_CREDENTIALS to be ignored")
+		}
+	})
+
+	t.Run("detects Cloud Run runtime via K_SERVICE", func(t *testing.T) {
+		if !isCloudRunRuntime(func(k string) string {
+			if k == "K_SERVICE" {
+				return "auth-testing"
 			}
-			if tc.wantOK && string(got) != validJSON {
-				t.Fatalf("expected %q, got %q", validJSON, string(got))
-			}
-		})
-	}
+			return ""
+		}) {
+			t.Fatal("expected Cloud Run runtime detection when K_SERVICE is set")
+		}
+		if isCloudRunRuntime(func(string) string { return "" }) {
+			t.Fatal("expected non-Cloud-Run when K_SERVICE is empty")
+		}
+	})
 }
