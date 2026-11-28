@@ -16,12 +16,14 @@ import (
 	"buenvivir/dashboard/internal/clients"
 	"buenvivir/dashboard/internal/config"
 	"buenvivir/dashboard/internal/controllers"
+	"buenvivir/dashboard/internal/crypto"
 	"buenvivir/dashboard/internal/events"
 	"buenvivir/dashboard/internal/events/consumers"
 	"buenvivir/dashboard/internal/observability"
 	"buenvivir/dashboard/internal/reportes"
 	"buenvivir/dashboard/internal/routes"
 	"buenvivir/dashboard/internal/services"
+	"buenvivir/dashboard/internal/transport"
 )
 
 func main() {
@@ -29,34 +31,40 @@ func main() {
 	metrics := observability.NewRegistry("dashboard")
 	cfg := config.LoadConfig()
 	ctx := context.Background()
-
-	var validator *auth.Validator
-	if cfg.JWTSecret != "" {
-		v, err := auth.NewValidator(cfg.JWTSecret)
-		if err != nil {
-			log.Fatalf("configuración inválida: %v", err)
-		}
-		validator = v
-	} else if cfg.Production {
-		log.Fatalf("configuración inválida: en producción hace falta JWT_SECRET (el gateway de Google Cloud no pasa el rol)")
+	if err := transport.ValidateProductionEnvironment(os.Getenv("APP_ENV")); err != nil {
+		log.Fatalf("configuración de entorno insegura: %v", err)
 	}
 
-	upstream := func(nombre, url string) *clients.Upstream {
-		u := clients.NewUpstream(nombre, url, cfg.Timeout)
-		if cfg.UpstreamIDToken && url != "" {
-			u.IDToken = idTokenPara(ctx, url)
-		}
-		return u
+	validator := initJWTValidator(cfg)
+
+	authTarget := firstNonEmpty(cfg.AuthGRPCTarget, cfg.AuthURL)
+	eduTarget := firstNonEmpty(cfg.EducationGRPCTarget, cfg.EducationURL)
+	laborTarget := firstNonEmpty(cfg.LaborGRPCTarget, cfg.LaborURL)
+	hpTarget := firstNonEmpty(cfg.HumanPromotionGRPCTarget, cfg.HumanPromotionURL)
+	grpcUpstreams, err := clients.NewGRPCUpstreams(ctx, authTarget, eduTarget, laborTarget, hpTarget)
+	if err != nil {
+		log.Fatalf("error conectando clientes gRPC de dashboard: %v", err)
 	}
-	service := services.NewCachedDashboardService(services.NewDashboardService(
-		upstream("autenticación", cfg.AuthURL),
-		upstream("educación", cfg.EducationURL),
-		upstream("inserción laboral", cfg.LaborURL),
-		upstream("promoción humana", cfg.HumanPromotionURL),
+	defer func() { _ = grpcUpstreams.Close() }()
+	_ = idTokenPara
+	service := services.NewCachedDashboardService(services.NewGRPCDashboardService(
+		grpcUpstreams.Auth,
+		grpcUpstreams.Education,
+		grpcUpstreams.Labor,
+		grpcUpstreams.HumanPromotion,
+		cfg.Timeout,
 	), cfg.CacheTTL)
 	controller := controllers.NewDashboardController(service)
 
-	reportesSvc, cerrar, err := reportes.Nuevo(ctx, cfg.ReportesBucket)
+	var reportesCipher crypto.Cipher
+	if cfg.ReportesBucket != "" {
+		kr, err := crypto.LoadKeyRingFromEnv(ctx)
+		if err != nil {
+			log.Fatalf("anillo de claves de cifrado inválido para reportes: %v", err)
+		}
+		reportesCipher = kr
+	}
+	reportesSvc, cerrar, err := reportes.Nuevo(ctx, cfg.ReportesBucket, reportesCipher)
 	if err != nil {
 		log.Fatalf("historial de reportes: %v", err)
 	}
@@ -98,6 +106,27 @@ func main() {
 	if err := observability.ListenAndServeGraceful(ctx, srv); err != nil {
 		log.Fatalf("Error al iniciar el servidor: %v", err)
 	}
+}
+
+func initJWTValidator(cfg *config.Config) *auth.Validator {
+	if cfg.JWTSecret != "" {
+		v, err := auth.NewValidator(cfg.JWTSecret)
+		if err != nil {
+			log.Fatalf("configuración inválida: %v", err)
+		}
+		return v
+	}
+	if cfg.Production {
+		log.Fatalf("configuración inválida: en producción hace falta JWT_SECRET (el gateway de Google Cloud no pasa el rol)")
+	}
+	return nil
+}
+
+func firstNonEmpty(primary, fallback string) string {
+	if primary != "" {
+		return primary
+	}
+	return fallback
 }
 
 // idTokenPara devuelve una función que da un token de identidad de

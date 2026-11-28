@@ -5,13 +5,33 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
 
 	"golang.org/x/crypto/bcrypt"
 )
 
-// HashPassword generates a bcrypt hash from the given password.
+const defaultBcryptCost = 12
+
+// BcryptCost returns the configured bcrypt work factor (defaults to 12 in runtime,
+// or bcrypt.MinCost during `go test` unless BCRYPT_COST is explicitly set).
+func BcryptCost() int {
+	if raw := strings.TrimSpace(os.Getenv("BCRYPT_COST")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n >= bcrypt.DefaultCost && n <= 14 {
+			return n
+		}
+	}
+	if testing.Testing() {
+		return bcrypt.MinCost
+	}
+	return defaultBcryptCost
+}
+
+// HashPassword generates a bcrypt hash from the given password using BcryptCost().
 func HashPassword(password string) (string, error) {
-	bytes, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	bytes, err := bcrypt.GenerateFromPassword([]byte(password), BcryptCost())
 	return string(bytes), err
 }
 

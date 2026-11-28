@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"buenvivir/human-promotion/api/proto/educationpb"
+	"buenvivir/human-promotion/internal/transport"
 
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 const educationCallTimeout = 5 * time.Second
@@ -61,12 +61,13 @@ func NewEducationClient(target string, idTokenFn ...func(ctx context.Context) (s
 	if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
 		return &educationClient{
 			baseURL:    target,
-			httpClient: &http.Client{Timeout: educationCallTimeout},
+			httpClient: transport.NewHardenedHTTPClient(educationCallTimeout),
 			idToken:    idToken,
 		}
 	}
 
-	conn, err := grpc.NewClient(target, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	grpcCfg := transport.GRPCClientConfigFromEnv(target, "education", "human-promotion")
+	conn, err := transport.NewGRPCClientConn(context.Background(), grpcCfg)
 	if err != nil {
 		return nil
 	}

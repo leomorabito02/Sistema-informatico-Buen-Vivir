@@ -136,3 +136,33 @@ func (r *jobApplicationRepository) Delete(ctx context.Context, applicationID str
 	_, err := r.client.Collection("job_applications").Doc(applicationID).Delete(ctx)
 	return err
 }
+
+// ApplicationSummaryLister lists all job applications for internal dashboard aggregation.
+type ApplicationSummaryLister interface {
+	ListAll(ctx context.Context) ([]*models.JobApplication, error)
+}
+
+// ListAll returns all job application documents for gRPC dashboard summary aggregation.
+func (r *jobApplicationRepository) ListAll(ctx context.Context) ([]*models.JobApplication, error) {
+	iter := r.client.Collection("job_applications").Documents(ctx)
+	defer iter.Stop()
+	var applications []*models.JobApplication
+	for {
+		doc, err := iter.Next()
+		if err == iterator.Done {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		var app models.JobApplication
+		if err := doc.DataTo(&app); err != nil {
+			continue
+		}
+		if app.ID == "" {
+			app.ID = doc.Ref.ID
+		}
+		applications = append(applications, &app)
+	}
+	return applications, nil
+}

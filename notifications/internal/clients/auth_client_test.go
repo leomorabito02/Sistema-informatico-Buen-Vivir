@@ -12,6 +12,7 @@ import (
 )
 
 type mockAuthServiceClient struct {
+	authpb.AuthServiceClient
 	tokens                   []string
 	getTokensErr             error
 	revokeErr                error

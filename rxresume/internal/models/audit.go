@@ -12,7 +12,7 @@ type AuditEntry struct {
 	Recurso   string    `gorm:"size:32" json:"recurso"`
 	RecursoID string    `gorm:"size:64" json:"recurso_id"`
 	Fecha     time.Time `gorm:"index" json:"fecha"`
-	IP        string    `gorm:"size:64" json:"ip,omitempty"`
+	IP        string    `gorm:"type:text" json:"ip,omitempty"`
 }
 
 // TableName: tabla propia del servicio.

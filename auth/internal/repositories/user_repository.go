@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"strings"
 
+	"auth/internal/crypto"
 	"auth/internal/models"
 	"auth/internal/utils"
 	"gorm.io/gorm"
 )
+
+const queryUsersNotDeleted = "users.deleted_at IS NULL"
 
 type UserRepository interface {
 	FindByEmail(ctx context.Context, email string) (*models.User, error)
@@ -39,7 +42,9 @@ type UserRepository interface {
 }
 
 type userRepository struct {
-	db *gorm.DB
+	db       *gorm.DB
+	cipher   crypto.Cipher
+	onMutate func()
 }
 
 const (
@@ -47,40 +52,82 @@ const (
 	queryEmail  = "email = ?"
 )
 
-func NewUserRepository(db *gorm.DB) UserRepository {
-	return &userRepository{db: db}
+func NewUserRepository(db *gorm.DB, c ...crypto.Cipher) UserRepository {
+	return &userRepository{db: db, cipher: firstCipher(c)}
+}
+
+// SetDirectoryInvalidator attaches a callback invoked after user mutations to evict directory caches.
+func SetUserRepoInvalidator(repo UserRepository, fn func()) {
+	if r, ok := repo.(*userRepository); ok {
+		r.onMutate = fn
+	}
+}
+
+func (r *userRepository) notifyMutate() {
+	if r.onMutate != nil {
+		r.onMutate()
+	}
+}
+
+func (r *userRepository) emailQuery(db *gorm.DB, email string) *gorm.DB {
+	if r.cipher != nil {
+		hash := r.cipher.BlindIndex(crypto.NormalizeEmail(email), "users.email")
+		return db.Where("email_hash = ? OR email = ?", hash, email)
+	}
+	return db.Where(queryEmail, email)
+}
+
+func (r *userRepository) googleIDQuery(db *gorm.DB, googleID string) *gorm.DB {
+	if r.cipher != nil {
+		hash := r.cipher.BlindIndex(strings.TrimSpace(googleID), "users.google_auth_id")
+		return db.Where("google_auth_id_hash = ? OR google_auth_id = ?", hash, googleID)
+	}
+	return db.Where("google_auth_id = ?", googleID)
 }
 
 func (r *userRepository) FindByEmail(ctx context.Context, email string) (*models.User, error) {
 	var user models.User
-	if err := r.db.WithContext(ctx).Where(queryEmail, email).First(&user).Error; err != nil {
+	if err := r.emailQuery(r.db.WithContext(ctx), email).First(&user).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errors.New("usuario no encontrado")
 		}
 		return nil, err
 	}
+	if err := DecryptUserInPlace(r.cipher, &user); err != nil {
+		return nil, err
+	}
 	return &user, nil
 }
 
-// FindAllByEmail returns all user accounts associated with the given email (one per role in the current schema)
+// FindAllByEmail returns all user accounts associated with the given email (one per role in the current schema).
 func (r *userRepository) FindAllByEmail(ctx context.Context, email string) ([]models.User, error) {
 	var users []models.User
-	if err := r.db.WithContext(ctx).Where(queryEmail, email).Find(&users).Error; err != nil {
+	if err := r.emailQuery(r.db.WithContext(ctx), email).Find(&users).Error; err != nil {
 		return nil, err
 	}
 	if len(users) == 0 {
 		return nil, errors.New("usuario no encontrado")
+	}
+	for i := range users {
+		if err := DecryptUserInPlace(r.cipher, &users[i]); err != nil {
+			return nil, err
+		}
 	}
 	return users, nil
 }
 
 func (r *userRepository) FindAllByGoogleID(ctx context.Context, googleID string) ([]models.User, error) {
 	var users []models.User
-	if err := r.db.WithContext(ctx).Where("google_auth_id = ?", googleID).Find(&users).Error; err != nil {
+	if err := r.googleIDQuery(r.db.WithContext(ctx), googleID).Find(&users).Error; err != nil {
 		return nil, err
 	}
 	if len(users) == 0 {
 		return nil, errors.New("no se encontró ninguna cuenta vinculada a este usuario de Google")
+	}
+	for i := range users {
+		if err := DecryptUserInPlace(r.cipher, &users[i]); err != nil {
+			return nil, err
+		}
 	}
 	return users, nil
 }
@@ -91,6 +138,9 @@ func (r *userRepository) FindByID(ctx context.Context, id string) (*models.User,
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errors.New("usuario no encontrado")
 		}
+		return nil, err
+	}
+	if err := DecryptUserInPlace(r.cipher, &user); err != nil {
 		return nil, err
 	}
 	return &user, nil
@@ -110,36 +160,55 @@ func (r *userRepository) FindAll(ctx context.Context) ([]models.User, error) {
 	if err != nil {
 		return nil, err
 	}
+	for i := range users {
+		if err := DecryptUserInPlace(r.cipher, &users[i]); err != nil {
+			return nil, err
+		}
+	}
 	return users, nil
 }
 
 func (r *userRepository) Create(ctx context.Context, user *models.User) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	encUser, err := EncryptUserCopy(r.cipher, user)
+	if err != nil {
+		return err
+	}
+	err = r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		defer func() {
-			if r := recover(); r != nil {
+			if rec := recover(); rec != nil {
 				tx.Rollback()
 			}
 		}()
-
-		if err := tx.Create(user).Error; err != nil {
-			return err // GORM automáticamente hace Rollback si retornamos un error
+		if err := tx.Create(encUser).Error; err != nil {
+			return err
 		}
-
-		return nil // Commit automático
+		user.CreatedAt = encUser.CreatedAt
+		user.UpdatedAt = encUser.UpdatedAt
+		return nil
 	})
+	if err == nil {
+		r.notifyMutate()
+	}
+	return err
 }
 
 func (r *userRepository) CreateWithRoleProfile(ctx context.Context, user *models.User, roleID string, approvedBy string) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	encUser, err := EncryptUserCopy(r.cipher, user)
+	if err != nil {
+		return err
+	}
+	err = r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		defer func() {
-			if r := recover(); r != nil {
+			if rec := recover(); rec != nil {
 				tx.Rollback()
 			}
 		}()
 
-		if err := tx.Create(user).Error; err != nil {
+		if err := tx.Create(encUser).Error; err != nil {
 			return err
 		}
+		user.CreatedAt = encUser.CreatedAt
+		user.UpdatedAt = encUser.UpdatedAt
 
 		status := "approved"
 		var appByPtr *string
@@ -149,23 +218,33 @@ func (r *userRepository) CreateWithRoleProfile(ctx context.Context, user *models
 
 		switch roleID {
 		case "role_company":
-			return tx.Create(&models.Company{
+			comp := &models.Company{
 				CompanyID:      "comp-" + utils.GenerateRandomString(10),
 				UserID:         user.UserID,
 				Cuit:           "PENDING-" + utils.GenerateRandomString(8),
 				ApprovalStatus: status,
 				ApprovedBy:     appByPtr,
-			}).Error
+			}
+			encComp, encErr := EncryptCompanyCopy(r.cipher, comp)
+			if encErr != nil {
+				return encErr
+			}
+			return tx.Create(encComp).Error
 		case "role_participant":
 			dni, address := participantProfileFrom(ctx)
-			return tx.Create(&models.Participant{
+			part := &models.Participant{
 				ParticipantID:  "part-" + utils.GenerateRandomString(10),
 				UserID:         user.UserID,
 				DNI:            dni,
 				Address:        address,
 				ApprovalStatus: status,
 				ApprovedBy:     appByPtr,
-			}).Error
+			}
+			encPart, encErr := EncryptParticipantCopy(r.cipher, part)
+			if encErr != nil {
+				return encErr
+			}
+			return tx.Create(encPart).Error
 		case "role_teacher":
 			return tx.Create(&models.Teacher{
 				TeacherID:      "tech-" + utils.GenerateRandomString(10),
@@ -185,17 +264,33 @@ func (r *userRepository) CreateWithRoleProfile(ctx context.Context, user *models
 
 		return nil
 	})
+	if err == nil {
+		r.notifyMutate()
+	}
+	return err
 }
 
 func (r *userRepository) Update(ctx context.Context, user *models.User) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	encUser, err := EncryptUserCopy(r.cipher, user)
+	if err != nil {
+		return err
+	}
+	err = r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		defer func() {
-			if r := recover(); r != nil {
+			if rec := recover(); rec != nil {
 				tx.Rollback()
 			}
 		}()
-		return tx.Save(user).Error
+		if err := tx.Save(encUser).Error; err != nil {
+			return err
+		}
+		user.UpdatedAt = encUser.UpdatedAt
+		return nil
 	})
+	if err == nil {
+		r.notifyMutate()
+	}
+	return err
 }
 
 func (r *userRepository) UpdateEmailVerified(ctx context.Context, userID string, verified bool) error {
@@ -205,20 +300,17 @@ func (r *userRepository) UpdateEmailVerified(ctx context.Context, userID string,
 }
 
 func (r *userRepository) UpdateEmailVerifiedByEmail(ctx context.Context, email string, verified bool) error {
-	return r.db.WithContext(ctx).Model(&models.User{}).
-		Where(queryEmail, email).
+	return r.emailQuery(r.db.WithContext(ctx).Model(&models.User{}), email).
 		Update("is_email_verified", verified).Error
 }
 
 func (r *userRepository) UpdatePasswordHashByEmail(ctx context.Context, email string, passwordHash string) error {
-	return r.db.WithContext(ctx).Model(&models.User{}).
-		Where(queryEmail, email).
+	return r.emailQuery(r.db.WithContext(ctx).Model(&models.User{}), email).
 		Update("password_hash", passwordHash).Error
 }
 
 func (r *userRepository) UpdatePasswordAndVerifiedByEmail(ctx context.Context, email string, passwordHash string, verified bool) error {
-	return r.db.WithContext(ctx).Model(&models.User{}).
-		Where(queryEmail, email).
+	return r.emailQuery(r.db.WithContext(ctx).Model(&models.User{}), email).
 		Updates(map[string]interface{}{
 			"password_hash":     passwordHash,
 			"is_email_verified": verified,
@@ -226,15 +318,18 @@ func (r *userRepository) UpdatePasswordAndVerifiedByEmail(ctx context.Context, e
 }
 
 func (r *userRepository) Delete(ctx context.Context, id string) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		defer func() {
-			if r := recover(); r != nil {
+			if rec := recover(); rec != nil {
 				tx.Rollback()
 			}
 		}()
-		// Realiza soft-delete automáticamente debido a DeletedAt en el modelo
 		return tx.Where(queryUserID, id).Delete(&models.User{}).Error
 	})
+	if err == nil {
+		r.notifyMutate()
+	}
+	return err
 }
 
 func (r *userRepository) countAcceptedUsersByRole(ctx context.Context, roleID, profileTable string) (int64, error) {
@@ -247,15 +342,13 @@ func (r *userRepository) countAcceptedUsersByRole(ctx context.Context, roleID, p
 	}
 
 	joinClause := fmt.Sprintf("JOIN %s ON %s.user_id = users.user_id", profileTable, profileTable)
-	// "accepted" es el valor que se guardaba antes de unificar en
-	// "approved" (ver services/approval_status.go): hay filas reales así.
 	whereClause := fmt.Sprintf("(users.role_id = ? OR users.role_id = ?) AND users.status = ? AND %s.approval_status IN ?", profileTable)
 
 	err := r.db.WithContext(ctx).
 		Table("users").
 		Joins(joinClause).
 		Where(whereClause, roleID, altRoleID, "active", []string{"approved", "accepted"}).
-		Where("users.deleted_at IS NULL").
+		Where(queryUsersNotDeleted).
 		Count(&count).Error
 	return count, err
 }
@@ -286,8 +379,6 @@ func (r *userRepository) CountActiveStaff(ctx context.Context) (int64, int64, in
 
 func (r *userRepository) FindParticipantsHistory(ctx context.Context) ([]models.ParticipantHistory, error) {
 	var rows []models.ParticipantHistory
-	// Raw a propósito: hay que ver también a los usuarios borrados
-	// (deleted_at no nulo), que GORM filtra en las consultas normales.
 	err := r.db.WithContext(ctx).Raw(`
 		SELECT u.user_id, u.status, u.created_at, u.updated_at, u.deleted_at,
 		       p.approval_status, p.approval_date
@@ -315,12 +406,29 @@ func (r *userRepository) FindCampaignEligibleUsers(ctx context.Context) ([]Campa
 		Table("users").
 		Select("users.user_id, users.email, users.first_name, users.last_name, users.is_email_verified").
 		Joins("LEFT JOIN teachers t ON users.user_id = t.user_id AND t.deleted_at IS NULL").
-		Where("users.deleted_at IS NULL").
+		Where(queryUsersNotDeleted).
 		Where("users.status = ?", "active").
 		Where("users.role_id != ?", "role_company").
 		Where("NOT (users.role_id = ? AND t.is_external = ?)", "role_teacher", true).
 		Scan(&results).Error
-	return results, err
+	if err != nil {
+		return nil, err
+	}
+	if r.cipher != nil {
+		for i := range results {
+			u := &results[i]
+			if u.Email, err = r.cipher.DecryptOrPlaintext(u.Email, userFieldAAD(u.UserID, "email")); err != nil {
+				return nil, err
+			}
+			if u.FirstName, err = r.cipher.DecryptOrPlaintext(u.FirstName, userFieldAAD(u.UserID, "first_name")); err != nil {
+				return nil, err
+			}
+			if u.LastName, err = r.cipher.DecryptOrPlaintext(u.LastName, userFieldAAD(u.UserID, "last_name")); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return results, nil
 }
 
 func (r *userRepository) FindActiveUserIDsByRoles(ctx context.Context, roles []string) ([]string, error) {
@@ -332,7 +440,7 @@ func (r *userRepository) FindActiveUserIDsByRoles(ctx context.Context, roles []s
 		Table("users").
 		Select("users.user_id").
 		Joins("LEFT JOIN volunteers v ON users.user_id = v.user_id AND v.deleted_at IS NULL").
-		Where("users.deleted_at IS NULL").
+		Where(queryUsersNotDeleted).
 		Where("users.status = ?", "active").
 		Where("users.role_id IN ?", roles).
 		Where("(users.role_id != 'role_volunteer' OR v.approval_status = 'approved')")
@@ -344,14 +452,10 @@ func (r *userRepository) FindActiveUserIDsByRoles(ctx context.Context, roles []s
 	return userIDs, nil
 }
 
-
 type participantProfileKey struct{}
 
 type participantProfile struct{ dni, address string }
 
-// WithParticipantProfile pasa el DNI y la dirección del participante a
-// CreateWithRoleProfile, para guardarlos en la misma transacción que la
-// cuenta (HU-07) sin cambiar la firma del repositorio.
 func WithParticipantProfile(ctx context.Context, dni, address string) context.Context {
 	return context.WithValue(ctx, participantProfileKey{}, participantProfile{dni: dni, address: address})
 }
@@ -363,9 +467,6 @@ func participantProfileFrom(ctx context.Context) (string, string) {
 
 type teacherExternalKey struct{}
 
-// WithTeacherExternal marca que el docente que se crea es externo (sube
-// material a la biblioteca pública). Usa la columna is_external que ya
-// existe en teachers: no cambia la estructura de la base.
 func WithTeacherExternal(ctx context.Context, external bool) context.Context {
 	return context.WithValue(ctx, teacherExternalKey{}, external)
 }

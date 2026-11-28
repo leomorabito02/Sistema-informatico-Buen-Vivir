@@ -11,12 +11,11 @@ import (
 	"time"
 
 	"auth/api/proto/notificationpb"
+	"auth/internal/transport"
 
 	"github.com/golang-jwt/jwt/v5"
 
 	"google.golang.org/api/idtoken"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 const bearerPrefix = "Bearer "
@@ -31,7 +30,7 @@ type notificationSyncService struct {
 
 func NewNotificationSyncService() NotificationSyncService {
 	return &notificationSyncService{
-		client: &http.Client{Timeout: 30 * time.Second},
+		client: transport.NewHardenedHTTPClient(30 * time.Second),
 	}
 }
 
@@ -61,7 +60,8 @@ func (s *notificationSyncService) performInitGRPC(target, userID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	conn, err := grpc.NewClient(target, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	cfg := transport.GRPCClientConfigFromEnv(target, "notifications", "auth")
+	conn, err := transport.NewGRPCClientConn(ctx, cfg)
 	if err != nil {
 		slog.Warn("notification_sync: failed to connect gRPC client", "error", err, "target", target, "user_id", userID)
 		return

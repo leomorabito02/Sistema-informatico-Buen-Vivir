@@ -43,3 +43,6 @@ id_ed25519*
 *.tfstate
 *.tfstate.*
 docs/
+
+# Certificados TLS locales generados por infra/tls/gen-dev-certs.sh
+infra/tls/certs/

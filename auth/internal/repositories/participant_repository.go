@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"auth/internal/crypto"
 	"auth/internal/models"
 	"gorm.io/gorm"
 )
@@ -17,11 +18,20 @@ type ParticipantRepository interface {
 }
 
 type participantRepository struct {
-	db *gorm.DB
+	db       *gorm.DB
+	cipher   crypto.Cipher
+	onMutate func()
 }
 
-func NewParticipantRepository(db *gorm.DB) ParticipantRepository {
-	return &participantRepository{db: db}
+func NewParticipantRepository(db *gorm.DB, c ...crypto.Cipher) ParticipantRepository {
+	return &participantRepository{db: db, cipher: firstCipher(c)}
+}
+
+// SetParticipantRepoInvalidator attaches a callback to evict participant directory cache after mutations.
+func SetParticipantRepoInvalidator(repo ParticipantRepository, fn func()) {
+	if r, ok := repo.(*participantRepository); ok {
+		r.onMutate = fn
+	}
 }
 
 func (r *participantRepository) FindByID(ctx context.Context, id string) (*models.Participant, error) {
@@ -32,6 +42,9 @@ func (r *participantRepository) FindByID(ctx context.Context, id string) (*model
 		}
 		return nil, err
 	}
+	if err := DecryptParticipantInPlace(r.cipher, &participant); err != nil {
+		return nil, err
+	}
 	return &participant, nil
 }
 
@@ -40,38 +53,72 @@ func (r *participantRepository) FindAll(ctx context.Context) ([]models.Participa
 	if err := r.db.WithContext(ctx).Find(&participants).Error; err != nil {
 		return nil, err
 	}
+	for i := range participants {
+		if err := DecryptParticipantInPlace(r.cipher, &participants[i]); err != nil {
+			return nil, err
+		}
+	}
 	return participants, nil
 }
 
 func (r *participantRepository) Create(ctx context.Context, participant *models.Participant) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	enc, err := EncryptParticipantCopy(r.cipher, participant)
+	if err != nil {
+		return err
+	}
+	err = r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		defer func() {
-			if r := recover(); r != nil {
+			if rec := recover(); rec != nil {
 				tx.Rollback()
 			}
 		}()
-		return tx.Create(participant).Error
+		if err := tx.Create(enc).Error; err != nil {
+			return err
+		}
+		participant.CreatedAt = enc.CreatedAt
+		participant.UpdatedAt = enc.UpdatedAt
+		return nil
 	})
+	if err == nil && r.onMutate != nil {
+		r.onMutate()
+	}
+	return err
 }
 
 func (r *participantRepository) Update(ctx context.Context, participant *models.Participant) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	enc, err := EncryptParticipantCopy(r.cipher, participant)
+	if err != nil {
+		return err
+	}
+	err = r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		defer func() {
-			if r := recover(); r != nil {
+			if rec := recover(); rec != nil {
 				tx.Rollback()
 			}
 		}()
-		return tx.Save(participant).Error
+		if err := tx.Save(enc).Error; err != nil {
+			return err
+		}
+		participant.UpdatedAt = enc.UpdatedAt
+		return nil
 	})
+	if err == nil && r.onMutate != nil {
+		r.onMutate()
+	}
+	return err
 }
 
 func (r *participantRepository) Delete(ctx context.Context, id string) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		defer func() {
-			if r := recover(); r != nil {
+			if rec := recover(); rec != nil {
 				tx.Rollback()
 			}
 		}()
 		return tx.Where("participant_id = ?", id).Delete(&models.Participant{}).Error
 	})
+	if err == nil && r.onMutate != nil {
+		r.onMutate()
+	}
+	return err
 }

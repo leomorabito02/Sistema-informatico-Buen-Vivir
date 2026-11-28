@@ -3,26 +3,45 @@ package controllers
 import (
 	"context"
 	"strings"
+	"time"
 
 	"buenvivir/education/api/proto/educationpb"
+	"buenvivir/education/internal/models"
 	"buenvivir/education/internal/services"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
+const errSkillServiceNotConfigured = "skill service not configured"
+
 type GrpcEducationController struct {
 	educationpb.UnimplementedEducationServiceServer
-	skillService services.SkillService
+	skillService        services.SkillService
+	courseService       services.CourseService
+	trainingAreaService services.TrainingAreaService
+	activityService     services.ActivityService
 }
 
 func NewGrpcEducationController(skillService services.SkillService) *GrpcEducationController {
 	return &GrpcEducationController{skillService: skillService}
 }
 
+// WithDashboardServices attaches course, training area, and activity services for dashboard gRPC RPCs.
+func (c *GrpcEducationController) WithDashboardServices(
+	courseService services.CourseService,
+	trainingAreaService services.TrainingAreaService,
+	activityService services.ActivityService,
+) *GrpcEducationController {
+	c.courseService = courseService
+	c.trainingAreaService = trainingAreaService
+	c.activityService = activityService
+	return c
+}
+
 func (c *GrpcEducationController) GetGrantedSkills(ctx context.Context, _ *educationpb.GetGrantedSkillsRequest) (*educationpb.GetGrantedSkillsResponse, error) {
 	if c.skillService == nil {
-		return nil, status.Error(codes.Unavailable, "skill service not configured")
+		return nil, status.Error(codes.Unavailable, errSkillServiceNotConfigured)
 	}
 	granted, err := c.skillService.ListGrantedSkills(ctx)
 	if err != nil {
@@ -40,7 +59,7 @@ func (c *GrpcEducationController) GetGrantedSkills(ctx context.Context, _ *educa
 
 func (c *GrpcEducationController) GetParticipantSkills(ctx context.Context, req *educationpb.GetParticipantSkillsRequest) (*educationpb.GetParticipantSkillsResponse, error) {
 	if c.skillService == nil {
-		return nil, status.Error(codes.Unavailable, "skill service not configured")
+		return nil, status.Error(codes.Unavailable, errSkillServiceNotConfigured)
 	}
 	participanteID := strings.TrimSpace(req.GetParticipanteId())
 	if participanteID == "" {
@@ -57,4 +76,115 @@ func (c *GrpcEducationController) GetParticipantSkills(ctx context.Context, req 
 		}
 	}
 	return &educationpb.GetParticipantSkillsResponse{Nombres: nombres}, nil
+}
+
+func (c *GrpcEducationController) ListTrainingAreas(ctx context.Context, _ *educationpb.ListTrainingAreasRequest) (*educationpb.ListTrainingAreasResponse, error) {
+	if c.trainingAreaService == nil {
+		return nil, status.Error(codes.Unavailable, "training area service not configured")
+	}
+	areas, err := c.trainingAreaService.ListTrainingAreas(ctx)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	out := make([]*educationpb.TrainingAreaItem, 0, len(areas))
+	for _, a := range areas {
+		out = append(out, &educationpb.TrainingAreaItem{Id: a.ID, Name: a.Name})
+	}
+	return &educationpb.ListTrainingAreasResponse{Areas: out}, nil
+}
+
+func (c *GrpcEducationController) ListCoursesWithActivities(ctx context.Context, _ *educationpb.ListCoursesWithActivitiesRequest) (*educationpb.ListCoursesWithActivitiesResponse, error) {
+	if c.courseService == nil || c.activityService == nil {
+		return nil, status.Error(codes.Unavailable, "course or activity service not configured")
+	}
+	published, err := c.courseService.ListCourses(ctx)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	drafts, err := c.courseService.ListAllDraftCourses(ctx)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+
+	out := make([]*educationpb.CourseSummaryItem, 0, len(published)+len(drafts))
+	appendCourses := func(list []models.Course, estado string) error {
+		for _, course := range list {
+			acts, err := c.activityService.ListByCourse(ctx, course.ID)
+			if err != nil {
+				return err
+			}
+			areaID := ""
+			if course.TrainingArea != nil {
+				areaID = course.TrainingArea.ID
+			}
+			pbActs := make([]*educationpb.ActivitySummaryItem, 0, len(acts))
+			for _, a := range acts {
+				pbActs = append(pbActs, &educationpb.ActivitySummaryItem{
+					Id:    a.ID,
+					Fecha: a.Fecha.UTC().Format(time.RFC3339),
+				})
+			}
+			out = append(out, &educationpb.CourseSummaryItem{
+				Id:          course.ID,
+				Title:       course.Title,
+				AreaId:      areaID,
+				Estado:      estado,
+				CreatedAt:   course.CreatedAt,
+				Actividades: pbActs,
+			})
+		}
+		return nil
+	}
+	if err := appendCourses(published, "activo"); err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	if err := appendCourses(drafts, "borrador"); err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	return &educationpb.ListCoursesWithActivitiesResponse{Courses: out}, nil
+}
+
+func (c *GrpcEducationController) ListGrantedSkillsDetailed(ctx context.Context, _ *educationpb.ListGrantedSkillsDetailedRequest) (*educationpb.ListGrantedSkillsDetailedResponse, error) {
+	if c.skillService == nil {
+		return nil, status.Error(codes.Unavailable, errSkillServiceNotConfigured)
+	}
+	granted, err := c.skillService.ListGrantedSkills(ctx)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	areaByCourse := c.courseAreaMap(ctx)
+	out := make([]*educationpb.GrantedSkillDetailedItem, 0, len(granted))
+	for _, g := range granted {
+		out = append(out, &educationpb.GrantedSkillDetailedItem{
+			ParticipanteId: g.ParticipanteID,
+			HabilidadId:    g.HabilidadID,
+			CursoId:        g.CursoID,
+			AreaId:         areaByCourse[g.CursoID],
+			Origen:         string(g.Origen),
+			Fecha:          g.Fecha.UTC().Format(time.RFC3339),
+		})
+	}
+	return &educationpb.ListGrantedSkillsDetailedResponse{Skills: out}, nil
+}
+
+func (c *GrpcEducationController) courseAreaMap(ctx context.Context) map[string]string {
+	areaByCourse := map[string]string{}
+	if c.courseService == nil {
+		return areaByCourse
+	}
+	if published, err := c.courseService.ListCourses(ctx); err == nil {
+		collectCourseAreas(published, areaByCourse)
+	}
+	if drafts, err := c.courseService.ListAllDraftCourses(ctx); err == nil {
+		collectCourseAreas(drafts, areaByCourse)
+	}
+	return areaByCourse
+}
+
+func collectCourseAreas(courses []models.Course, out map[string]string) {
+	for _, co := range courses {
+		if co.TrainingArea != nil {
+			out[co.ID] = co.TrainingArea.ID
+		}
+	}
 }

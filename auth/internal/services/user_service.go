@@ -15,8 +15,6 @@ import (
 	"auth/internal/models"
 	"auth/internal/repositories"
 	"auth/internal/utils"
-
-	"golang.org/x/crypto/bcrypt"
 )
 
 type UserService interface {
@@ -92,7 +90,7 @@ func (s *userService) CreateUser(ctx context.Context, req *dto.CreateUserRequest
 		return nil, err
 	}
 
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	hashedPassword, err := utils.HashPassword(req.Password)
 	if err != nil {
 		return nil, fmt.Errorf("error encrypting password: %w", err)
 	}

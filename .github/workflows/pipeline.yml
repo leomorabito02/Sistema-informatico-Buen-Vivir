@@ -161,6 +161,9 @@ jobs:
       - name: Verify shared pkg copies are in sync
         run: bash scripts/sync-eventlib.sh --check
 
+      - name: Verify canonical proto stubs are in sync
+        run: bash scripts/sync-proto.sh --check
+
       # pkg es una dependencia de todos los servicios Go.
       - name: SCA — govulncheck
         working-directory: pkg
@@ -855,6 +858,8 @@ jobs:
         working-directory: dashboard
         run: |
           go test -v -race -coverpkg=./... -coverprofile=coverage.out ./...
+          grep -v '/api/proto/' coverage.out > coverage.filtered.out
+          mv coverage.filtered.out coverage.out
           go tool cover -func=coverage.out | tail -1
 
       - name: Enforce coverage threshold (70%)
@@ -1413,9 +1418,13 @@ jobs:
           service: 'auth-${{ needs.cd-setup.outputs.service_suffix }}'
           region: '${{ secrets.GCP_REGION }}'
           image: '${{ secrets.ARTIFACT_REGISTRY_HOST }}/${{ secrets.GCP_PROJECT_ID }}/${{ secrets.ARTIFACT_REGISTRY_REPO }}/auth:${{ github.sha }}'
-          flags: '--no-allow-unauthenticated --min-instances=0 --max-instances=3 --cpu=1 --cpu-boost --memory=1Gi --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
+          flags: '--use-http2 --no-allow-unauthenticated --min-instances=0 --max-instances=3 --cpu=1 --cpu-boost --memory=1Gi --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
           env_vars: |-
             APP_ENV=${{ needs.cd-setup.outputs.app_env }}
+            GRPC_TLS_MODE=h2c
+            INTERNAL_GRPC_JWT_SECRET=${{ secrets.INTERNAL_GRPC_JWT_SECRET || secrets.JWT_SECRET }}
+            ENCRYPTION_KEYS_SECRET=${{ vars.AUTH_ENCRYPTION_KEYS_SECRET }}
+            ALLOW_PLAINTEXT_FALLBACK=${{ vars.ALLOW_PLAINTEXT_FALLBACK || 'true' }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
             PUBSUB_TOPIC_USUARIOS=usuarios-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
             DATABASE_URL_AUTH=${{ secrets.DATABASE_URL_AUTH }}
@@ -1431,6 +1440,7 @@ jobs:
             WORKER_IMPACT_URL=${{ secrets.WORKER_IMPACT_URL }}
             WORKER_SYNC_TOKEN=${{ secrets.WORKER_SYNC_TOKEN }}
             NOTIFICATIONS_SERVICE_URL=${{ steps.notif.outputs.url }}
+            NOTIFICATIONS_GRPC_TARGET=${{ steps.notif.outputs.url }}
             UPSTREAM_ID_TOKEN=true
             FRONTEND_URL=${{ needs.cd-setup.outputs.frontend_url }}
 
@@ -1504,15 +1514,20 @@ jobs:
           service: 'notifications-${{ needs.cd-setup.outputs.service_suffix }}'
           region: '${{ secrets.GCP_REGION }}'
           image: '${{ secrets.ARTIFACT_REGISTRY_HOST }}/${{ secrets.GCP_PROJECT_ID }}/${{ secrets.ARTIFACT_REGISTRY_REPO }}/notifications:${{ github.sha }}'
-          flags: '--no-allow-unauthenticated --min-instances=0 --max-instances=3 --cpu=1 --cpu-boost --memory=256Mi --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
+          flags: '--use-http2 --no-allow-unauthenticated --min-instances=0 --max-instances=3 --cpu=1 --cpu-boost --memory=256Mi --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
           # PORT lo pone Cloud Run (8080 por defecto): pasarlo es un error.
           env_vars: |-
             APP_ENV=${{ needs.cd-setup.outputs.app_env }}
             ENV=${{ needs.cd-setup.outputs.app_env }}
+            GRPC_TLS_MODE=h2c
+            INTERNAL_GRPC_JWT_SECRET=${{ secrets.INTERNAL_GRPC_JWT_SECRET || secrets.JWT_SECRET }}
+            ENCRYPTION_KEYS_SECRET=${{ vars.NOTIFICATIONS_ENCRYPTION_KEYS_SECRET }}
+            ALLOW_PLAINTEXT_FALLBACK=${{ vars.ALLOW_PLAINTEXT_FALLBACK || 'true' }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
             PUBSUB_PUSH_AUDIENCE=${{ steps.pre-deploy.outputs.current_url }}
             PUBSUB_PUSH_SERVICE_ACCOUNTS=sa-push-notif-edu@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com\,sa-push-notif-ph@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com\,sa-push-notif-usuarios@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com\,sa-push-notif-labor@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com\,sa-push-notif-campanas@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com\,sa-scheduler-outbox@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com
             AUTH_SERVICE_URL=${{ needs.cd-auth.outputs.service_url }}
+            AUTH_GRPC_URL=${{ needs.cd-auth.outputs.service_url }}
             UPSTREAM_ID_TOKEN=true
             JWT_SECRET=${{ secrets.JWT_SECRET }}
             RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}
@@ -1563,7 +1578,7 @@ jobs:
             | jq -r '.spec.template.spec.containers[0].env[]? | select(.name == "NOTIFICATIONS_SERVICE_URL") | .value')
           if [ "$CURRENT_URL" != "$NOTIF_URL" ] && [ -n "$NOTIF_URL" ]; then
             gcloud run services update "$AUTH_SVC" --region="$REGION" --project="${{ secrets.GCP_PROJECT_ID }}" \
-              --update-env-vars="NOTIFICATIONS_SERVICE_URL=$NOTIF_URL"
+              --update-env-vars="NOTIFICATIONS_SERVICE_URL=$NOTIF_URL,NOTIFICATIONS_GRPC_TARGET=$NOTIF_URL"
           fi
 
   cd-education:
@@ -1631,9 +1646,13 @@ jobs:
           service: 'education-${{ needs.cd-setup.outputs.service_suffix }}'
           region: '${{ secrets.GCP_REGION }}'
           image: '${{ secrets.ARTIFACT_REGISTRY_HOST }}/${{ secrets.GCP_PROJECT_ID }}/${{ secrets.ARTIFACT_REGISTRY_REPO }}/education:${{ github.sha }}'
-          flags: '--no-allow-unauthenticated --min-instances=0 --max-instances=3 --cpu=1 --cpu-boost --memory=1Gi --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
+          flags: '--use-http2 --no-allow-unauthenticated --min-instances=0 --max-instances=3 --cpu=1 --cpu-boost --memory=1Gi --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
           env_vars: |-
             APP_ENV=${{ needs.cd-setup.outputs.app_env }}
+            GRPC_TLS_MODE=h2c
+            INTERNAL_GRPC_JWT_SECRET=${{ secrets.INTERNAL_GRPC_JWT_SECRET || secrets.JWT_SECRET }}
+            ENCRYPTION_KEYS_SECRET=${{ vars.EDUCATION_ENCRYPTION_KEYS_SECRET }}
+            ALLOW_PLAINTEXT_FALLBACK=${{ vars.ALLOW_PLAINTEXT_FALLBACK || 'true' }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
             PUBSUB_TOPIC_EDUCACION=educacion-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
             PUBSUB_TOPIC_CONTENIDO=contenido-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
@@ -1651,6 +1670,7 @@ jobs:
             WORKER_IMPACT_URL=${{ secrets.WORKER_IMPACT_URL }}
             WORKER_SYNC_TOKEN=${{ secrets.WORKER_SYNC_TOKEN }}
             AUTH_SERVICE_URL=${{ needs.cd-auth.outputs.service_url }}
+            AUTH_SERVICE_GRPC_TARGET=${{ needs.cd-auth.outputs.service_url }}
             UPSTREAM_ID_TOKEN=true
             ENTREGAS_BUCKET=${{ vars.ENTREGAS_BUCKET || 'ceibuenvivir-bucket' }}
             VERTEX_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
@@ -1758,9 +1778,12 @@ jobs:
           service: 'human-promotion-${{ needs.cd-setup.outputs.service_suffix }}'
           region: '${{ secrets.GCP_REGION }}'
           image: '${{ secrets.ARTIFACT_REGISTRY_HOST }}/${{ secrets.GCP_PROJECT_ID }}/${{ secrets.ARTIFACT_REGISTRY_REPO }}/human-promotion:${{ github.sha }}'
-          flags: '--no-allow-unauthenticated --min-instances=0 --max-instances=3 --cpu=1 --cpu-boost --memory=512Mi --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
+          flags: '--use-http2 --no-allow-unauthenticated --min-instances=0 --max-instances=3 --cpu=1 --cpu-boost --memory=512Mi --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
           env_vars: |-
             APP_ENV=${{ needs.cd-setup.outputs.app_env }}
+            GRPC_TLS_MODE=h2c
+            INTERNAL_GRPC_JWT_SECRET=${{ secrets.INTERNAL_GRPC_JWT_SECRET || secrets.JWT_SECRET }}
+            ALLOW_PLAINTEXT_FALLBACK=${{ vars.ALLOW_PLAINTEXT_FALLBACK || 'true' }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
             PUBSUB_TOPIC_PROMOCION_HUMANA=promocion-humana-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
             PUBSUB_PUSH_AUDIENCE=${{ steps.pre-deploy.outputs.current_url }}
@@ -1771,7 +1794,9 @@ jobs:
             CORS_ALLOWED_ORIGINS=${{ env.CORS_ALLOWED_ORIGINS_ESCAPED }}
             ENCRYPTION_KEY_SECRET=${{ vars.HUMAN_PROMOTION_ENCRYPTION_KEY_SECRET }}
             AUTH_SERVICE_URL=${{ needs.cd-auth.outputs.service_url }}
+            AUTH_SERVICE_GRPC_TARGET=${{ needs.cd-auth.outputs.service_url }}
             EDUCATION_SERVICE_URL=${{ needs.cd-education.outputs.service_url }}
+            EDUCATION_SERVICE_GRPC_TARGET=${{ needs.cd-education.outputs.service_url }}
             UPSTREAM_ID_TOKEN=true
 
       - name: Sync Pub/Sub push audience on first deploy or URL change
@@ -1849,9 +1874,13 @@ jobs:
           service: 'labor-integration-${{ needs.cd-setup.outputs.service_suffix }}'
           region: '${{ secrets.GCP_REGION }}'
           image: '${{ secrets.ARTIFACT_REGISTRY_HOST }}/${{ secrets.GCP_PROJECT_ID }}/${{ secrets.ARTIFACT_REGISTRY_REPO }}/labor-integration:${{ github.sha }}'
-          flags: '--no-allow-unauthenticated --min-instances=0 --max-instances=3 --cpu=1 --cpu-boost --memory=512Mi --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
+          flags: '--use-http2 --no-allow-unauthenticated --min-instances=0 --max-instances=3 --cpu=1 --cpu-boost --memory=512Mi --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
           env_vars: |-
             APP_ENV=${{ needs.cd-setup.outputs.app_env }}
+            GRPC_TLS_MODE=h2c
+            INTERNAL_GRPC_JWT_SECRET=${{ secrets.INTERNAL_GRPC_JWT_SECRET || secrets.JWT_SECRET }}
+            ENCRYPTION_KEYS_SECRET=${{ vars.LABOR_INTEGRATION_ENCRYPTION_KEYS_SECRET }}
+            ALLOW_PLAINTEXT_FALLBACK=${{ vars.ALLOW_PLAINTEXT_FALLBACK || 'true' }}
             GOOGLE_CLOUD_PROJECT=${{ secrets.GCP_PROJECT_ID }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
             PUBSUB_TOPIC_INSERCION_LABORAL=insercion-laboral-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
@@ -1860,7 +1889,9 @@ jobs:
             FIRESTORE_DATABASE=${{ vars.FIRESTORE_DATABASE || '(default)' }}
             CORS_ALLOWED_ORIGINS=${{ env.CORS_ALLOWED_ORIGINS_ESCAPED }}
             AUTH_SERVICE_URL=${{ needs.cd-auth.outputs.service_url }}
+            AUTH_SERVICE_GRPC_TARGET=${{ needs.cd-auth.outputs.service_url }}
             EDUCATION_SERVICE_URL=${{ needs.cd-education.outputs.service_url }}
+            EDUCATION_SERVICE_GRPC_TARGET=${{ needs.cd-education.outputs.service_url }}
             UPSTREAM_ID_TOKEN=true
 
       - name: Ensure 100% traffic routed to latest Cloud Run revision
@@ -1926,6 +1957,8 @@ jobs:
           flags: '--no-allow-unauthenticated --min-instances=0 --max-instances=3 --cpu=1 --cpu-boost --memory=256Mi --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
           env_vars: |-
             APP_ENV=${{ needs.cd-setup.outputs.app_env }}
+            ENCRYPTION_KEYS_SECRET=${{ vars.CAMPAIGNS_ENCRYPTION_KEYS_SECRET }}
+            ALLOW_PLAINTEXT_FALLBACK=${{ vars.ALLOW_PLAINTEXT_FALLBACK || 'true' }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
             PUBSUB_TOPIC_CAMPANAS=campanas-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
             JWT_SECRET=${{ secrets.JWT_SECRET }}
@@ -2012,13 +2045,21 @@ jobs:
           flags: '--no-allow-unauthenticated --min-instances=0 --max-instances=3 --cpu=1 --cpu-boost --memory=256Mi --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
           env_vars: |-
             APP_ENV=${{ needs.cd-setup.outputs.app_env }}
+            GRPC_TLS_MODE=tls
+            INTERNAL_GRPC_JWT_SECRET=${{ secrets.INTERNAL_GRPC_JWT_SECRET || secrets.JWT_SECRET }}
+            ENCRYPTION_KEYS_SECRET=${{ vars.DASHBOARD_ENCRYPTION_KEYS_SECRET }}
+            ALLOW_PLAINTEXT_FALLBACK=${{ vars.ALLOW_PLAINTEXT_FALLBACK || 'true' }}
             PUBSUB_PUSH_AUDIENCE=${{ steps.pre-deploy.outputs.push_audience }}
             PUBSUB_PUSH_SERVICE_ACCOUNTS=sa-push-dashboard@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com
             JWT_SECRET=${{ secrets.JWT_SECRET }}
             AUTH_SERVICE_URL=${{ needs.cd-auth.outputs.service_url }}
+            AUTH_SERVICE_GRPC_TARGET=${{ needs.cd-auth.outputs.service_url }}
             EDUCATION_SERVICE_URL=${{ needs.cd-education.outputs.service_url }}
+            EDUCATION_SERVICE_GRPC_TARGET=${{ needs.cd-education.outputs.service_url }}
             HUMAN_PROMOTION_SERVICE_URL=${{ needs.cd-human-promotion.outputs.service_url }}
+            HUMAN_PROMOTION_SERVICE_GRPC_TARGET=${{ needs.cd-human-promotion.outputs.service_url }}
             LABOR_SERVICE_URL=${{ needs.cd-labor-integration.outputs.service_url }}
+            LABOR_SERVICE_GRPC_TARGET=${{ needs.cd-labor-integration.outputs.service_url }}
             UPSTREAM_ID_TOKEN=true
             REPORTES_BUCKET=${{ vars.REPORTES_BUCKET || 'ceibuenvivir-bucket' }}
             CORS_ALLOWED_ORIGINS=${{ env.CORS_ALLOWED_ORIGINS_ESCAPED }}
@@ -2079,9 +2120,12 @@ jobs:
           image: '${{ secrets.ARTIFACT_REGISTRY_HOST }}/${{ secrets.GCP_PROJECT_ID }}/${{ secrets.ARTIFACT_REGISTRY_REPO }}/cv-renderer:${{ github.sha }}'
           # PORT es reservada en Cloud Run: el puerto se fija con --port y
           # Cloud Run se lo pasa al contenedor como PORT=5005.
-          flags: '--port=5005 --no-allow-unauthenticated --min-instances=0 --max-instances=3 --cpu=1 --cpu-boost --memory=1Gi --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
+          flags: '--port=5005 --use-http2 --no-allow-unauthenticated --min-instances=0 --max-instances=3 --cpu=1 --cpu-boost --memory=1Gi --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
           env_vars: |-
             NODE_ENV=production
+            APP_ENV=${{ needs.cd-setup.outputs.app_env }}
+            GRPC_TLS_MODE=h2c
+            INTERNAL_GRPC_JWT_SECRET=${{ secrets.INTERNAL_GRPC_JWT_SECRET || secrets.JWT_SECRET }}
 
       - name: Ensure 100% traffic routed to latest Cloud Run revision
         run: |
@@ -2098,7 +2142,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      APP_ENV: ${{ needs.cd-setup.outputs.env_name == 'PROD' && 'production' || 'development' }}
+      APP_ENV: ${{ needs.cd-setup.outputs.app_env }}
       GOOGLE_APPLICATION_CREDENTIALS_BASE64: ""
     outputs:
       service_url: ${{ steps.deploy.outputs.url }}
@@ -2146,6 +2190,12 @@ jobs:
           env_vars: |-
             DATABASE_URL=${{ secrets.DATABASE_URL_RXRESUME }}
             RENDERER_URL=${{ needs.cd-cv-renderer.outputs.service_url }}
+            RENDERER_GRPC_TARGET=${{ needs.cd-cv-renderer.outputs.service_url }}
+            UPSTREAM_ID_TOKEN=true
+            GRPC_TLS_MODE=tls
+            INTERNAL_GRPC_JWT_SECRET=${{ secrets.INTERNAL_GRPC_JWT_SECRET || secrets.JWT_SECRET }}
+            ENCRYPTION_KEYS_SECRET=${{ vars.RXRESUME_ENCRYPTION_KEYS_SECRET }}
+            ALLOW_PLAINTEXT_FALLBACK=${{ vars.ALLOW_PLAINTEXT_FALLBACK || 'true' }}
             GCP_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
             GCP_BUCKET_NAME=${{ vars.GCP_BUCKET_NAME || 'ceibuenvivir-bucket' }}
             APP_ENV=${{ env.APP_ENV }}

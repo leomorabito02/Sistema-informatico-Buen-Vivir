@@ -1546,9 +1546,418 @@ func (*ListUsersRequest) Descriptor() ([]byte, []int) {
 	return file_auth_proto_rawDescGZIP(), []int{28}
 }
 
+type GetParticipantsHistoryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetParticipantsHistoryRequest) Reset() {
+	*x = GetParticipantsHistoryRequest{}
+	mi := &file_auth_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetParticipantsHistoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetParticipantsHistoryRequest) ProtoMessage() {}
+
+func (x *GetParticipantsHistoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetParticipantsHistoryRequest.ProtoReflect.Descriptor instead.
+func (*GetParticipantsHistoryRequest) Descriptor() ([]byte, []int) {
+	return file_auth_proto_rawDescGZIP(), []int{29}
+}
+
+type ParticipantHistoryItem struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	UserId         string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Status         string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	ApprovalStatus string                 `protobuf:"bytes,3,opt,name=approval_status,json=approvalStatus,proto3" json:"approval_status,omitempty"`
+	ApprovalDate   string                 `protobuf:"bytes,4,opt,name=approval_date,json=approvalDate,proto3" json:"approval_date,omitempty"`
+	CreatedAt      string                 `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt      string                 `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	DeletedAt      string                 `protobuf:"bytes,7,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ParticipantHistoryItem) Reset() {
+	*x = ParticipantHistoryItem{}
+	mi := &file_auth_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ParticipantHistoryItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ParticipantHistoryItem) ProtoMessage() {}
+
+func (x *ParticipantHistoryItem) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ParticipantHistoryItem.ProtoReflect.Descriptor instead.
+func (*ParticipantHistoryItem) Descriptor() ([]byte, []int) {
+	return file_auth_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ParticipantHistoryItem) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *ParticipantHistoryItem) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *ParticipantHistoryItem) GetApprovalStatus() string {
+	if x != nil {
+		return x.ApprovalStatus
+	}
+	return ""
+}
+
+func (x *ParticipantHistoryItem) GetApprovalDate() string {
+	if x != nil {
+		return x.ApprovalDate
+	}
+	return ""
+}
+
+func (x *ParticipantHistoryItem) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *ParticipantHistoryItem) GetUpdatedAt() string {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return ""
+}
+
+func (x *ParticipantHistoryItem) GetDeletedAt() string {
+	if x != nil {
+		return x.DeletedAt
+	}
+	return ""
+}
+
+type GetParticipantsHistoryResponse struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Items         []*ParticipantHistoryItem `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetParticipantsHistoryResponse) Reset() {
+	*x = GetParticipantsHistoryResponse{}
+	mi := &file_auth_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetParticipantsHistoryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetParticipantsHistoryResponse) ProtoMessage() {}
+
+func (x *GetParticipantsHistoryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetParticipantsHistoryResponse.ProtoReflect.Descriptor instead.
+func (*GetParticipantsHistoryResponse) Descriptor() ([]byte, []int) {
+	return file_auth_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *GetParticipantsHistoryResponse) GetItems() []*ParticipantHistoryItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type GetActiveStaffCountsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetActiveStaffCountsRequest) Reset() {
+	*x = GetActiveStaffCountsRequest{}
+	mi := &file_auth_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetActiveStaffCountsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetActiveStaffCountsRequest) ProtoMessage() {}
+
+func (x *GetActiveStaffCountsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetActiveStaffCountsRequest.ProtoReflect.Descriptor instead.
+func (*GetActiveStaffCountsRequest) Descriptor() ([]byte, []int) {
+	return file_auth_proto_rawDescGZIP(), []int{32}
+}
+
+type GetActiveStaffCountsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Empresas      int32                  `protobuf:"varint,1,opt,name=empresas,proto3" json:"empresas,omitempty"`
+	Docentes      int32                  `protobuf:"varint,2,opt,name=docentes,proto3" json:"docentes,omitempty"`
+	Voluntarios   int32                  `protobuf:"varint,3,opt,name=voluntarios,proto3" json:"voluntarios,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetActiveStaffCountsResponse) Reset() {
+	*x = GetActiveStaffCountsResponse{}
+	mi := &file_auth_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetActiveStaffCountsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetActiveStaffCountsResponse) ProtoMessage() {}
+
+func (x *GetActiveStaffCountsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetActiveStaffCountsResponse.ProtoReflect.Descriptor instead.
+func (*GetActiveStaffCountsResponse) Descriptor() ([]byte, []int) {
+	return file_auth_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *GetActiveStaffCountsResponse) GetEmpresas() int32 {
+	if x != nil {
+		return x.Empresas
+	}
+	return 0
+}
+
+func (x *GetActiveStaffCountsResponse) GetDocentes() int32 {
+	if x != nil {
+		return x.Docentes
+	}
+	return 0
+}
+
+func (x *GetActiveStaffCountsResponse) GetVoluntarios() int32 {
+	if x != nil {
+		return x.Voluntarios
+	}
+	return 0
+}
+
 var File_auth_proto protoreflect.FileDescriptor
 
-const file_auth_proto_rawDesc = "\n\nauth.proto\x12\x04auth\">\n\x15GetParticipantRequest\x12%\n\x0eparticipant_id\x18\x01 \x01(\tR\rparticipantId\"|\n\x16GetParticipantResponse\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n\auser_id\x18\x02 \x01(\tR\x06userId\x12'\n\x0fapproval_status\x18\x03 \x01(\tR\x0eapprovalStatus\x12\x10\n\x03dni\x18\x04 \x01(\tR\x03dni\"l\n\x1cGetParticipantProfileRequest\x12'\n\x0eparticipant_id\x18\x01 \x01(\tH\x00R\rparticipantId\x12\x19\n\auser_id\x18\x02 \x01(\tH\x00R\x06userIdB\b\n\x06lookup\"\xd7\x01\n\x12ParticipantProfile\x12%\n\x0eparticipant_id\x18\x01 \x01(\tR\rparticipantId\x12\x17\n\auser_id\x18\x02 \x01(\tR\x06userId\x12\x1d\n\nfirst_name\x18\x03 \x01(\tR\tfirstName\x12\x1b\n\tlast_name\x18\x04 \x01(\tR\blastName\x12\x1c\n\tbirthdate\x18\x05 \x01(\tR\tbirthdate\x12'\n\x0fapproval_status\x18\x06 \x01(\tR\x0eapprovalStatus\"G\n\x19SearchParticipantsRequest\x12\x14\n\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n\x05limit\x18\x02 \x01(\x05R\x05limit\"Z\n\x1aSearchParticipantsResponse\x12<\n\fparticipants\x18\x01 \x03(\v2\x18.auth.ParticipantProfileR\fparticipants\"1\n\x14GetUsersByIDsRequest\x12\x19\n\buser_ids\x18\x01 \x03(\tR\auserIds\"b\n\vUserSummary\x12\x17\n\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1d\n\nfirst_name\x18\x02 \x01(\tR\tfirstName\x12\x1b\n\tlast_name\x18\x03 \x01(\tR\blastName\"@\n\x15GetUsersByIDsResponse\x12'\n\x05users\x18\x01 \x03(\v2\x11.auth.UserSummaryR\x05users\"2\n\x11GetCompanyRequest\x12\x1d\n\ncompany_id\x18\x01 \x01(\tR\tcompanyId\"\x8d\x02\n\x12GetCompanyResponse\x12\x1d\n\ncompany_id\x18\x01 \x01(\tR\tcompanyId\x12\x17\n\auser_id\x18\x02 \x01(\tR\x06userId\x12#\n\rbusiness_name\x18\x03 \x01(\tR\fbusinessName\x12\x12\n\x04cuit\x18\x04 \x01(\tR\x04cuit\x12'\n\x0fapproval_status\x18\x05 \x01(\tR\x0eapprovalStatus\x12\x1d\n\nuser_email\x18\x06 \x01(\tR\tuserEmail\x12\x1d\n\nuser_phone\x18\a \x01(\tR\tuserPhone\x12\x1f\n\vuser_status\x18\b \x01(\tR\nuserStatus\"5\n\x1aGetUserDeviceTokensRequest\x12\x17\n\auser_id\x18\x01 \x01(\tR\x06userId\"5\n\x1bGetUserDeviceTokensResponse\x12\x16\n\x06tokens\x18\x01 \x03(\tR\x06tokens\"L\n\x19RevokeDeviceTokensRequest\x12\x17\n\auser_id\x18\x01 \x01(\tR\x06userId\x12\x16\n\x06tokens\x18\x02 \x03(\tR\x06tokens\"A\n\x1aRevokeDeviceTokensResponse\x12#\n\rrevoked_count\x18\x01 \x01(\x05R\frevokedCount\"\x1e\n\x1cGetCampaignRecipientsRequest\"\xaa\x01\n\x11CampaignRecipient\x12\x17\n\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n\x05email\x18\x02 \x01(\tR\x05email\x12\x1d\n\nfirst_name\x18\x03 \x01(\tR\tfirstName\x12\x1b\n\tlast_name\x18\x04 \x01(\tR\blastName\x12*\n\x11is_email_verified\x18\x05 \x01(\bR\x0fisEmailVerified\"X\n\x1dGetCampaignRecipientsResponse\x127\n\nrecipients\x18\x01 \x03(\v2\x17.auth.CampaignRecipientR\nrecipients\"8\n\x1dCheckUserEmailVerifiedRequest\x12\x17\n\auser_id\x18\x01 \x01(\tR\x06userId\"A\n\x1eCheckUserEmailVerifiedResponse\x12\x1f\n\vis_verified\x18\x01 \x01(\bR\nisVerified\"0\n\x15GetUserContactRequest\x12\x17\n\auser_id\x18\x01 \x01(\tR\x06userId\"\xaf\x01\n\x16GetUserContactResponse\x12\x17\n\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n\x05email\x18\x02 \x01(\tR\x05email\x12\x1d\n\nfirst_name\x18\x03 \x01(\tR\tfirstName\x12\x1b\n\tlast_name\x18\x04 \x01(\tR\blastName\x12*\n\x11is_email_verified\x18\x05 \x01(\bR\x0fisEmailVerified\";\n\x1eGetActiveUserIDsByRolesRequest\x12\x19\n\brole_ids\x18\x01 \x03(\tR\aroleIds\"<\n\x1fGetActiveUserIDsByRolesResponse\x12\x19\n\buser_ids\x18\x01 \x03(\tR\auserIds\"d\n\x16IssueActionLinkRequest\x12\x1d\n\nrequest_id\x18\x01 \x01(\tR\trequestId\x12\x17\n\auser_id\x18\x02 \x01(\tR\x06userId\x12\x12\n\x04type\x18\x03 \x01(\tR\x04type\"8\n\x17IssueActionLinkResponse\x12\x1d\n\naction_url\x18\x01 \x01(\tR\tactionUrl\"\x19\n\x17ListParticipantsRequest\"\\\n\x18ListParticipantsResponse\x12@\n\fparticipants\x18\x01 \x03(\v2\x1c.auth.GetParticipantResponseR\fparticipants\"\x12\n\x10ListUsersRequest2\xab\t\n\vAuthService\x12K\n\x0eGetParticipant\x12\x1b.auth.GetParticipantRequest\x1a\x1c.auth.GetParticipantResponse\x12U\n\x15GetParticipantProfile\x12\".auth.GetParticipantProfileRequest\x1a\x18.auth.ParticipantProfile\x12W\n\x12SearchParticipants\x12\x1f.auth.SearchParticipantsRequest\x1a .auth.SearchParticipantsResponse\x12H\n\rGetUsersByIDs\x12\x1a.auth.GetUsersByIDsRequest\x1a\x1b.auth.GetUsersByIDsResponse\x12?\n\nGetCompany\x12\x17.auth.GetCompanyRequest\x1a\x18.auth.GetCompanyResponse\x12Z\n\x13GetUserDeviceTokens\x12 .auth.GetUserDeviceTokensRequest\x1a!.auth.GetUserDeviceTokensResponse\x12W\n\x12RevokeDeviceTokens\x12\x1f.auth.RevokeDeviceTokensRequest\x1a .auth.RevokeDeviceTokensResponse\x12`\n\x15GetCampaignRecipients\x12\".auth.GetCampaignRecipientsRequest\x1a#.auth.GetCampaignRecipientsResponse\x12c\n\x16CheckUserEmailVerified\x12#.auth.CheckUserEmailVerifiedRequest\x1a$.auth.CheckUserEmailVerifiedResponse\x12K\n\x0eGetUserContact\x12\x1b.auth.GetUserContactRequest\x1a\x1c.auth.GetUserContactResponse\x12f\n\x17GetActiveUserIDsByRoles\x12$.auth.GetActiveUserIDsByRolesRequest\x1a%.auth.GetActiveUserIDsByRolesResponse\x12N\n\x0fIssueActionLink\x12\x1c.auth.IssueActionLinkRequest\x1a\x1d.auth.IssueActionLinkResponse\x12Q\n\x10ListParticipants\x12\x1d.auth.ListParticipantsRequest\x1a\x1e.auth.ListParticipantsResponse\x12@\n\tListUsers\x12\x16.auth.ListUsersRequest\x1a\x1b.auth.GetUsersByIDsResponseB.Z,buenvivir/labor-integration/api/proto/authpbb\x06proto3"
+const file_auth_proto_rawDesc = "" +
+	"\n" +
+	"\n" +
+	"auth.proto\x12\x04auth\">\n" +
+	"\x15GetParticipantRequest\x12%\n" +
+	"\x0eparticipant_id\x18\x01 \x01(\tR\rparticipantId\"|\n" +
+	"\x16GetParticipantResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12'\n" +
+	"\x0fapproval_status\x18\x03 \x01(\tR\x0eapprovalStatus\x12\x10\n" +
+	"\x03dni\x18\x04 \x01(\tR\x03dni\"l\n" +
+	"\x1cGetParticipantProfileRequest\x12'\n" +
+	"\x0eparticipant_id\x18\x01 \x01(\tH\x00R\rparticipantId\x12\x19\n" +
+	"\auser_id\x18\x02 \x01(\tH\x00R\x06userIdB\b\n" +
+	"\x06lookup\"\xd7\x01\n" +
+	"\x12ParticipantProfile\x12%\n" +
+	"\x0eparticipant_id\x18\x01 \x01(\tR\rparticipantId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x1d\n" +
+	"\n" +
+	"first_name\x18\x03 \x01(\tR\tfirstName\x12\x1b\n" +
+	"\tlast_name\x18\x04 \x01(\tR\blastName\x12\x1c\n" +
+	"\tbirthdate\x18\x05 \x01(\tR\tbirthdate\x12'\n" +
+	"\x0fapproval_status\x18\x06 \x01(\tR\x0eapprovalStatus\"G\n" +
+	"\x19SearchParticipantsRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\"Z\n" +
+	"\x1aSearchParticipantsResponse\x12<\n" +
+	"\fparticipants\x18\x01 \x03(\v2\x18.auth.ParticipantProfileR\fparticipants\"1\n" +
+	"\x14GetUsersByIDsRequest\x12\x19\n" +
+	"\buser_ids\x18\x01 \x03(\tR\auserIds\"b\n" +
+	"\vUserSummary\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1d\n" +
+	"\n" +
+	"first_name\x18\x02 \x01(\tR\tfirstName\x12\x1b\n" +
+	"\tlast_name\x18\x03 \x01(\tR\blastName\"@\n" +
+	"\x15GetUsersByIDsResponse\x12'\n" +
+	"\x05users\x18\x01 \x03(\v2\x11.auth.UserSummaryR\x05users\"2\n" +
+	"\x11GetCompanyRequest\x12\x1d\n" +
+	"\n" +
+	"company_id\x18\x01 \x01(\tR\tcompanyId\"\x8d\x02\n" +
+	"\x12GetCompanyResponse\x12\x1d\n" +
+	"\n" +
+	"company_id\x18\x01 \x01(\tR\tcompanyId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12#\n" +
+	"\rbusiness_name\x18\x03 \x01(\tR\fbusinessName\x12\x12\n" +
+	"\x04cuit\x18\x04 \x01(\tR\x04cuit\x12'\n" +
+	"\x0fapproval_status\x18\x05 \x01(\tR\x0eapprovalStatus\x12\x1d\n" +
+	"\n" +
+	"user_email\x18\x06 \x01(\tR\tuserEmail\x12\x1d\n" +
+	"\n" +
+	"user_phone\x18\a \x01(\tR\tuserPhone\x12\x1f\n" +
+	"\vuser_status\x18\b \x01(\tR\n" +
+	"userStatus\"5\n" +
+	"\x1aGetUserDeviceTokensRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"5\n" +
+	"\x1bGetUserDeviceTokensResponse\x12\x16\n" +
+	"\x06tokens\x18\x01 \x03(\tR\x06tokens\"L\n" +
+	"\x19RevokeDeviceTokensRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x16\n" +
+	"\x06tokens\x18\x02 \x03(\tR\x06tokens\"A\n" +
+	"\x1aRevokeDeviceTokensResponse\x12#\n" +
+	"\rrevoked_count\x18\x01 \x01(\x05R\frevokedCount\"\x1e\n" +
+	"\x1cGetCampaignRecipientsRequest\"\xaa\x01\n" +
+	"\x11CampaignRecipient\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1d\n" +
+	"\n" +
+	"first_name\x18\x03 \x01(\tR\tfirstName\x12\x1b\n" +
+	"\tlast_name\x18\x04 \x01(\tR\blastName\x12*\n" +
+	"\x11is_email_verified\x18\x05 \x01(\bR\x0fisEmailVerified\"X\n" +
+	"\x1dGetCampaignRecipientsResponse\x127\n" +
+	"\n" +
+	"recipients\x18\x01 \x03(\v2\x17.auth.CampaignRecipientR\n" +
+	"recipients\"8\n" +
+	"\x1dCheckUserEmailVerifiedRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"A\n" +
+	"\x1eCheckUserEmailVerifiedResponse\x12\x1f\n" +
+	"\vis_verified\x18\x01 \x01(\bR\n" +
+	"isVerified\"0\n" +
+	"\x15GetUserContactRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"\xaf\x01\n" +
+	"\x16GetUserContactResponse\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1d\n" +
+	"\n" +
+	"first_name\x18\x03 \x01(\tR\tfirstName\x12\x1b\n" +
+	"\tlast_name\x18\x04 \x01(\tR\blastName\x12*\n" +
+	"\x11is_email_verified\x18\x05 \x01(\bR\x0fisEmailVerified\";\n" +
+	"\x1eGetActiveUserIDsByRolesRequest\x12\x19\n" +
+	"\brole_ids\x18\x01 \x03(\tR\aroleIds\"<\n" +
+	"\x1fGetActiveUserIDsByRolesResponse\x12\x19\n" +
+	"\buser_ids\x18\x01 \x03(\tR\auserIds\"d\n" +
+	"\x16IssueActionLinkRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x12\n" +
+	"\x04type\x18\x03 \x01(\tR\x04type\"8\n" +
+	"\x17IssueActionLinkResponse\x12\x1d\n" +
+	"\n" +
+	"action_url\x18\x01 \x01(\tR\tactionUrl\"\x19\n" +
+	"\x17ListParticipantsRequest\"\\\n" +
+	"\x18ListParticipantsResponse\x12@\n" +
+	"\fparticipants\x18\x01 \x03(\v2\x1c.auth.GetParticipantResponseR\fparticipants\"\x12\n" +
+	"\x10ListUsersRequest\"\x1f\n" +
+	"\x1dGetParticipantsHistoryRequest\"\xf4\x01\n" +
+	"\x16ParticipantHistoryItem\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12'\n" +
+	"\x0fapproval_status\x18\x03 \x01(\tR\x0eapprovalStatus\x12#\n" +
+	"\rapproval_date\x18\x04 \x01(\tR\fapprovalDate\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x05 \x01(\tR\tcreatedAt\x12\x1d\n" +
+	"\n" +
+	"updated_at\x18\x06 \x01(\tR\tupdatedAt\x12\x1d\n" +
+	"\n" +
+	"deleted_at\x18\a \x01(\tR\tdeletedAt\"T\n" +
+	"\x1eGetParticipantsHistoryResponse\x122\n" +
+	"\x05items\x18\x01 \x03(\v2\x1c.auth.ParticipantHistoryItemR\x05items\"\x1d\n" +
+	"\x1bGetActiveStaffCountsRequest\"x\n" +
+	"\x1cGetActiveStaffCountsResponse\x12\x1a\n" +
+	"\bempresas\x18\x01 \x01(\x05R\bempresas\x12\x1a\n" +
+	"\bdocentes\x18\x02 \x01(\x05R\bdocentes\x12 \n" +
+	"\vvoluntarios\x18\x03 \x01(\x05R\vvoluntarios2\xef\n" +
+	"\n" +
+	"\vAuthService\x12K\n" +
+	"\x0eGetParticipant\x12\x1b.auth.GetParticipantRequest\x1a\x1c.auth.GetParticipantResponse\x12U\n" +
+	"\x15GetParticipantProfile\x12\".auth.GetParticipantProfileRequest\x1a\x18.auth.ParticipantProfile\x12W\n" +
+	"\x12SearchParticipants\x12\x1f.auth.SearchParticipantsRequest\x1a .auth.SearchParticipantsResponse\x12H\n" +
+	"\rGetUsersByIDs\x12\x1a.auth.GetUsersByIDsRequest\x1a\x1b.auth.GetUsersByIDsResponse\x12?\n" +
+	"\n" +
+	"GetCompany\x12\x17.auth.GetCompanyRequest\x1a\x18.auth.GetCompanyResponse\x12Z\n" +
+	"\x13GetUserDeviceTokens\x12 .auth.GetUserDeviceTokensRequest\x1a!.auth.GetUserDeviceTokensResponse\x12W\n" +
+	"\x12RevokeDeviceTokens\x12\x1f.auth.RevokeDeviceTokensRequest\x1a .auth.RevokeDeviceTokensResponse\x12`\n" +
+	"\x15GetCampaignRecipients\x12\".auth.GetCampaignRecipientsRequest\x1a#.auth.GetCampaignRecipientsResponse\x12c\n" +
+	"\x16CheckUserEmailVerified\x12#.auth.CheckUserEmailVerifiedRequest\x1a$.auth.CheckUserEmailVerifiedResponse\x12K\n" +
+	"\x0eGetUserContact\x12\x1b.auth.GetUserContactRequest\x1a\x1c.auth.GetUserContactResponse\x12f\n" +
+	"\x17GetActiveUserIDsByRoles\x12$.auth.GetActiveUserIDsByRolesRequest\x1a%.auth.GetActiveUserIDsByRolesResponse\x12N\n" +
+	"\x0fIssueActionLink\x12\x1c.auth.IssueActionLinkRequest\x1a\x1d.auth.IssueActionLinkResponse\x12Q\n" +
+	"\x10ListParticipants\x12\x1d.auth.ListParticipantsRequest\x1a\x1e.auth.ListParticipantsResponse\x12@\n" +
+	"\tListUsers\x12\x16.auth.ListUsersRequest\x1a\x1b.auth.GetUsersByIDsResponse\x12c\n" +
+	"\x16GetParticipantsHistory\x12#.auth.GetParticipantsHistoryRequest\x1a$.auth.GetParticipantsHistoryResponse\x12]\n" +
+	"\x14GetActiveStaffCounts\x12!.auth.GetActiveStaffCountsRequest\x1a\".auth.GetActiveStaffCountsResponseB.Z,buenvivir/labor-integration/api/proto/authpbb\x06proto3"
 
 var (
 	file_auth_proto_rawDescOnce sync.Once
@@ -1562,7 +1971,7 @@ func file_auth_proto_rawDescGZIP() []byte {
 	return file_auth_proto_rawDescData
 }
 
-var file_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_auth_proto_goTypes = []any{
 	(*GetParticipantRequest)(nil),           // 0: auth.GetParticipantRequest
 	(*GetParticipantResponse)(nil),          // 1: auth.GetParticipantResponse
@@ -1593,45 +2002,55 @@ var file_auth_proto_goTypes = []any{
 	(*ListParticipantsRequest)(nil),         // 26: auth.ListParticipantsRequest
 	(*ListParticipantsResponse)(nil),        // 27: auth.ListParticipantsResponse
 	(*ListUsersRequest)(nil),                // 28: auth.ListUsersRequest
+	(*GetParticipantsHistoryRequest)(nil),   // 29: auth.GetParticipantsHistoryRequest
+	(*ParticipantHistoryItem)(nil),          // 30: auth.ParticipantHistoryItem
+	(*GetParticipantsHistoryResponse)(nil),  // 31: auth.GetParticipantsHistoryResponse
+	(*GetActiveStaffCountsRequest)(nil),     // 32: auth.GetActiveStaffCountsRequest
+	(*GetActiveStaffCountsResponse)(nil),    // 33: auth.GetActiveStaffCountsResponse
 }
 var file_auth_proto_depIdxs = []int32{
 	3,  // 0: auth.SearchParticipantsResponse.participants:type_name -> auth.ParticipantProfile
 	7,  // 1: auth.GetUsersByIDsResponse.users:type_name -> auth.UserSummary
 	16, // 2: auth.GetCampaignRecipientsResponse.recipients:type_name -> auth.CampaignRecipient
 	1,  // 3: auth.ListParticipantsResponse.participants:type_name -> auth.GetParticipantResponse
-	0,  // 4: auth.AuthService.GetParticipant:input_type -> auth.GetParticipantRequest
-	2,  // 5: auth.AuthService.GetParticipantProfile:input_type -> auth.GetParticipantProfileRequest
-	4,  // 6: auth.AuthService.SearchParticipants:input_type -> auth.SearchParticipantsRequest
-	6,  // 7: auth.AuthService.GetUsersByIDs:input_type -> auth.GetUsersByIDsRequest
-	9,  // 8: auth.AuthService.GetCompany:input_type -> auth.GetCompanyRequest
-	11, // 9: auth.AuthService.GetUserDeviceTokens:input_type -> auth.GetUserDeviceTokensRequest
-	13, // 10: auth.AuthService.RevokeDeviceTokens:input_type -> auth.RevokeDeviceTokensRequest
-	15, // 11: auth.AuthService.GetCampaignRecipients:input_type -> auth.GetCampaignRecipientsRequest
-	18, // 12: auth.AuthService.CheckUserEmailVerified:input_type -> auth.CheckUserEmailVerifiedRequest
-	20, // 13: auth.AuthService.GetUserContact:input_type -> auth.GetUserContactRequest
-	22, // 14: auth.AuthService.GetActiveUserIDsByRoles:input_type -> auth.GetActiveUserIDsByRolesRequest
-	24, // 15: auth.AuthService.IssueActionLink:input_type -> auth.IssueActionLinkRequest
-	26, // 16: auth.AuthService.ListParticipants:input_type -> auth.ListParticipantsRequest
-	28, // 17: auth.AuthService.ListUsers:input_type -> auth.ListUsersRequest
-	1,  // 18: auth.AuthService.GetParticipant:output_type -> auth.GetParticipantResponse
-	3,  // 19: auth.AuthService.GetParticipantProfile:output_type -> auth.ParticipantProfile
-	5,  // 20: auth.AuthService.SearchParticipants:output_type -> auth.SearchParticipantsResponse
-	8,  // 21: auth.AuthService.GetUsersByIDs:output_type -> auth.GetUsersByIDsResponse
-	10, // 22: auth.AuthService.GetCompany:output_type -> auth.GetCompanyResponse
-	12, // 23: auth.AuthService.GetUserDeviceTokens:output_type -> auth.GetUserDeviceTokensResponse
-	14, // 24: auth.AuthService.RevokeDeviceTokens:output_type -> auth.RevokeDeviceTokensResponse
-	17, // 25: auth.AuthService.GetCampaignRecipients:output_type -> auth.GetCampaignRecipientsResponse
-	19, // 26: auth.AuthService.CheckUserEmailVerified:output_type -> auth.CheckUserEmailVerifiedResponse
-	21, // 27: auth.AuthService.GetUserContact:output_type -> auth.GetUserContactResponse
-	23, // 28: auth.AuthService.GetActiveUserIDsByRoles:output_type -> auth.GetActiveUserIDsByRolesResponse
-	25, // 29: auth.AuthService.IssueActionLink:output_type -> auth.IssueActionLinkResponse
-	27, // 30: auth.AuthService.ListParticipants:output_type -> auth.ListParticipantsResponse
-	8,  // 31: auth.AuthService.ListUsers:output_type -> auth.GetUsersByIDsResponse
-	18, // [18:32] is the sub-list for method output_type
-	4,  // [4:18] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	30, // 4: auth.GetParticipantsHistoryResponse.items:type_name -> auth.ParticipantHistoryItem
+	0,  // 5: auth.AuthService.GetParticipant:input_type -> auth.GetParticipantRequest
+	2,  // 6: auth.AuthService.GetParticipantProfile:input_type -> auth.GetParticipantProfileRequest
+	4,  // 7: auth.AuthService.SearchParticipants:input_type -> auth.SearchParticipantsRequest
+	6,  // 8: auth.AuthService.GetUsersByIDs:input_type -> auth.GetUsersByIDsRequest
+	9,  // 9: auth.AuthService.GetCompany:input_type -> auth.GetCompanyRequest
+	11, // 10: auth.AuthService.GetUserDeviceTokens:input_type -> auth.GetUserDeviceTokensRequest
+	13, // 11: auth.AuthService.RevokeDeviceTokens:input_type -> auth.RevokeDeviceTokensRequest
+	15, // 12: auth.AuthService.GetCampaignRecipients:input_type -> auth.GetCampaignRecipientsRequest
+	18, // 13: auth.AuthService.CheckUserEmailVerified:input_type -> auth.CheckUserEmailVerifiedRequest
+	20, // 14: auth.AuthService.GetUserContact:input_type -> auth.GetUserContactRequest
+	22, // 15: auth.AuthService.GetActiveUserIDsByRoles:input_type -> auth.GetActiveUserIDsByRolesRequest
+	24, // 16: auth.AuthService.IssueActionLink:input_type -> auth.IssueActionLinkRequest
+	26, // 17: auth.AuthService.ListParticipants:input_type -> auth.ListParticipantsRequest
+	28, // 18: auth.AuthService.ListUsers:input_type -> auth.ListUsersRequest
+	29, // 19: auth.AuthService.GetParticipantsHistory:input_type -> auth.GetParticipantsHistoryRequest
+	32, // 20: auth.AuthService.GetActiveStaffCounts:input_type -> auth.GetActiveStaffCountsRequest
+	1,  // 21: auth.AuthService.GetParticipant:output_type -> auth.GetParticipantResponse
+	3,  // 22: auth.AuthService.GetParticipantProfile:output_type -> auth.ParticipantProfile
+	5,  // 23: auth.AuthService.SearchParticipants:output_type -> auth.SearchParticipantsResponse
+	8,  // 24: auth.AuthService.GetUsersByIDs:output_type -> auth.GetUsersByIDsResponse
+	10, // 25: auth.AuthService.GetCompany:output_type -> auth.GetCompanyResponse
+	12, // 26: auth.AuthService.GetUserDeviceTokens:output_type -> auth.GetUserDeviceTokensResponse
+	14, // 27: auth.AuthService.RevokeDeviceTokens:output_type -> auth.RevokeDeviceTokensResponse
+	17, // 28: auth.AuthService.GetCampaignRecipients:output_type -> auth.GetCampaignRecipientsResponse
+	19, // 29: auth.AuthService.CheckUserEmailVerified:output_type -> auth.CheckUserEmailVerifiedResponse
+	21, // 30: auth.AuthService.GetUserContact:output_type -> auth.GetUserContactResponse
+	23, // 31: auth.AuthService.GetActiveUserIDsByRoles:output_type -> auth.GetActiveUserIDsByRolesResponse
+	25, // 32: auth.AuthService.IssueActionLink:output_type -> auth.IssueActionLinkResponse
+	27, // 33: auth.AuthService.ListParticipants:output_type -> auth.ListParticipantsResponse
+	8,  // 34: auth.AuthService.ListUsers:output_type -> auth.GetUsersByIDsResponse
+	31, // 35: auth.AuthService.GetParticipantsHistory:output_type -> auth.GetParticipantsHistoryResponse
+	33, // 36: auth.AuthService.GetActiveStaffCounts:output_type -> auth.GetActiveStaffCountsResponse
+	21, // [21:37] is the sub-list for method output_type
+	5,  // [5:21] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_auth_proto_init() }
@@ -1649,7 +2068,7 @@ func file_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_auth_proto_rawDesc), len(file_auth_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   29,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

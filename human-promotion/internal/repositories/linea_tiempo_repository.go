@@ -7,6 +7,8 @@ import (
 
 	"cloud.google.com/go/firestore"
 	"google.golang.org/api/iterator"
+
+	"buenvivir/human-promotion/internal/crypto"
 )
 
 const lineaTiempoCollection = "linea_tiempo"
@@ -19,41 +21,49 @@ const (
 	LineaTiempoAsistenciaGeneral = "asistencia_general"
 )
 
-// EntradaLineaTiempo es un hecho de la trayectoria del participante que
-// registra otro servicio. Sin datos numéricos ni porcentajes: solo qué
-// pasó y cuándo (la línea de tiempo la ve el propio participante).
 type EntradaLineaTiempo struct {
-	// ID es el id del documento (el event_id); no se guarda como campo.
 	ID             string    `firestore:"-"`
 	ParticipanteID string    `firestore:"participante_id"`
 	Tipo           string    `firestore:"tipo"`
 	Descripcion    string    `firestore:"descripcion"`
-	Fecha          string    `firestore:"fecha"` // AAAA-MM-DD, como los hitos
+	Fecha          string    `firestore:"fecha"`
 	CursoID        string    `firestore:"curso_id,omitempty"`
 	EventType      string    `firestore:"event_type"`
 	CreadoEn       time.Time `firestore:"creado_en"`
 }
 
-// LineaTiempoRepository guarda las entradas que llegan por eventos.
 type LineaTiempoRepository interface {
-	// Add guarda la entrada con id = event_id: si el evento llega dos
-	// veces, se pisa la misma entrada (idempotente).
 	Add(ctx context.Context, eventID string, e EntradaLineaTiempo) error
-	// ListByParticipante devuelve todas las entradas del participante,
-	// sin orden (lo ordena quien las muestra).
 	ListByParticipante(ctx context.Context, participanteID string) ([]EntradaLineaTiempo, error)
 }
 
 type lineaTiempoRepository struct {
 	client *firestore.Client
+	cipher crypto.Cipher
 }
 
-func NewLineaTiempoRepository(client *firestore.Client) LineaTiempoRepository {
-	return &lineaTiempoRepository{client: client}
+func NewLineaTiempoRepository(client *firestore.Client, c ...crypto.Cipher) LineaTiempoRepository {
+	var cip crypto.Cipher
+	if len(c) > 0 {
+		cip = c[0]
+	}
+	return &lineaTiempoRepository{client: client, cipher: cip}
+}
+
+func lineaTiempoDescAAD(eventID string) string {
+	return "linea_tiempo:" + eventID + ":descripcion"
 }
 
 func (r *lineaTiempoRepository) Add(ctx context.Context, eventID string, e EntradaLineaTiempo) error {
-	if _, err := r.client.Collection(lineaTiempoCollection).Doc(eventID).Set(ctx, e); err != nil {
+	toStore := e
+	if r.cipher != nil && toStore.Descripcion != "" {
+		enc, err := r.cipher.Encrypt(toStore.Descripcion, lineaTiempoDescAAD(eventID))
+		if err != nil {
+			return fmt.Errorf("error cifrando la línea de tiempo: %w", err)
+		}
+		toStore.Descripcion = enc
+	}
+	if _, err := r.client.Collection(lineaTiempoCollection).Doc(eventID).Set(ctx, toStore); err != nil {
 		return fmt.Errorf("error guardando la línea de tiempo: %w", err)
 	}
 	return nil
@@ -77,6 +87,13 @@ func (r *lineaTiempoRepository) ListByParticipante(ctx context.Context, particip
 			return nil, fmt.Errorf("error leyendo la línea de tiempo: %w", err)
 		}
 		e.ID = snap.Ref.ID
+		if r.cipher != nil && e.Descripcion != "" {
+			dec, decErr := r.cipher.DecryptOrPlaintext(e.Descripcion, lineaTiempoDescAAD(e.ID))
+			if decErr != nil {
+				return nil, fmt.Errorf("error descifrando la línea de tiempo %s: %w", e.ID, decErr)
+			}
+			e.Descripcion = dec
+		}
 		out = append(out, e)
 	}
 	return out, nil

@@ -31,6 +31,10 @@ service AuthService {
   rpc IssueActionLink(IssueActionLinkRequest) returns (IssueActionLinkResponse);
   rpc ListParticipants(ListParticipantsRequest) returns (ListParticipantsResponse);
   rpc ListUsers(ListUsersRequest) returns (GetUsersByIDsResponse);
+
+  // Dashboard (HU-52..54): historial de altas/bajas de participantes y conteos activos de equipo.
+  rpc GetParticipantsHistory(GetParticipantsHistoryRequest) returns (GetParticipantsHistoryResponse);
+  rpc GetActiveStaffCounts(GetActiveStaffCountsRequest) returns (GetActiveStaffCountsResponse);
 }
 
 message GetParticipantRequest {
@@ -177,5 +181,30 @@ message ListParticipantsResponse {
 }
 
 message ListUsersRequest {}
+
+message GetParticipantsHistoryRequest {}
+
+message ParticipantHistoryItem {
+  string user_id = 1;
+  string status = 2;
+  string approval_status = 3;
+  string approval_date = 4;
+  string created_at = 5;
+  string updated_at = 6;
+  string deleted_at = 7;
+}
+
+message GetParticipantsHistoryResponse {
+  repeated ParticipantHistoryItem items = 1;
+}
+
+message GetActiveStaffCountsRequest {}
+
+message GetActiveStaffCountsResponse {
+  int32 empresas = 1;
+  int32 docentes = 2;
+  int32 voluntarios = 3;
+}
+
 
 

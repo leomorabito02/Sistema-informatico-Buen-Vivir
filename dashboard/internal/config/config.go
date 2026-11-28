@@ -10,13 +10,15 @@ import (
 // con lo que devuelven los demás servicios; lo único que guarda es el
 // historial de reportes exportados (HU-55).
 type Config struct {
-	Port         string
-	AuthURL      string
-	EducationURL string
-	LaborURL     string
-	// HumanPromotionURL: fichas e hitos para los indicadores de
-	// Promoción Humana. Vacía = ese indicador responde "no configurado".
-	HumanPromotionURL string
+	Port                   string
+	AuthURL                string
+	EducationURL           string
+	LaborURL               string
+	HumanPromotionURL      string
+	AuthGRPCTarget         string
+	EducationGRPCTarget    string
+	LaborGRPCTarget        string
+	HumanPromotionGRPCTarget string
 
 	// JWTSecret: con él el Dashboard valida el token por su cuenta
 	// (obligatorio en Google Cloud). Vacío = confía en el X-User-Role que
@@ -54,12 +56,16 @@ func (c *Config) ConsumeEnabled() bool {
 
 func LoadConfig() *Config {
 	return &Config{
-		Port:              env("PORT", "8090"),
-		AuthURL:           env("AUTH_SERVICE_URL", "http://auth-service:8080"),
-		EducationURL:      env("EDUCATION_SERVICE_URL", "http://education-service:8210"),
-		LaborURL:          env("LABOR_SERVICE_URL", "http://labor-integration:8080"),
-		HumanPromotionURL: env("HUMAN_PROMOTION_SERVICE_URL", "http://human-promotion:8085"),
-		Timeout:           15 * time.Second,
+		Port:                     env("PORT", "8090"),
+		AuthURL:                  env("AUTH_SERVICE_URL", "http://auth-service:8080"),
+		EducationURL:             env("EDUCATION_SERVICE_URL", "http://education-service:8210"),
+		LaborURL:                 env("LABOR_SERVICE_URL", "http://labor-integration:8080"),
+		HumanPromotionURL:        env("HUMAN_PROMOTION_SERVICE_URL", "http://human-promotion:8085"),
+		AuthGRPCTarget:           firstNonEmpty(os.Getenv("AUTH_SERVICE_GRPC_TARGET"), os.Getenv("AUTH_SERVICE_URL"), "auth-service:50051"),
+		EducationGRPCTarget:      firstNonEmpty(os.Getenv("EDUCATION_SERVICE_GRPC_TARGET"), os.Getenv("EDUCATION_SERVICE_URL"), "education-service:50053"),
+		LaborGRPCTarget:          firstNonEmpty(os.Getenv("LABOR_SERVICE_GRPC_TARGET"), os.Getenv("LABOR_SERVICE_URL"), "labor-integration:50055"),
+		HumanPromotionGRPCTarget: firstNonEmpty(os.Getenv("HUMAN_PROMOTION_SERVICE_GRPC_TARGET"), os.Getenv("HUMAN_PROMOTION_GRPC_TARGET"), os.Getenv("HUMAN_PROMOTION_SERVICE_URL"), "human-promotion:50054"),
+		Timeout:                  15 * time.Second,
 
 		CORSAllowedOrigins: os.Getenv("CORS_ALLOWED_ORIGINS"),
 
@@ -73,6 +79,15 @@ func LoadConfig() *Config {
 		PushAudience:        strings.TrimSpace(os.Getenv("PUBSUB_PUSH_AUDIENCE")),
 		PushServiceAccounts: list(os.Getenv("PUBSUB_PUSH_SERVICE_ACCOUNTS")),
 	}
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
 }
 
 func duration(key string, def time.Duration) time.Duration {

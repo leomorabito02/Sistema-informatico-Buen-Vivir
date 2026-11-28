@@ -18,14 +18,14 @@ CHECK=false
 
 # servicio:paquetes
 TARGETS=(
-  "education:events outbox observability"
-  "human-promotion:events outbox observability"
-  "dashboard:events observability"
-  "notifications:events observability"
-  "auth:events observability"
-  "labor-integration:events outbox observability"
-  "campaigns:events outbox observability"
-  "rxresume:observability"
+  "education:events outbox observability crypto transport"
+  "human-promotion:events outbox observability crypto transport"
+  "dashboard:events observability crypto transport"
+  "notifications:events observability crypto transport"
+  "auth:events observability crypto transport"
+  "labor-integration:events outbox observability crypto transport"
+  "campaigns:events outbox observability crypto transport"
+  "rxresume:observability crypto transport"
 )
 
 render() { # $1=servicio $2=paquete $3=archivo fuente

@@ -4,7 +4,9 @@ import (
 	"context"
 	"log"
 	"log/slog"
+	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -15,9 +17,12 @@ import (
 	"golang.org/x/oauth2"
 	"google.golang.org/api/idtoken"
 	"google.golang.org/api/option"
+	"google.golang.org/grpc"
 
+	"buenvivir/labor-integration/api/proto/laborpb"
 	"buenvivir/labor-integration/internal/config"
 	"buenvivir/labor-integration/internal/controllers"
+	"buenvivir/labor-integration/internal/crypto"
 	"buenvivir/labor-integration/internal/events"
 	"buenvivir/labor-integration/internal/events/producers"
 	"buenvivir/labor-integration/internal/observability"
@@ -25,13 +30,19 @@ import (
 	"buenvivir/labor-integration/internal/repositories"
 	"buenvivir/labor-integration/internal/routes"
 	"buenvivir/labor-integration/internal/services"
+	"buenvivir/labor-integration/internal/transport"
 )
+
+const serviceName = "labor-integration"
 
 func main() {
 	ctx := context.Background()
 	cfg := config.LoadConfig()
-	observability.InitLogger("labor-integration", cfg.AppEnv)
-	metrics := observability.NewRegistry("labor-integration")
+	observability.InitLogger(serviceName, cfg.AppEnv)
+	metrics := observability.NewRegistry(serviceName)
+	if err := transport.ValidateProductionEnvironment(cfg.AppEnv); err != nil {
+		log.Fatalf("insecure environment configuration: %v", err)
+	}
 	validateJWTConfig(cfg)
 
 	googleCredentials, err := config.GoogleCredentialsJSON()
@@ -89,8 +100,13 @@ func main() {
 		services.WithApplicationProducer(insercionLaboralProducer),
 	)
 
+	cipher, err := crypto.LoadKeyRingFromEnv(ctx)
+	if err != nil {
+		log.Fatalf("encryption keyring initialization failed: %v", err)
+	}
+
 	jobOfferController := controllers.NewJobOfferController(jobOfferService).
-		WithAudit(repositories.NewAuditRepository(firestoreClient))
+		WithAudit(repositories.NewAuditRepository(firestoreClient, cipher))
 	jobApplicationController := controllers.NewJobApplicationController(jobApplicationService)
 
 	r := chi.NewRouter()
@@ -105,9 +121,11 @@ func main() {
 		r.Handle("/metrics", metrics.Handler())
 	}
 
+	handler := mountLaborGRPC(r, jobApplicationRepo)
+
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           r,
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	slog.Info("Labor Integration Service listening", slog.String("port", cfg.Port))
@@ -130,13 +148,58 @@ func validateJWTConfig(cfg *config.Config) {
 	}
 }
 
-func resolveServiceEndpoint(ctx context.Context, httpURL, grpcTarget string, useIDToken bool) (string, func(context.Context) (string, error)) {
-	target := httpURL
-	if target == "" {
-		target = grpcTarget
+func mountLaborGRPC(handler http.Handler, repo repositories.JobApplicationRepository) http.Handler {
+	appLister, ok := repo.(repositories.ApplicationSummaryLister)
+	if !ok {
+		return handler
 	}
-	if useIDToken && httpURL != "" {
-		return target, idTokenPara(ctx, httpURL)
+	grpcLaborCtrl := controllers.NewGrpcLaborController(appLister)
+	grpcServer, grpcMode := buildLaborGRPCServer(grpcLaborCtrl)
+	if grpcMode == "mtls" || grpcMode == "tls" || grpcMode == "insecure" {
+		startLaborGRPCServer(grpcServer)
+	}
+	if grpcMode == "h2c" || grpcMode == "insecure" {
+		return transport.NewH2CMuxHandler(handler, grpcServer)
+	}
+	return handler
+}
+
+func buildLaborGRPCServer(ctrl laborpb.LaborServiceServer) (*grpc.Server, string) {
+	grpcCfg := transport.GRPCServerConfigFromEnv(serviceName)
+	opts, err := transport.NewGRPCServerOptions(grpcCfg)
+	if err != nil {
+		log.Fatalf("invalid gRPC server security configuration: %v", err)
+	}
+	grpcServer := grpc.NewServer(opts...)
+	laborpb.RegisterLaborServiceServer(grpcServer, ctrl)
+	return grpcServer, grpcCfg.TLSMode
+}
+
+func startLaborGRPCServer(grpcServer *grpc.Server) {
+	port := strings.TrimSpace(os.Getenv("GRPC_PORT"))
+	if port == "" {
+		port = "50055"
+	}
+	go func() {
+		lis, err := net.Listen("tcp", ":"+port)
+		if err != nil {
+			log.Printf("failed to listen on gRPC port %s: %v", port, err)
+			return
+		}
+		log.Printf("Labor Integration gRPC service listening on :%s", port)
+		if err := grpcServer.Serve(lis); err != nil {
+			log.Printf("failed to serve gRPC: %v", err)
+		}
+	}()
+}
+
+func resolveServiceEndpoint(ctx context.Context, httpURL, grpcTarget string, useIDToken bool) (string, func(context.Context) (string, error)) {
+	target := grpcTarget
+	if target == "" {
+		target = httpURL
+	}
+	if useIDToken && strings.HasPrefix(target, "https://") {
+		return target, idTokenPara(ctx, target)
 	}
 	return target, nil
 }

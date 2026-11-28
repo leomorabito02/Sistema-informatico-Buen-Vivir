@@ -16,12 +16,14 @@ import (
 	"auth/api/proto/authpb"
 	"auth/config"
 	"auth/internal/controllers"
+	"auth/internal/crypto"
 	"auth/internal/events/producers"
 	"auth/internal/middlewares"
 	"auth/internal/observability"
 	"auth/internal/repositories"
 	"auth/internal/services"
 	"auth/internal/storage"
+	"auth/internal/transport"
 	"auth/internal/utils"
 )
 
@@ -32,6 +34,16 @@ func main() {
 	observability.InitLogger("auth", os.Getenv("APP_ENV"))
 	metrics := observability.NewRegistry("auth")
 	slog.Info("Starting Auth Service...")
+	if err := transport.ValidateProductionEnvironment(os.Getenv("APP_ENV")); err != nil {
+		slog.Error("Insecure environment configuration", "error", err)
+		os.Exit(1)
+	}
+
+	cipher, err := crypto.LoadKeyRingFromEnv(context.Background())
+	if err != nil {
+		slog.Error("Encryption keyring initialization failed", "error", err)
+		os.Exit(1)
+	}
 
 	db, err := config.InitDatabase()
 	if err != nil {
@@ -39,40 +51,28 @@ func main() {
 		os.Exit(1)
 	}
 	utils.GetTwofaStore().SetDB(db)
+	utils.GetTwofaStore().SetCipher(cipher)
 
-	userRepo := repositories.NewUserRepository(db)
+	userRepo := repositories.NewUserRepository(db, cipher)
 	roleRepo := repositories.NewRoleRepository(db)
-	companyRepo := repositories.NewCompanyRepository(db)
+	companyRepo := repositories.NewCompanyRepository(db, cipher)
 	teacherRepo := repositories.NewTeacherRepository(db)
-	participantRepo := repositories.NewParticipantRepository(db)
-	participantDocRepo := repositories.NewParticipantDocumentRepository(db)
+	participantRepo := repositories.NewParticipantRepository(db, cipher)
+	participantDocRepo := repositories.NewParticipantDocumentRepository(db, cipher)
 	permissionRepo := repositories.NewPermissionRepository(db)
 	volunteerRepo := repositories.NewVolunteerRepository(db)
 	refreshTokenRepo := repositories.NewRefreshTokenRepository(db)
-	participantDirectoryRepo := repositories.NewParticipantDirectoryRepository(db)
+	participantDirectoryRepo := repositories.NewParticipantDirectoryRepository(db, cipher)
+	invalidateDir := func() { repositories.InvalidateParticipantDirectoryCache(participantDirectoryRepo) }
+	repositories.SetUserRepoInvalidator(userRepo, invalidateDir)
+	repositories.SetParticipantRepoInvalidator(participantRepo, invalidateDir)
 	storageCleanupRepo := repositories.NewStorageCleanupRepository(db)
 	emailVerificationRepo := repositories.NewEmailVerificationRepository(db)
 	passwordRecoveryRepo := repositories.NewPasswordRecoveryRepository(db)
-	loginAttemptRepo := repositories.NewLoginAttemptRepository(db)
-	auditRepo := repositories.NewAuditRepository(db)
+	loginAttemptRepo := repositories.NewLoginAttemptRepository(db, cipher)
+	auditRepo := repositories.NewAuditRepository(db, cipher)
 
-	// Clear any stale GOOGLE_APPLICATION_CREDENTIALS when base64 inline credentials are provided
-	// so ADC/idtoken calls do not fail trying to open a nonexistent file path.
-	if strings.TrimSpace(os.Getenv("GOOGLE_APPLICATION_CREDENTIALS_BASE64")) != "" ||
-		strings.TrimSpace(os.Getenv("FIREBASE_CREDENTIALS_BASE64")) != "" {
-		_ = os.Unsetenv("GOOGLE_APPLICATION_CREDENTIALS")
-	}
-
-	storageSvc, err := storage.NewObjectStorageService(
-		context.Background(),
-		os.Getenv("GCP_PROJECT_ID"),
-		os.Getenv("GCP_BUCKET_NAME"),
-		os.Getenv("GCP_EMULATOR_HOST"),
-		os.Getenv("GOOGLE_APPLICATION_CREDENTIALS"),
-	)
-	if err != nil {
-		slog.Warn("GCP Storage initialization failed, skipping file uploads", "error", err)
-	}
+	storageSvc := initStorageService(cipher)
 
 	jwtService, err := services.NewJWTServiceFromEnv()
 	if err != nil {
@@ -85,8 +85,10 @@ func main() {
 		os.Exit(1)
 	}
 
-	transactor := repositories.NewGormTransactor(db)
-	querier := repositories.NewGormRoleProfileQuerier(db)
+	transactor := repositories.NewGormTransactor(db, cipher)
+	querier := repositories.NewGormRoleProfileQuerier(db, cipher)
+	repositories.SetTransactorInvalidator(transactor, invalidateDir)
+	repositories.SetRoleProfileQuerierInvalidator(querier, invalidateDir)
 
 	workerCtx, cancelWorkers := context.WithCancel(context.Background())
 
@@ -130,7 +132,7 @@ func main() {
 	if err != nil {
 		slog.Warn("Firestore initialization failed, push notification tokens will not be persisted", "error", err)
 	}
-	deviceRepo := repositories.NewFirestoreDeviceRepository(firestoreClient)
+	deviceRepo := repositories.NewFirestoreDeviceRepository(firestoreClient, cipher)
 	deviceController := controllers.NewDeviceController(deviceRepo)
 
 	authController := controllers.NewAuthController(authService, verificationService, passwordRecoveryService, twofaService)
@@ -147,15 +149,13 @@ func main() {
 	directoryController := controllers.NewDirectoryController(participantDirectoryService)
 	grpcAuthController := controllers.NewGrpcAuthController(participantService, companyService, userService, participantDirectoryService, deviceRepo)
 	grpcAuthController.SetLinkIssuers(verificationService, passwordRecoveryService, twofaService)
-	go startGRPCServer(grpcAuthController)
+	grpcServer, grpcMode := buildAuthGRPCServer(grpcAuthController)
+	if grpcMode == "mtls" || grpcMode == "tls" || grpcMode == "insecure" {
+		go serveAuthGRPCDedicated(grpcServer)
+	}
 
 	r := chi.NewRouter()
-	r.Use(observability.HTTPMiddleware(metrics, func(req *http.Request) string {
-		if rc := chi.RouteContext(req.Context()); rc != nil {
-			return rc.RoutePattern()
-		}
-		return ""
-	}))
+	r.Use(observability.HTTPMiddleware(metrics, routePatternFromRequest))
 	r.Use(outboxInlineFlushMiddleware(outboxWorker))
 
 	// Middlewares (CORS and Security Headers must be handled here as API Gateway does not support allowCors)
@@ -319,9 +319,15 @@ func main() {
 	slog.Info("Servicio Auth escuchando en el puerto", "port", port)
 	// Wrap chi with a net/http level OPTIONS interceptor that runs before chi's
 	// routing tree, bypassing the sub-router method dispatch issue in chi v5.
+	// When running in h2c (Cloud Run --use-http2) or dev insecure mode, multiplex gRPC
+	// BEFORE OptionsInterceptor so HTTP/2 gRPC frames bypass HTTP CORS/OPTIONS middleware.
+	handler := middlewares.OptionsInterceptor(r)
+	if grpcMode == "h2c" || grpcMode == "insecure" {
+		handler = transport.NewH2CMuxHandler(handler, grpcServer)
+	}
 	server := &http.Server{
 		Addr:              ":" + port,
-		Handler:           middlewares.OptionsInterceptor(r),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -334,6 +340,35 @@ func main() {
 		slog.Error("Error al iniciar el servidor", "error", err)
 		os.Exit(1)
 	}
+}
+
+func initStorageService(cipher *crypto.KeyRing) storage.ObjectStorageService {
+	// Clear any stale GOOGLE_APPLICATION_CREDENTIALS when base64 inline credentials are provided
+	// so ADC/idtoken calls do not fail trying to open a nonexistent file path.
+	if strings.TrimSpace(os.Getenv("GOOGLE_APPLICATION_CREDENTIALS_BASE64")) != "" ||
+		strings.TrimSpace(os.Getenv("FIREBASE_CREDENTIALS_BASE64")) != "" {
+		_ = os.Unsetenv("GOOGLE_APPLICATION_CREDENTIALS")
+	}
+
+	storageSvc, err := storage.NewObjectStorageService(
+		context.Background(),
+		os.Getenv("GCP_PROJECT_ID"),
+		os.Getenv("GCP_BUCKET_NAME"),
+		os.Getenv("GCP_EMULATOR_HOST"),
+		os.Getenv("GOOGLE_APPLICATION_CREDENTIALS"),
+	)
+	if err != nil {
+		slog.Warn("GCP Storage initialization failed, skipping file uploads", "error", err)
+		return nil
+	}
+	return storage.WithCipher(storageSvc, cipher)
+}
+
+func routePatternFromRequest(req *http.Request) string {
+	if rc := chi.RouteContext(req.Context()); rc != nil {
+		return rc.RoutePattern()
+	}
+	return ""
 }
 
 func initOutbox(ctx context.Context, outboxRepo repositories.OutboxRepository) (producers.UsuariosProducer, services.OutboxWorker) {
@@ -395,15 +430,29 @@ func drainAuthWorkers(ctx context.Context, cancel context.CancelFunc, outboxWork
 	}
 }
 
-func startGRPCServer(grpcAuthController authpb.AuthServiceServer) {
-	lis, err := net.Listen("tcp", ":50051")
+func buildAuthGRPCServer(grpcAuthController authpb.AuthServiceServer) (*grpc.Server, string) {
+	cfg := transport.GRPCServerConfigFromEnv("auth")
+	opts, err := transport.NewGRPCServerOptions(cfg)
 	if err != nil {
-		slog.Error("failed to listen on gRPC port", "error", err)
+		slog.Error("Invalid gRPC server security configuration", "error", err)
+		os.Exit(1)
+	}
+	grpcServer := grpc.NewServer(opts...)
+	authpb.RegisterAuthServiceServer(grpcServer, grpcAuthController)
+	return grpcServer, cfg.TLSMode
+}
+
+func serveAuthGRPCDedicated(grpcServer *grpc.Server) {
+	grpcPort := strings.TrimSpace(os.Getenv("GRPC_PORT"))
+	if grpcPort == "" {
+		grpcPort = "50051"
+	}
+	lis, err := net.Listen("tcp", ":"+grpcPort)
+	if err != nil {
+		slog.Error("failed to listen on gRPC port", "port", grpcPort, "error", err)
 		return
 	}
-	grpcServer := grpc.NewServer()
-	authpb.RegisterAuthServiceServer(grpcServer, grpcAuthController)
-	slog.Info("Servicio Auth (gRPC) escuchando en el puerto 50051")
+	slog.Info("Auth gRPC service listening", "port", grpcPort)
 	if err := grpcServer.Serve(lis); err != nil {
 		slog.Error("failed to serve gRPC", "error", err)
 	}

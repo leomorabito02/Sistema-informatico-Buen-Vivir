@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package humanpromotion;
+
+option go_package = "buenvivir/pkg/proto/humanpromotionpb";
+
+service HumanPromotionService {
+  rpc GetIndicators(GetIndicatorsRequest) returns (GetIndicatorsResponse);
+}
+
+message GetIndicatorsRequest {}
+
+message FichaIndicatorItem {
+  string id = 1;
+  string participante_id = 2;
+  string estado = 3;
+  string creada_en = 4;
+  string fecha_baja = 5;
+}
+
+message HitoIndicatorItem {
+  string participante_id = 1;
+  string fecha = 2;
+}
+
+message GetIndicatorsResponse {
+  repeated FichaIndicatorItem fichas = 1;
+  repeated HitoIndicatorItem hitos = 2;
+}

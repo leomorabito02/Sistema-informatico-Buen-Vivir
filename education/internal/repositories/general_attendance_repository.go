@@ -9,29 +9,37 @@ import (
 	"google.golang.org/api/iterator"
 
 	"buenvivir/education/internal/audit"
+	"buenvivir/education/internal/crypto"
 	"buenvivir/education/internal/events/producers"
 	"buenvivir/education/internal/models"
 )
 
 const generalAttendanceCollection = "asistencia_general"
 
-// GeneralAttendanceRepository encapsula el acceso a la colección
-// Firestore "asistencia_general" (HU-19bis/RF-64).
 type GeneralAttendanceRepository interface {
 	ListByDate(ctx context.Context, fecha string) ([]models.GeneralAttendance, error)
-	// RegisterBatch crea o actualiza un documento por input con id {fecha}_{participanteId}.
 	RegisterBatch(ctx context.Context, fecha string, inputs []models.GeneralAttendanceInput) error
 }
 
 type generalAttendanceRepository struct {
 	client *firestore.Client
 	events *producers.Educacion
+	cipher crypto.Cipher
 }
 
-// NewGeneralAttendanceRepository recibe opcionalmente el productor de
-// eventos (asistencia_general.registrada / .actualizada).
 func NewGeneralAttendanceRepository(client *firestore.Client, events ...*producers.Educacion) GeneralAttendanceRepository {
 	return &generalAttendanceRepository{client: client, events: firstProducer(events)}
+}
+
+// SetGeneralAttendanceCipher attaches field encryption for observacion notes.
+func SetGeneralAttendanceCipher(repo GeneralAttendanceRepository, c crypto.Cipher) {
+	if r, ok := repo.(*generalAttendanceRepository); ok {
+		r.cipher = c
+	}
+}
+
+func generalAttendanceObsAAD(docID string) string {
+	return generalAttendanceCollection + ":" + docID + ":observacion"
 }
 
 func (r *generalAttendanceRepository) ListByDate(ctx context.Context, fecha string) ([]models.GeneralAttendance, error) {
@@ -52,6 +60,13 @@ func (r *generalAttendanceRepository) ListByDate(ctx context.Context, fecha stri
 			return nil, fmt.Errorf("error leyendo asistencia general: %w", err)
 		}
 		a.ID = doc.Ref.ID
+		if r.cipher != nil && a.Observacion != "" {
+			dec, decErr := r.cipher.DecryptOrPlaintext(a.Observacion, generalAttendanceObsAAD(a.ID))
+			if decErr != nil {
+				return nil, fmt.Errorf("error descifrando observación de asistencia %s: %w", a.ID, decErr)
+			}
+			a.Observacion = dec
+		}
 		out = append(out, a)
 	}
 	return out, nil
@@ -62,47 +77,17 @@ func (r *generalAttendanceRepository) RegisterBatch(ctx context.Context, fecha s
 		return nil
 	}
 
-	now := time.Now().UTC()
-	refs := make([]*firestore.DocumentRef, len(inputs))
-	docs := make([]models.GeneralAttendance, len(inputs))
-	for i, in := range inputs {
-		refs[i] = r.client.Collection(generalAttendanceCollection).Doc(fecha + "_" + in.ParticipanteID)
-		docs[i] = models.GeneralAttendance{
-			ParticipanteID: in.ParticipanteID,
-			Fecha:          fecha,
-			Presente:       in.Presente,
-			Observacion:    in.Observacion,
-			UpdatedAt:      now,
-		}
+	refs, plainDocs, storedDocs, err := r.buildBatchDocs(fecha, inputs, time.Now().UTC())
+	if err != nil {
+		return err
 	}
 
-	// Transacción: lee los registros previos para saber si es carga nueva o edición, y
-	// escribe junto con el registro la auditoría y el evento. Guardar lo mismo no deja rastro.
-	err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+	err = r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		previous, err := tx.GetAll(refs)
 		if err != nil {
 			return err
 		}
-		for i, ref := range refs {
-			if err := tx.Set(ref, docs[i]); err != nil {
-				return err
-			}
-			nueva := !previous[i].Exists()
-			if !nueva && !changed(previous[i], docs[i]) {
-				continue
-			}
-			accion := audit.AccionActualizar
-			if nueva {
-				accion = audit.AccionRegistrar
-			}
-			if err := audit.RecordTx(ctx, r.client, tx, accion, audit.RecursoAsistenciaGeneral, ref.ID); err != nil {
-				return err
-			}
-			if err := r.events.AsistenciaGeneral(ctx, tx, ref.ID, docs[i], nueva); err != nil {
-				return err
-			}
-		}
-		return nil
+		return r.writeAttendanceBatchTx(ctx, tx, refs, plainDocs, storedDocs, previous)
 	})
 	if err != nil {
 		return fmt.Errorf("error registrando asistencia general: %w", err)
@@ -111,10 +96,76 @@ func (r *generalAttendanceRepository) RegisterBatch(ctx context.Context, fecha s
 	return nil
 }
 
-func changed(prev *firestore.DocumentSnapshot, next models.GeneralAttendance) bool {
+func (r *generalAttendanceRepository) buildBatchDocs(
+	fecha string,
+	inputs []models.GeneralAttendanceInput,
+	now time.Time,
+) ([]*firestore.DocumentRef, []models.GeneralAttendance, []models.GeneralAttendance, error) {
+	refs := make([]*firestore.DocumentRef, len(inputs))
+	plainDocs := make([]models.GeneralAttendance, len(inputs))
+	storedDocs := make([]models.GeneralAttendance, len(inputs))
+	for i, in := range inputs {
+		docID := fecha + "_" + in.ParticipanteID
+		refs[i] = r.client.Collection(generalAttendanceCollection).Doc(docID)
+		plainDocs[i] = models.GeneralAttendance{
+			ParticipanteID: in.ParticipanteID,
+			Fecha:          fecha,
+			Presente:       in.Presente,
+			Observacion:    in.Observacion,
+			UpdatedAt:      now,
+		}
+		storedDocs[i] = plainDocs[i]
+		if r.cipher != nil && storedDocs[i].Observacion != "" {
+			enc, err := r.cipher.Encrypt(storedDocs[i].Observacion, generalAttendanceObsAAD(docID))
+			if err != nil {
+				return nil, nil, nil, fmt.Errorf("error cifrando observación de asistencia: %w", err)
+			}
+			storedDocs[i].Observacion = enc
+		}
+	}
+	return refs, plainDocs, storedDocs, nil
+}
+
+func (r *generalAttendanceRepository) writeAttendanceBatchTx(
+	ctx context.Context,
+	tx *firestore.Transaction,
+	refs []*firestore.DocumentRef,
+	plainDocs, storedDocs []models.GeneralAttendance,
+	previous []*firestore.DocumentSnapshot,
+) error {
+	for i, ref := range refs {
+		if err := tx.Set(ref, storedDocs[i]); err != nil {
+			return err
+		}
+		nueva := !previous[i].Exists()
+		if !nueva && !changed(previous[i], plainDocs[i], r.cipher, ref.ID) {
+			continue
+		}
+		accion := audit.AccionActualizar
+		if nueva {
+			accion = audit.AccionRegistrar
+		}
+		if err := audit.RecordTx(ctx, r.client, tx, accion, audit.RecursoAsistenciaGeneral, ref.ID); err != nil {
+			return err
+		}
+		if err := r.events.AsistenciaGeneral(ctx, tx, ref.ID, plainDocs[i], nueva); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func changed(prev *firestore.DocumentSnapshot, next models.GeneralAttendance, c crypto.Cipher, docID string) bool {
 	var old models.GeneralAttendance
 	if err := prev.DataTo(&old); err != nil {
 		return true
+	}
+	if c != nil && old.Observacion != "" {
+		dec, err := c.DecryptOrPlaintext(old.Observacion, generalAttendanceObsAAD(docID))
+		if err != nil {
+			return true
+		}
+		old.Observacion = dec
 	}
 	return old.Presente != next.Presente || old.Observacion != next.Observacion
 }

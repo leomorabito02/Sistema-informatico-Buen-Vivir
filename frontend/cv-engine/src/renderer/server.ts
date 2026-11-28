@@ -1,10 +1,13 @@
 import React from "react";
 (globalThis as any).React = React;
+import fs from "node:fs";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
+import http2, { type IncomingHttpHeaders, type ServerHttp2Stream } from "node:http2";
 import type { Buffer } from "node:buffer";
 import { generateCvPdfBuffer } from "../index";
 import type { InternalCvData, InternalResume } from "../map-to-resume-data";
 import type { Template } from "../../vendor/schema/templates";
+import { handleGrpcStream, type DecodedRenderPDFRequest } from "./grpc";
 
 interface NodeProcessLike {
   env?: Record<string, string | undefined>;
@@ -15,9 +18,33 @@ interface NodeProcessLike {
 
 const nodeProcess = (globalThis as { process?: NodeProcessLike }).process;
 const PORT = Number(nodeProcess?.env?.["PORT"] || 5005);
+const GRPC_PORT = Number(nodeProcess?.env?.["GRPC_PORT"] || 50056);
 const METRICS_ENABLED =
   (nodeProcess?.env?.["METRICS_ENABLED"] || "").toLowerCase() === "true";
-const APP_ENV = nodeProcess?.env?.["APP_ENV"] || nodeProcess?.env?.["NODE_ENV"] || "development";
+const APP_ENV = (
+  nodeProcess?.env?.["APP_ENV"] ||
+  nodeProcess?.env?.["ENVIRONMENT"] ||
+  nodeProcess?.env?.["NODE_ENV"] ||
+  "development"
+).toLowerCase();
+const IS_STRICT_ENV =
+  APP_ENV === "production" || APP_ENV === "prod" || APP_ENV === "testing" || APP_ENV === "staging";
+const SERVICE_JWT_SECRET = (
+  nodeProcess?.env?.["INTERNAL_GRPC_JWT_SECRET"] ||
+  nodeProcess?.env?.["JWT_SECRET"] ||
+  ""
+).trim();
+const GRPC_TLS_CERT_FILE = (nodeProcess?.env?.["GRPC_TLS_CERT_FILE"] || "").trim();
+const GRPC_TLS_KEY_FILE = (nodeProcess?.env?.["GRPC_TLS_KEY_FILE"] || "").trim();
+const GRPC_TLS_CA_FILE = (nodeProcess?.env?.["GRPC_TLS_CA_FILE"] || "").trim();
+const GRPC_TLS_MODE = (() => {
+  const configured = (nodeProcess?.env?.["GRPC_TLS_MODE"] || "").trim().toLowerCase();
+  if (configured) return configured;
+  if (IS_STRICT_ENV) return "h2c";
+  if (GRPC_TLS_CERT_FILE && GRPC_TLS_KEY_FILE) return "mtls";
+  return "insecure";
+})();
+
 const MAX_PAYLOAD_BYTES = 10 * 1024 * 1024; // 10MB limit
 const STARTED_AT_MS = Date.now();
 const DURATION_BUCKETS = [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30];
@@ -48,6 +75,17 @@ function logJSON(
   }
 }
 
+if (IS_STRICT_ENV) {
+  if (GRPC_TLS_MODE === "insecure") {
+    logJSON("ERROR", "GRPC_TLS_MODE=insecure is forbidden in strict environments");
+    nodeProcess?.exit?.(1);
+  }
+  if (!SERVICE_JWT_SECRET) {
+    logJSON("ERROR", "INTERNAL_GRPC_JWT_SECRET is required in strict environments");
+    nodeProcess?.exit?.(1);
+  }
+}
+
 function statusClass(code: number): string {
   if (code >= 500) return "5xx";
   if (code >= 400) return "4xx";
@@ -64,7 +102,7 @@ function severityForStatus(code: number): "INFO" | "WARNING" | "ERROR" {
 function recordHttpMetric(method: string, route: string, status: number, durationSec: number): void {
   const key = `${method}|${route}|${statusClass(status)}`;
   httpRequests[key] = (httpRequests[key] || 0) + 1;
-  if (route === "/render") {
+  if (route === "/render" || route === "/grpc/RenderPDF") {
     renderDurationSum += durationSec;
     renderDurationCount += 1;
     for (let i = 0; i < DURATION_BUCKETS.length; i++) {
@@ -133,7 +171,84 @@ interface RenderRequestBody {
   primaryColor?: string;
 }
 
-const server = http.createServer((req: IncomingMessage, res: ServerResponse) => {
+async function renderPdfFromGrpc(req: DecodedRenderPDFRequest): Promise<Buffer> {
+  const startedAt = Date.now();
+  inFlightRequests += 1;
+  try {
+    const cv = JSON.parse(req.cvJson.toString("utf8")) as InternalResume | InternalCvData;
+    const pdfBuffer = await generateCvPdfBuffer(cv, {
+      template: req.template as Template | undefined,
+      pictureUrl: req.pictureUrl,
+      primaryColor: req.primaryColor,
+    });
+    recordHttpMetric("POST", "/grpc/RenderPDF", 200, (Date.now() - startedAt) / 1000);
+    return pdfBuffer;
+  } catch (err) {
+    recordHttpMetric("POST", "/grpc/RenderPDF", 500, (Date.now() - startedAt) / 1000);
+    throw err;
+  } finally {
+    inFlightRequests = Math.max(0, inFlightRequests - 1);
+  }
+}
+
+function dispatchGrpcStream(stream: ServerHttp2Stream, headers: IncomingHttpHeaders): void {
+  const contentType = String(headers["content-type"] || "");
+  const path = String(headers[":path"] || "");
+  const method = String(headers[":method"] || "");
+
+  if (contentType.startsWith("application/grpc")) {
+    handleGrpcStream(stream, headers, {
+      maxPayloadBytes: MAX_PAYLOAD_BYTES,
+      serviceJwtSecret: SERVICE_JWT_SECRET,
+      expectedAudience: "cv-renderer",
+      renderPdf: renderPdfFromGrpc,
+      onError: (err, correlationId) => {
+        let errorMessage: string;
+        if (err instanceof Error) {
+          errorMessage = err.message;
+        } else if (typeof err === "string") {
+          errorMessage = err;
+        } else {
+          errorMessage = JSON.stringify(err);
+        }
+        logJSON("ERROR", "grpc_render_pdf_failed", {
+          error: errorMessage,
+          ...(correlationId ? { correlation_id: correlationId } : {}),
+        });
+      },
+    });
+    return;
+  }
+
+  if (method === "GET" && path === "/health") {
+    stream.respond({
+      ":status": 200,
+      "content-type": "application/json",
+      "x-content-type-options": "nosniff",
+    });
+    stream.end(JSON.stringify({ status: "ok", service: "cv-renderer", grpc: true }));
+    return;
+  }
+
+  if (METRICS_ENABLED && method === "GET" && path === "/metrics") {
+    stream.respond({
+      ":status": 200,
+      "content-type": "text/plain; version=0.0.4; charset=utf-8",
+      "x-content-type-options": "nosniff",
+    });
+    stream.end(renderPrometheusMetrics());
+    return;
+  }
+
+  stream.respond({
+    ":status": 404,
+    "content-type": "application/json",
+    "x-content-type-options": "nosniff",
+  });
+  stream.end(JSON.stringify({ error: "Not found" }));
+}
+
+function handleHttp1Request(req: IncomingMessage, res: ServerResponse): void {
   res.setHeader("X-Content-Type-Options", "nosniff");
 
   if (METRICS_ENABLED && req.method === "GET" && req.url === "/metrics") {
@@ -169,11 +284,12 @@ const server = http.createServer((req: IncomingMessage, res: ServerResponse) => 
 
   if (req.method === "GET" && req.url === "/health") {
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ status: "ok", service: "cv-renderer" }));
+    res.end(JSON.stringify({ status: "ok", service: "cv-renderer", grpc: true }));
     return;
   }
 
-  if (req.method === "POST" && req.url === "/render") {
+  // Keep HTTP /render only outside strict production environments for local diagnostics.
+  if (!IS_STRICT_ENV && req.method === "POST" && req.url === "/render") {
     let rawBody = "";
     let receivedBytes = 0;
 
@@ -195,20 +311,17 @@ const server = http.createServer((req: IncomingMessage, res: ServerResponse) => 
           res.end(JSON.stringify({ error: "Missing request body" }));
           return;
         }
-
         const body = JSON.parse(rawBody) as RenderRequestBody;
         if (!body.cv) {
           res.writeHead(400, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ error: "Field 'cv' is required" }));
           return;
         }
-
         const pdfBuffer = await generateCvPdfBuffer(body.cv, {
           template: body.template,
           pictureUrl: body.pictureUrl,
           primaryColor: body.primaryColor,
         });
-
         res.writeHead(200, {
           "Content-Type": "application/pdf",
           "Content-Length": pdfBuffer.length,
@@ -224,23 +337,80 @@ const server = http.createServer((req: IncomingMessage, res: ServerResponse) => 
         res.end(JSON.stringify({ error: "Failed to render PDF", details: err?.message }));
       }
     });
-
     return;
   }
 
   res.writeHead(404, { "Content-Type": "application/json" });
   res.end(JSON.stringify({ error: "Not found" }));
-});
+}
 
-server.listen(PORT, "0.0.0.0", () => {
-  logJSON("INFO", "cv-renderer listening", { port: PORT, metrics_enabled: METRICS_ENABLED });
-});
+const activeServers: Array<{ close: (cb?: () => void) => void }> = [];
+
+if (GRPC_TLS_MODE === "h2c") {
+  // Cloud Run (--use-http2): single-port HTTP/2 cleartext server serving gRPC + /health + /metrics.
+  const h2Server = http2.createServer();
+  h2Server.on("stream", dispatchGrpcStream);
+  h2Server.listen(PORT, "0.0.0.0", () => {
+    logJSON("INFO", "cv-renderer h2c gRPC server listening", {
+      port: PORT,
+      tls_mode: GRPC_TLS_MODE,
+      metrics_enabled: METRICS_ENABLED,
+    });
+  });
+  activeServers.push(h2Server);
+} else {
+  // Local/Docker: HTTP/1.1 health & metrics on PORT + dedicated gRPC HTTP/2 server on GRPC_PORT.
+  const healthServer = http.createServer(handleHttp1Request);
+  healthServer.listen(PORT, "0.0.0.0", () => {
+    logJSON("INFO", "cv-renderer HTTP health server listening", {
+      port: PORT,
+      metrics_enabled: METRICS_ENABLED,
+    });
+  });
+  activeServers.push(healthServer);
+
+  let grpcServer: http2.Http2Server | http2.Http2SecureServer;
+  if (GRPC_TLS_MODE === "mtls" || GRPC_TLS_MODE === "tls") {
+    const tlsOptions: http2.SecureServerOptions = {
+      key: fs.readFileSync(GRPC_TLS_KEY_FILE),
+      cert: fs.readFileSync(GRPC_TLS_CERT_FILE),
+      minVersion: "TLSv1.3",
+      allowHTTP1: false,
+    };
+    if (GRPC_TLS_MODE === "mtls") {
+      tlsOptions.ca = fs.readFileSync(GRPC_TLS_CA_FILE);
+      tlsOptions.requestCert = true;
+      tlsOptions.rejectUnauthorized = true;
+    }
+    grpcServer = http2.createSecureServer(tlsOptions);
+  } else {
+    grpcServer = http2.createServer();
+  }
+  grpcServer.on("stream", dispatchGrpcStream);
+  grpcServer.listen(GRPC_PORT, "0.0.0.0", () => {
+    logJSON("INFO", "cv-renderer gRPC server listening", {
+      grpc_port: GRPC_PORT,
+      tls_mode: GRPC_TLS_MODE,
+    });
+  });
+  activeServers.push(grpcServer);
+}
 
 function shutdown(signal: string): void {
   logJSON("INFO", "graceful_shutdown_started", { signal });
-  server.close(() => {
+  let remaining = activeServers.length;
+  if (remaining === 0) {
     nodeProcess?.exit?.(0);
-  });
+    return;
+  }
+  for (const srv of activeServers) {
+    srv.close(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        nodeProcess?.exit?.(0);
+      }
+    });
+  }
 }
 
 nodeProcess?.on?.("SIGTERM", () => shutdown("SIGTERM"));
