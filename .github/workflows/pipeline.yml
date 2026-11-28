@@ -1313,10 +1313,47 @@ jobs:
           done
           echo "All 9 images verified."
 
+  # Producción y testing comparten el proyecto de GCP: solo los nombres de base,
+  # buckets y tópicos los separan. En PROD el deploy se corta si falta alguno o si
+  # apunta a los recursos de testing.
+  cd-guard:
+    name: CD — Aislamiento de datos (PROD)
+    runs-on: ubuntu-latest
+    needs: [cd-setup]
+    environment: ${{ needs.cd-setup.outputs.env_name }}
+    timeout-minutes: 5
+    steps:
+      - name: Verificar variables de aislamiento
+        if: needs.cd-setup.outputs.env_name == 'PROD'
+        env:
+          FIRESTORE_DATABASE: ${{ vars.FIRESTORE_DATABASE }}
+          GCP_BUCKET_NAME: ${{ vars.GCP_BUCKET_NAME }}
+          ENTREGAS_BUCKET: ${{ vars.ENTREGAS_BUCKET }}
+          REPORTES_BUCKET: ${{ vars.REPORTES_BUCKET }}
+          PUBSUB_TOPIC_SUFFIX: ${{ vars.PUBSUB_TOPIC_SUFFIX }}
+        run: |
+          FAIL=0
+          case "$FIRESTORE_DATABASE" in
+            ""|"(default)") echo "::error::FIRESTORE_DATABASE vacía o '(default)': producción usaría la base de testing."; FAIL=1 ;;
+          esac
+          for NAME in GCP_BUCKET_NAME ENTREGAS_BUCKET REPORTES_BUCKET; do
+            VALUE="${!NAME}"
+            if [ -z "$VALUE" ] || [ "$VALUE" = "ceibuenvivir-bucket" ]; then
+              echo "::error::$NAME vacía o igual al bucket de testing."
+              FAIL=1
+            fi
+          done
+          if [ -z "$PUBSUB_TOPIC_SUFFIX" ]; then
+            echo "::error::PUBSUB_TOPIC_SUFFIX vacía: producción publicaría en los tópicos de testing."
+            FAIL=1
+          fi
+          [ "$FAIL" -eq 0 ] || exit 1
+          echo "Firestore=$FIRESTORE_DATABASE buckets=$GCP_BUCKET_NAME,$ENTREGAS_BUCKET,$REPORTES_BUCKET tópicos=*$PUBSUB_TOPIC_SUFFIX"
+
   cd-auth:
     name: CD — Auth Service (Cloud Run)
     runs-on: ubuntu-latest
-    needs: [cd-setup]
+    needs: [cd-setup, cd-guard]
     environment: ${{ needs.cd-setup.outputs.env_name }}
     timeout-minutes: 15
     permissions:
@@ -1380,6 +1417,7 @@ jobs:
           env_vars: |-
             APP_ENV=${{ needs.cd-setup.outputs.app_env }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
+            PUBSUB_TOPIC_USUARIOS=usuarios-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
             DATABASE_URL_AUTH=${{ secrets.DATABASE_URL_AUTH }}
             JWT_SECRET=${{ secrets.JWT_SECRET }}
             JWT_REFRESH_EXPIRATION_DAYS=${{ secrets.JWT_REFRESH_EXPIRATION_DAYS }}
@@ -1597,6 +1635,8 @@ jobs:
           env_vars: |-
             APP_ENV=${{ needs.cd-setup.outputs.app_env }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
+            PUBSUB_TOPIC_EDUCACION=educacion-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
+            PUBSUB_TOPIC_CONTENIDO=contenido-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
             PUBSUB_PUSH_AUDIENCE=${{ steps.pre-deploy.outputs.current_url }}
             PUBSUB_PUSH_SERVICE_ACCOUNTS=sa-push-edu-usuarios@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com\,sa-push-edu-contenido@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com\,sa-scheduler-outbox@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com
             CONTENTFUL_ENVIRONMENT=${{ needs.cd-setup.outputs.contentful_environment }}
@@ -1612,7 +1652,7 @@ jobs:
             WORKER_SYNC_TOKEN=${{ secrets.WORKER_SYNC_TOKEN }}
             AUTH_SERVICE_URL=${{ needs.cd-auth.outputs.service_url }}
             UPSTREAM_ID_TOKEN=true
-            ENTREGAS_BUCKET=ceibuenvivir-bucket
+            ENTREGAS_BUCKET=${{ vars.ENTREGAS_BUCKET || 'ceibuenvivir-bucket' }}
             VERTEX_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
 
       - name: Sync Pub/Sub push audience on first deploy or URL change
@@ -1722,6 +1762,7 @@ jobs:
           env_vars: |-
             APP_ENV=${{ needs.cd-setup.outputs.app_env }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
+            PUBSUB_TOPIC_PROMOCION_HUMANA=promocion-humana-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
             PUBSUB_PUSH_AUDIENCE=${{ steps.pre-deploy.outputs.current_url }}
             PUBSUB_PUSH_SERVICE_ACCOUNTS=sa-push-ph-educacion@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com\,sa-push-ph-usuarios@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com\,sa-scheduler-outbox@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com
             JWT_SECRET=${{ secrets.JWT_SECRET }}
@@ -1813,6 +1854,7 @@ jobs:
             APP_ENV=${{ needs.cd-setup.outputs.app_env }}
             GOOGLE_CLOUD_PROJECT=${{ secrets.GCP_PROJECT_ID }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
+            PUBSUB_TOPIC_INSERCION_LABORAL=insercion-laboral-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
             JWT_SECRET=${{ secrets.JWT_SECRET }}
             GOOGLE_APPLICATION_CREDENTIALS_BASE64=${{ env.GOOGLE_APPLICATION_CREDENTIALS_BASE64 }}
             FIRESTORE_DATABASE=${{ vars.FIRESTORE_DATABASE || '(default)' }}
@@ -1885,6 +1927,7 @@ jobs:
           env_vars: |-
             APP_ENV=${{ needs.cd-setup.outputs.app_env }}
             PUBSUB_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}
+            PUBSUB_TOPIC_CAMPANAS=campanas-eventos${{ vars.PUBSUB_TOPIC_SUFFIX }}
             JWT_SECRET=${{ secrets.JWT_SECRET }}
             GOOGLE_APPLICATION_CREDENTIALS_BASE64=${{ env.GOOGLE_APPLICATION_CREDENTIALS_BASE64 }}
             FIRESTORE_DATABASE=${{ vars.FIRESTORE_DATABASE || '(default)' }}
@@ -1977,7 +2020,7 @@ jobs:
             HUMAN_PROMOTION_SERVICE_URL=${{ needs.cd-human-promotion.outputs.service_url }}
             LABOR_SERVICE_URL=${{ needs.cd-labor-integration.outputs.service_url }}
             UPSTREAM_ID_TOKEN=true
-            REPORTES_BUCKET=ceibuenvivir-bucket
+            REPORTES_BUCKET=${{ vars.REPORTES_BUCKET || 'ceibuenvivir-bucket' }}
             CORS_ALLOWED_ORIGINS=${{ env.CORS_ALLOWED_ORIGINS_ESCAPED }}
             GOOGLE_APPLICATION_CREDENTIALS_BASE64=${{ env.GOOGLE_APPLICATION_CREDENTIALS_BASE64 }}
             FIRESTORE_DATABASE=${{ vars.FIRESTORE_DATABASE || '(default)' }}
@@ -2000,7 +2043,7 @@ jobs:
   cd-cv-renderer:
     name: CD — CV Renderer (Cloud Run)
     runs-on: ubuntu-latest
-    needs: [cd-setup]
+    needs: [cd-setup, cd-guard]
     environment: ${{ needs.cd-setup.outputs.env_name }}
     timeout-minutes: 15
     permissions:
@@ -2099,6 +2142,7 @@ jobs:
           region: '${{ secrets.GCP_REGION }}'
           image: '${{ secrets.ARTIFACT_REGISTRY_HOST }}/${{ secrets.GCP_PROJECT_ID }}/${{ secrets.ARTIFACT_REGISTRY_REPO }}/rxresume:${{ github.sha }}'
           flags: '--no-allow-unauthenticated --min-instances=0 --max-instances=3 --cpu=1 --cpu-boost --memory=1Gi --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
+          # Identidad por JWT y no por X-User-* (el API Gateway de GCP no valida el token de la app).
           env_vars: |-
             DATABASE_URL=${{ secrets.DATABASE_URL_RXRESUME }}
             RENDERER_URL=${{ needs.cd-cv-renderer.outputs.service_url }}
@@ -2106,7 +2150,6 @@ jobs:
             GCP_BUCKET_NAME=${{ vars.GCP_BUCKET_NAME || 'ceibuenvivir-bucket' }}
             APP_ENV=${{ env.APP_ENV }}
             GOOGLE_APPLICATION_CREDENTIALS_BASE64=${{ env.GOOGLE_APPLICATION_CREDENTIALS_BASE64 }}
-            # Identidad por JWT y no por X-User-* (el API Gateway de GCP no valida el token de la app).
             JWT_SECRET=${{ secrets.JWT_SECRET }}
 
       - name: Ensure 100% traffic routed to latest Cloud Run revision
@@ -2284,7 +2327,7 @@ jobs:
   cd-worker:
     name: CD — Cloudflare Worker (Impact Stats)
     runs-on: ubuntu-latest
-    needs: [cd-setup]
+    needs: [cd-setup, cd-guard]
     environment: ${{ needs.cd-setup.outputs.env_name }}
     timeout-minutes: 10
 

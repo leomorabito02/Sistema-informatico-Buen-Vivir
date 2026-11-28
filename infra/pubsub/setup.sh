@@ -22,6 +22,12 @@
 # Opcionales (cuando Autenticación / Inserción Laboral empiecen a publicar):
 #   AUTH_SA=...   LABOR_SA=...
 #
+# Producción comparte el proyecto con testing. Para crear sus recursos aparte:
+#   SUFFIX=-prod FIRESTORE_DATABASE=ceibuenvivir-prod (con las URLs de los servicios -prod)
+# SUFFIX se agrega a tópicos, DLQs, suscripciones y jobs de Cloud Scheduler, y tiene
+# que coincidir con la variable PUBSUB_TOPIC_SUFFIX del environment PROD en GitHub.
+# Sin SUFFIX el script crea los nombres de testing.
+#
 # Ojo: el filtro de una suscripción NO se puede cambiar una vez creada.
 # Para cambiarlo hay que borrarla y volver a correr el script.
 set -euo pipefail
@@ -34,6 +40,8 @@ set -euo pipefail
 : "${EDUCATION_SA:?falta EDUCATION_SA (service account de Cloud Run de education)}"
 : "${HUMAN_PROMOTION_SA:?falta HUMAN_PROMOTION_SA}"
 REGION="${REGION:-us-central1}"
+SUFFIX="${SUFFIX:-}"
+FIRESTORE_DATABASE="${FIRESTORE_DATABASE:-(default)}"
 # Cloud Scheduler Free Tier incluye 3 jobs gratis por cuenta de facturación.
 # Como los productores hacen flush inline (best-effort) + drain en SIGTERM,
 # los jobs periódicos de flush quedan desactivados por defecto (solo corre
@@ -61,7 +69,8 @@ ensure_topic() {
 }
 
 log "Topics"
-for t in "${TOPICS[@]}"; do
+for base in "${TOPICS[@]}"; do
+  t="$base$SUFFIX"
   ensure_topic "$t"
   ensure_topic "$t-dlq"
   # Un mensaje que llega a un topic sin suscripciones se pierde: cada DLQ
@@ -115,24 +124,25 @@ filter() {
 }
 
 ensure_push_sub() { # $1=nombre $2=topic $3=endpoint $4=sa $5=audience $6=filtro $7=ordering(true|false)
-  if "${G[@]}" pubsub subscriptions describe "$1" >/dev/null 2>&1; then
-    echo "suscripción $1: ya existe (el filtro no se puede cambiar; para cambiarlo, borrarla)"
+  local sub="$1$SUFFIX" topic="$2$SUFFIX"
+  if "${G[@]}" pubsub subscriptions describe "$sub" >/dev/null 2>&1; then
+    echo "suscripción $sub: ya existe (el filtro no se puede cambiar; para cambiarlo, borrarla)"
   else
     local ordering=()
     [[ "$7" == "true" ]] && ordering=(--enable-message-ordering)
-    "${G[@]}" pubsub subscriptions create "$1" \
-      --topic "$2" \
+    "${G[@]}" pubsub subscriptions create "$sub" \
+      --topic "$topic" \
       --push-endpoint "$3" \
       --push-auth-service-account "$4" \
       --push-auth-token-audience "$5" \
       --message-filter "$6" \
       --ack-deadline 30 \
       --min-retry-delay 10s --max-retry-delay 600s \
-      --dead-letter-topic "$2-dlq" --max-delivery-attempts 5 \
+      --dead-letter-topic "$topic-dlq" --max-delivery-attempts 5 \
       --expiration-period never \
       "${ordering[@]}"
   fi
-  "${G[@]}" pubsub subscriptions add-iam-policy-binding "$1" --member="serviceAccount:$PUBSUB_AGENT" --role=roles/pubsub.subscriber >/dev/null
+  "${G[@]}" pubsub subscriptions add-iam-policy-binding "$sub" --member="serviceAccount:$PUBSUB_AGENT" --role=roles/pubsub.subscriber >/dev/null
 }
 
 log "Suscripciones"
@@ -186,8 +196,8 @@ grant_invoker "$NOTIFICATIONS_URL" "$SA_NOTIF_EDU" "$SA_NOTIF_PH" "$SA_NOTIF_USU
 
 # ── Permisos de publicación (productores) ────────────────────────────
 grant_publisher() { # $1=topic $2=service account
-  "${G[@]}" pubsub topics add-iam-policy-binding "$1" --member="serviceAccount:$2" --role=roles/pubsub.publisher >/dev/null
-  echo "publisher $2 -> $1"
+  "${G[@]}" pubsub topics add-iam-policy-binding "$1$SUFFIX" --member="serviceAccount:$2" --role=roles/pubsub.publisher >/dev/null
+  echo "publisher $2 -> $1$SUFFIX"
 }
 
 log "Productores"
@@ -200,20 +210,21 @@ grant_publisher promocion-humana-eventos "$HUMAN_PROMOTION_SA"
 
 # ── Idempotencia: TTL de eventos_procesados ──────────────────────────
 log "TTL de Firestore"
-"${G[@]}" firestore fields ttls update expira_en --collection-group=eventos_procesados --enable-ttl --async || \
-  echo "(no se pudo configurar el TTL: revisar que la base Firestore sea la (default))"
+"${G[@]}" firestore fields ttls update expira_en --collection-group=eventos_procesados --enable-ttl --database="$FIRESTORE_DATABASE" --async || \
+  echo "(no se pudo configurar el TTL en la base $FIRESTORE_DATABASE)"
 
 # ── Cloud Scheduler (presupuesto $0 / scale-to-zero) ─────────────────
 ensure_job() { # $1=nombre $2=url base $3=path (opcional) $4=schedule (opcional)
+  local job="$1$SUFFIX"
   local path="${3:-/internal/outbox/flush}"
   local sched="${4:-$OUTBOX_FLUSH_SCHEDULE}"
-  if "${G[@]}" scheduler jobs describe "$1" --location "$REGION" >/dev/null 2>&1; then
-    "${G[@]}" scheduler jobs update http "$1" --location "$REGION" \
+  if "${G[@]}" scheduler jobs describe "$job" --location "$REGION" >/dev/null 2>&1; then
+    "${G[@]}" scheduler jobs update http "$job" --location "$REGION" \
       --schedule "$sched" --http-method POST --uri "$2$path" \
       --oidc-service-account-email "$SA_SCHEDULER" --oidc-token-audience "$2"
-    echo "job $1: actualizado ($sched)"
+    echo "job $job: actualizado ($sched)"
   else
-    "${G[@]}" scheduler jobs create http "$1" --location "$REGION" \
+    "${G[@]}" scheduler jobs create http "$job" --location "$REGION" \
       --schedule "$sched" --http-method POST --uri "$2$path" \
       --oidc-service-account-email "$SA_SCHEDULER" --oidc-token-audience "$2"
   fi
