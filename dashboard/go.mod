@@ -6,7 +6,7 @@ require (
 	cloud.google.com/go/firestore v1.25.0
 	cloud.google.com/go/storage v1.68.0
 	github.com/golang-jwt/jwt/v5 v5.3.1
-	golang.org/x/oauth2 v0.36.0
+	golang.org/x/oauth2 v0.38.0
 	google.golang.org/api v0.287.1
 	google.golang.org/grpc v1.83.2
 )
