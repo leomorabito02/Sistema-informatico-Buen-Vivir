@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	firebase.google.com/go/v4 v4.21.0
-	github.com/resend/resend-go/v4 v4.9.0
+	github.com/resend/resend-go/v4 v4.13.0
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/net v0.62.0
 	golang.org/x/oauth2 v0.36.0
