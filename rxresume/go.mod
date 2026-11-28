@@ -6,7 +6,7 @@ require (
 	cloud.google.com/go/storage v1.68.0
 	google.golang.org/api v0.287.1
 	gorm.io/driver/postgres v1.5.7
-	gorm.io/gorm v1.25.9
+	gorm.io/gorm v1.31.2
 )
 
 require (
