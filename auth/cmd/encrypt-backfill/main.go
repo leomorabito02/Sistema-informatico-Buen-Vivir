@@ -25,6 +25,7 @@ const (
 	aadPrefixUsers        = "users:"
 	aadPrefixParticipants = "participants:"
 	aadPrefixTwofa        = "twofa_challenges:"
+	aadPrefixAudit        = "auditoria:"
 )
 
 type encryptedField struct {
@@ -383,6 +384,96 @@ func backfillTable[T any](
 	return stats, res.Error
 }
 
+type auditIPUpdate struct {
+	id uint
+	ip string
+}
+
+func transformAuditRow(kr *crypto.KeyRing, mode string, a *models.AuditLog) (string, bool, error) {
+	if a.IP == "" {
+		return "", false, nil
+	}
+	aad := aadPrefixAudit + a.Accion + ":" + a.Recurso + ":ip"
+	if mode == crypto.BackfillModeVerify {
+		return "", false, crypto.VerifyEncryptedString(kr, a.IP, aad)
+	}
+	return crypto.ReencryptString(kr, a.IP, aad)
+}
+
+func batchUpdateAuditIPs(tx *gorm.DB, updates []auditIPUpdate) error {
+	if len(updates) == 0 {
+		return nil
+	}
+	placeholders := make([]string, len(updates))
+	args := make([]any, 0, len(updates)*2)
+	for i, u := range updates {
+		placeholders[i] = "(CAST(? AS bigint), CAST(? AS text))"
+		args = append(args, u.id, u.ip)
+	}
+	query := "UPDATE auditoria AS a SET ip = v.ip FROM (VALUES " + strings.Join(placeholders, ",") + ") AS v(id, ip) WHERE a.id = v.id"
+	return tx.Exec(query, args...).Error
+}
+
+func backfillAuditTable(db *gorm.DB, kr *crypto.KeyRing, opts crypto.BackfillOptions) (crypto.BackfillStats, error) {
+	stats := crypto.BackfillStats{Service: "auth", Resource: "postgres:auditoria", Mode: opts.Mode, DryRun: opts.DryRun}
+	liveWrite := opts.Mode == crypto.BackfillModeEncrypt && !opts.DryRun
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if liveWrite {
+			if err := tx.Exec("ALTER TABLE auditoria DISABLE TRIGGER auditoria_inmutable").Error; err != nil {
+				return fmt.Errorf("disable audit immutability trigger: %w", err)
+			}
+		}
+		var rows []models.AuditLog
+		batchSize := opts.BatchSize
+		if batchSize <= 0 {
+			batchSize = 100
+		}
+		res := tx.FindInBatches(&rows, batchSize, func(_ *gorm.DB, _ int) error {
+			batch := make([]auditIPUpdate, 0, len(rows))
+			for i := range rows {
+				stats.Scanned++
+				encIP, ch, err := transformAuditRow(kr, opts.Mode, &rows[i])
+				if err != nil {
+					stats.Failed++
+					slog.Error("audit backfill error", slog.Uint64("id", uint64(rows[i].ID)), slog.String("error", err.Error()))
+					continue
+				}
+				if opts.Mode == crypto.BackfillModeVerify {
+					stats.Verified++
+					continue
+				}
+				if !ch {
+					stats.Skipped++
+					continue
+				}
+				if liveWrite {
+					batch = append(batch, auditIPUpdate{id: rows[i].ID, ip: encIP})
+				} else {
+					stats.Updated++
+				}
+			}
+			if liveWrite && len(batch) > 0 {
+				if err := batchUpdateAuditIPs(tx, batch); err != nil {
+					stats.Failed += len(batch)
+					return err
+				}
+				stats.Updated += len(batch)
+			}
+			return nil
+		})
+		if res.Error != nil {
+			return res.Error
+		}
+		if liveWrite {
+			if err := tx.Exec("ALTER TABLE auditoria ENABLE TRIGGER auditoria_inmutable").Error; err != nil {
+				return fmt.Errorf("re-enable audit immutability trigger: %w", err)
+			}
+		}
+		return nil
+	})
+	return stats, err
+}
+
 func runAllPostgresBackfills(db *gorm.DB, kr *crypto.KeyRing, opts crypto.BackfillOptions) ([]crypto.BackfillStats, int) {
 	results := make([]crypto.BackfillStats, 0, 5)
 	failed := 0
@@ -569,7 +660,13 @@ func main() {
 	for _, st := range results {
 		fmt.Println(st.FormatJSON())
 	}
-	if !opts.IncludeAuditBypass {
+	if opts.IncludeAuditBypass {
+		auditSt, auditErr := backfillAuditTable(db, kr, opts)
+		fmt.Println(auditSt.FormatJSON())
+		if auditErr != nil || auditSt.Failed > 0 {
+			failed++
+		}
+	} else {
 		slog.Info("skipping immutable auditoria table (pass --include-audit-with-trigger-bypass only with explicit DBA trigger maintenance window)")
 	}
 

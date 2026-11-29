@@ -209,3 +209,60 @@ func TestRunAllPostgresBackfills_DryRunAndLiveWrite(t *testing.T) {
 		t.Fatalf("sqlmock expectations: %v", err)
 	}
 }
+
+func TestBackfillAuditTable_WithTriggerBypass(t *testing.T) {
+	// Arrange
+	kr, err := crypto.NewKeyRingFromSingleKey("k1", bytes.Repeat([]byte{0x73}, 32), true)
+	if err != nil {
+		t.Fatalf("NewKeyRingFromSingleKey: %v", err)
+	}
+	encIP, ch, err := transformAuditRow(kr, crypto.BackfillModeEncrypt, &models.AuditLog{
+		ID: 1, Accion: "login", Recurso: "auth", IP: "10.0.0.1",
+	})
+	if err != nil || !ch {
+		t.Fatalf("transformAuditRow encrypt failed: ch=%v err=%v", ch, err)
+	}
+	if _, _, err := transformAuditRow(kr, crypto.BackfillModeVerify, &models.AuditLog{
+		ID: 1, Accion: "login", Recurso: "auth", IP: encIP,
+	}); err != nil {
+		t.Fatalf("transformAuditRow verify failed: %v", err)
+	}
+
+	sqlDB, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock: %v", err)
+	}
+	defer func() { _ = sqlDB.Close() }()
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
+	if err != nil {
+		t.Fatalf("gorm.Open: %v", err)
+	}
+
+	mock.ExpectBegin()
+	mock.ExpectExec(`ALTER TABLE auditoria DISABLE TRIGGER auditoria_inmutable`).WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectQuery(`SELECT \* FROM "auditoria" ORDER BY`).WillReturnRows(
+		sqlmock.NewRows([]string{"id", "accion", "recurso", "ip"}).
+			AddRow(1, "login", "auth", "190.1.2.3").
+			AddRow(2, "login", "auth", encIP),
+	)
+	mock.ExpectExec(`UPDATE auditoria AS a SET ip = v\.ip FROM \(VALUES`).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`ALTER TABLE auditoria ENABLE TRIGGER auditoria_inmutable`).WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectCommit()
+
+	// Act
+	st, err := backfillAuditTable(db, kr, crypto.BackfillOptions{
+		Mode:               crypto.BackfillModeEncrypt,
+		DryRun:             false,
+		ConfirmBackup:      true,
+		BatchSize:          500,
+		IncludeAuditBypass: true,
+	})
+
+	// Assert
+	if err != nil || st.Scanned != 2 || st.Updated != 1 || st.Skipped != 1 || st.Failed != 0 {
+		t.Fatalf("unexpected audit backfill stats: st=%+v err=%v", st, err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("sqlmock expectations: %v", err)
+	}
+}
