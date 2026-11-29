@@ -147,16 +147,16 @@ func TestRunAllPostgresBackfills_DryRunAndLiveWrite(t *testing.T) {
 		t.Fatalf("gorm.Open: %v", err)
 	}
 
-	// Dry-run: scans 1 row per table, executes 0 UPDATEs.
-	mock.ExpectQuery(`SELECT \* FROM "users"`).WillReturnRows(
+	// Dry-run: scans 1 row per table (including soft-deleted via Unscoped), executes 0 UPDATEs.
+	mock.ExpectQuery(`SELECT \* FROM "users" ORDER BY`).WillReturnRows(
 		sqlmock.NewRows([]string{"user_id", "first_name", "last_name", "email"}).AddRow("u-1", "Ana", "Gomez", "ana@test.com"))
-	mock.ExpectQuery(`SELECT \* FROM "participants"`).WillReturnRows(
+	mock.ExpectQuery(`SELECT \* FROM "participants" ORDER BY`).WillReturnRows(
 		sqlmock.NewRows([]string{"participant_id", "user_id", "dni"}).AddRow("p-1", "u-1", "30111222"))
-	mock.ExpectQuery(`SELECT \* FROM "participant_documents"`).WillReturnRows(
+	mock.ExpectQuery(`SELECT \* FROM "participant_documents" ORDER BY`).WillReturnRows(
 		sqlmock.NewRows([]string{"id", "name", "doc_url"}).AddRow("d-1", "DNI.pdf", "docs/d1"))
-	mock.ExpectQuery(`SELECT \* FROM "companies"`).WillReturnRows(
+	mock.ExpectQuery(`SELECT \* FROM "companies" ORDER BY`).WillReturnRows(
 		sqlmock.NewRows([]string{"company_id", "business_name", "cuit"}).AddRow("c-1", "Acme", "30-111-1"))
-	mock.ExpectQuery(`SELECT \* FROM "twofa_challenges"`).WillReturnRows(
+	mock.ExpectQuery(`SELECT \* FROM "twofa_challenges" ORDER BY`).WillReturnRows(
 		sqlmock.NewRows([]string{"nonce", "email", "code"}).AddRow("n-1", "ana@test.com", "123456"))
 
 	// Act: dry-run

@@ -114,7 +114,7 @@ func transformAuditRow(kr *crypto.KeyRing, mode string, e *models.AuditEntry) (m
 func runResumesBackfill(db *gorm.DB, kr *crypto.KeyRing, opts crypto.BackfillOptions) (crypto.BackfillStats, error) {
 	stats := crypto.BackfillStats{Service: "rxresume", Resource: "postgres:resumes", Mode: opts.Mode, DryRun: opts.DryRun}
 	var rows []models.Resume
-	res := db.FindInBatches(&rows, opts.BatchSize, func(_ *gorm.DB, _ int) error {
+	res := db.Unscoped().FindInBatches(&rows, opts.BatchSize, func(_ *gorm.DB, _ int) error {
 		for i := range rows {
 			stats.Scanned++
 			updates, changed, err := transformResumeRow(kr, opts.Mode, &rows[i])
@@ -132,7 +132,7 @@ func runResumesBackfill(db *gorm.DB, kr *crypto.KeyRing, opts crypto.BackfillOpt
 				continue
 			}
 			if !opts.DryRun {
-				if err := db.Model(&models.Resume{}).Where("id = ?", rows[i].ID).Updates(updates).Error; err != nil {
+				if err := db.Unscoped().Model(&models.Resume{}).Where("id = ?", rows[i].ID).Updates(updates).Error; err != nil {
 					stats.Failed++
 					continue
 				}
@@ -147,7 +147,7 @@ func runResumesBackfill(db *gorm.DB, kr *crypto.KeyRing, opts crypto.BackfillOpt
 func runAuditBackfill(db *gorm.DB, kr *crypto.KeyRing, opts crypto.BackfillOptions) (crypto.BackfillStats, error) {
 	stats := crypto.BackfillStats{Service: "rxresume", Resource: "postgres:auditoria_rxresume", Mode: opts.Mode, DryRun: opts.DryRun}
 	var rows []models.AuditEntry
-	res := db.FindInBatches(&rows, opts.BatchSize, func(_ *gorm.DB, _ int) error {
+	res := db.Unscoped().FindInBatches(&rows, opts.BatchSize, func(_ *gorm.DB, _ int) error {
 		for i := range rows {
 			stats.Scanned++
 			updates, changed, err := transformAuditRow(kr, opts.Mode, &rows[i])
@@ -164,7 +164,7 @@ func runAuditBackfill(db *gorm.DB, kr *crypto.KeyRing, opts crypto.BackfillOptio
 				continue
 			}
 			if !opts.DryRun {
-				if err := db.Model(&models.AuditEntry{}).Where("id = ?", rows[i].ID).Updates(updates).Error; err != nil {
+				if err := db.Unscoped().Model(&models.AuditEntry{}).Where("id = ?", rows[i].ID).Updates(updates).Error; err != nil {
 					stats.Failed++
 					continue
 				}
