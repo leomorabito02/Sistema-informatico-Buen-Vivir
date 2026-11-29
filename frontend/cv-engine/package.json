@@ -50,7 +50,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@react-pdf/types": "^2.14.0",
+    "@react-pdf/types": "^2.14.1",
     "@types/node": "^22.0.0",
     "@types/react": "^19.3.3",
     "esbuild": "0.28.2",
