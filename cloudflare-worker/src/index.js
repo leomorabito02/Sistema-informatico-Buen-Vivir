@@ -37,9 +37,9 @@ export default {
 async function handleGetImpact(env) {
   const kvData = await env.IMPACT_KV.get("impact_stats");
   const defaultStats = {
-    activeParticipants: 248,
-    volunteers: 32,
-    courses: "Pendiente",
+    activeParticipants: 0,
+    volunteers: 0,
+    courses: 0,
     updatedAt: new Date().toISOString(),
   };
 
@@ -83,7 +83,7 @@ async function handleUpdateImpact(request, env) {
     const stats = {
       activeParticipants: payload.activeParticipants ?? existingStats.activeParticipants ?? 0,
       volunteers: payload.volunteers ?? existingStats.volunteers ?? 0,
-      courses: payload.courses ?? existingStats.courses ?? "Pendiente",
+      courses: payload.courses ?? existingStats.courses ?? 0,
       updatedAt: new Date().toISOString(),
     };
 

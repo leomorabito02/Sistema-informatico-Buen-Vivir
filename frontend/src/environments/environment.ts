@@ -8,15 +8,22 @@ declare global {
   }
 }
 
+/** Resolves the public Impact Worker URL, ignoring empty or unexpanded template placeholders. */
+function resolveWorkerImpactUrl(): string {
+  const configured = window.__env?.workerImpactUrl?.trim();
+  if (configured && !configured.startsWith("${")) {
+    return configured;
+  }
+  return "https://buen-vivir-impact-staging.leonardomorabito02.workers.dev/api/impact";
+}
+
 export const environment = {
   production: false,
   apiUrl: window.__env?.apiUrl,
   // Base del microservicio de Educación. Vacío = mismo origen (útil detrás
   // del api-gateway o del proxy de `ng serve -c local`).
   educationApiUrl: window.__env?.educationApiUrl ?? "",
-  workerImpactUrl:
-    window.__env?.workerImpactUrl ??
-    "https://buen-vivir-impact-staging.leonardomorabito02.workers.dev/api/impact",
+  workerImpactUrl: resolveWorkerImpactUrl(),
   firebase: {
     projectId: "ceibuenvivir",
     appId: "1:429506836254:web:45f5eb50d86f074323bb0f",
