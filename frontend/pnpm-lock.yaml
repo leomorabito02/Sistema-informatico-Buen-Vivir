@@ -157,8 +157,8 @@ importers:
         specifier: ^3.0.1
         version: 3.0.1
       '@uiw/color-convert':
-        specifier: ^2.10.3
-        version: 2.10.3(@babel/runtime@7.29.16)
+        specifier: ^2.10.4
+        version: 2.10.4(@babel/runtime@7.29.16)
       cjk-regex:
         specifier: ^3.5.0
         version: 3.5.0
@@ -3586,8 +3586,8 @@ packages:
     resolution: {integrity: sha512-YR65gGdGvTUAWLldC3xLOvOzamdGzB4A5/N8rehEaHs3Zvoe39BhgY+u0SPch1OvrVTfLcc55wsSgK2NcnTS/A==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@uiw/color-convert@2.10.3':
-    resolution: {integrity: sha512-5tIjb4CZzGR7K3Sshswsuuc6FOAFNFwjtF0hkhKH3f+CMauC4Akv7LPq6o9v68S7dIAeKvfj8qWg5Tc2I1TVSA==}
+  '@uiw/color-convert@2.10.4':
+    resolution: {integrity: sha512-di+OdhBkltN7Wk9aVUKUk562NA9HnbMcFkAfzQBx6tAhrtj2plMMSP3oTtPdcKN2xXRiDIdPZLDB5dB6kUvInw==}
     peerDependencies:
       '@babel/runtime': '>=7.19.0'
 
@@ -10866,7 +10866,7 @@ snapshots:
       '@typescript-eslint/types': 8.68.0
       eslint-visitor-keys: 5.0.1
 
-  '@uiw/color-convert@2.10.3(@babel/runtime@7.29.16)':
+  '@uiw/color-convert@2.10.4(@babel/runtime@7.29.16)':
     dependencies:
       '@babel/runtime': 7.29.16
 

@@ -33,7 +33,7 @@
     "@react-pdf/hyphenate": "0.1.0",
     "@react-pdf/renderer": "^4.9.1",
     "@sindresorhus/slugify": "^3.0.1",
-    "@uiw/color-convert": "^2.10.3",
+    "@uiw/color-convert": "^2.10.4",
     "cjk-regex": "^3.5.0",
     "cn": "^0.3.0",
     "css-tree": "^3.2.1",
