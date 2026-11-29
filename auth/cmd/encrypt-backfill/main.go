@@ -352,7 +352,7 @@ func backfillTable[T any](
 ) (crypto.BackfillStats, error) {
 	stats := crypto.BackfillStats{Service: "auth", Resource: "postgres:" + resource, Mode: opts.Mode, DryRun: opts.DryRun}
 	var rows []T
-	res := db.FindInBatches(&rows, opts.BatchSize, func(_ *gorm.DB, _ int) error {
+	res := db.Unscoped().FindInBatches(&rows, opts.BatchSize, func(_ *gorm.DB, _ int) error {
 		for i := range rows {
 			stats.Scanned++
 			up, ch, err := transform(kr, opts.Mode, &rows[i])
@@ -371,7 +371,7 @@ func backfillTable[T any](
 			}
 			if !opts.DryRun {
 				var zero T
-				if err := db.Model(&zero).Where(pkCol+" = ?", pkFn(&rows[i])).Updates(up).Error; err != nil {
+				if err := db.Unscoped().Model(&zero).Where(pkCol+" = ?", pkFn(&rows[i])).Updates(up).Error; err != nil {
 					stats.Failed++
 					continue
 				}

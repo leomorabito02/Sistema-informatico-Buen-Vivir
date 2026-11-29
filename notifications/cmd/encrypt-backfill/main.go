@@ -113,7 +113,7 @@ func transformRecipientRow(kr *crypto.KeyRing, mode string, r *models.Notificati
 func backfillNotifications(db *gorm.DB, kr *crypto.KeyRing, opts crypto.BackfillOptions) (crypto.BackfillStats, error) {
 	stats := crypto.BackfillStats{Service: "notifications", Resource: "postgres:notifications", Mode: opts.Mode, DryRun: opts.DryRun}
 	var rows []models.Notification
-	res := db.FindInBatches(&rows, opts.BatchSize, func(_ *gorm.DB, _ int) error {
+	res := db.Unscoped().FindInBatches(&rows, opts.BatchSize, func(_ *gorm.DB, _ int) error {
 		for i := range rows {
 			stats.Scanned++
 			up, ch, err := transformNotificationRow(kr, opts.Mode, &rows[i])
@@ -131,7 +131,7 @@ func backfillNotifications(db *gorm.DB, kr *crypto.KeyRing, opts crypto.Backfill
 				continue
 			}
 			if !opts.DryRun {
-				if err := db.Model(&models.Notification{}).Where("id = ?", rows[i].ID).Updates(up).Error; err != nil {
+				if err := db.Unscoped().Model(&models.Notification{}).Where("id = ?", rows[i].ID).Updates(up).Error; err != nil {
 					stats.Failed++
 					continue
 				}
@@ -146,7 +146,7 @@ func backfillNotifications(db *gorm.DB, kr *crypto.KeyRing, opts crypto.Backfill
 func backfillRecipients(db *gorm.DB, kr *crypto.KeyRing, opts crypto.BackfillOptions) (crypto.BackfillStats, error) {
 	stats := crypto.BackfillStats{Service: "notifications", Resource: "postgres:notification_recipients", Mode: opts.Mode, DryRun: opts.DryRun}
 	var rows []models.NotificationRecipient
-	res := db.FindInBatches(&rows, opts.BatchSize, func(_ *gorm.DB, _ int) error {
+	res := db.Unscoped().FindInBatches(&rows, opts.BatchSize, func(_ *gorm.DB, _ int) error {
 		for i := range rows {
 			stats.Scanned++
 			up, ch, err := transformRecipientRow(kr, opts.Mode, &rows[i])
@@ -163,7 +163,7 @@ func backfillRecipients(db *gorm.DB, kr *crypto.KeyRing, opts crypto.BackfillOpt
 				continue
 			}
 			if !opts.DryRun {
-				if err := db.Model(&models.NotificationRecipient{}).Where("recipient_id = ?", rows[i].RecipientID).Updates(up).Error; err != nil {
+				if err := db.Unscoped().Model(&models.NotificationRecipient{}).Where("recipient_id = ?", rows[i].RecipientID).Updates(up).Error; err != nil {
 					stats.Failed++
 					continue
 				}
