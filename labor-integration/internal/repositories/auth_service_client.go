@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 
 	"buenvivir/labor-integration/api/proto/authpb"
+	"buenvivir/labor-integration/internal/transport"
 )
 
 const defaultAuthCallTimeout = 5 * time.Second
@@ -74,13 +74,17 @@ func NewAuthServiceClient(target string, opts ...AuthServiceClientOption) (AuthS
 	if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
 		return &httpAuthServiceClient{
 			baseURL:    target,
-			httpClient: &http.Client{Timeout: defaultAuthCallTimeout},
+			httpClient: transport.NewHardenedHTTPClient(defaultAuthCallTimeout),
 			idToken:    o.idToken,
 			jwtSecret:  o.jwtSecret,
 		}, nil
 	}
 
-	conn, err := grpc.NewClient(target, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	grpcCfg := transport.GRPCClientConfigFromEnv(target, "auth", "labor-integration")
+	if o.jwtSecret != "" && grpcCfg.ServiceJWTSecret == "" {
+		grpcCfg.ServiceJWTSecret = o.jwtSecret
+	}
+	conn, err := transport.NewGRPCClientConn(context.Background(), grpcCfg)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to auth-service: %w", err)
 	}
@@ -118,13 +122,18 @@ func (c *authServiceClient) GetActiveUserIDsByRoles(ctx context.Context, roles [
 
 func (c *authServiceClient) GetUserNames(ctx context.Context, userIDs []string) (map[string]string, error) {
 	names := make(map[string]string, len(userIDs))
-	for _, id := range userIDs {
-		resp, err := c.client.GetUserContact(ctx, &authpb.GetUserContactRequest{UserId: id})
-		if err != nil || resp == nil {
-			continue
-		}
-		if n := strings.TrimSpace(resp.FirstName + " " + resp.LastName); n != "" {
-			names[id] = n
+	if len(userIDs) == 0 {
+		return names, nil
+	}
+	callCtx, cancel := context.WithTimeout(ctx, defaultAuthCallTimeout)
+	defer cancel()
+	resp, err := c.client.GetUsersByIDs(callCtx, &authpb.GetUsersByIDsRequest{UserIds: userIDs})
+	if err != nil {
+		return names, err
+	}
+	for _, u := range resp.GetUsers() {
+		if n := strings.TrimSpace(u.GetFirstName() + " " + u.GetLastName()); n != "" {
+			names[u.GetUserId()] = n
 		}
 	}
 	return names, nil

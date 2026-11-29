@@ -2,10 +2,14 @@ package renderer
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"google.golang.org/grpc"
+
+	"buenvivir/rxresume/api/proto/cvrendererpb"
 	"buenvivir/rxresume/internal/models"
 )
 
@@ -64,5 +68,50 @@ func TestRendererClient_RenderPDF_ServerError(t *testing.T) {
 	// Assert
 	if err == nil {
 		t.Fatal("expected error from server error status, got nil")
+	}
+}
+
+type fakeCVRendererServer struct {
+	cvrendererpb.UnimplementedCVRendererServiceServer
+	pdf []byte
+}
+
+func (f *fakeCVRendererServer) RenderPDF(_ context.Context, req *cvrendererpb.RenderPDFRequest) (*cvrendererpb.RenderPDFResponse, error) {
+	if len(req.GetCvJson()) == 0 {
+		return nil, grpc.ErrClientConnClosing
+	}
+	return &cvrendererpb.RenderPDFResponse{PdfBytes: f.pdf}, nil
+}
+
+func TestRendererClient_RenderPDF_GRPC(t *testing.T) {
+	// Arrange
+	expectedPDF := []byte("%PDF-1.7 grpc-content")
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	srv := grpc.NewServer()
+	cvrendererpb.RegisterCVRendererServiceServer(srv, &fakeCVRendererServer{pdf: expectedPDF})
+	go func() { _ = srv.Serve(lis) }()
+	defer srv.Stop()
+
+	t.Setenv("GRPC_TLS_MODE", "insecure")
+	t.Setenv("INTERNAL_GRPC_JWT_SECRET", "")
+	client := NewClient(lis.Addr().String())
+	resume := &models.Resume{
+		ID:     "rsm-grpc",
+		UserID: "usr-1",
+		Data:   models.ResumeData{Basics: models.Basics{Name: "Maria gRPC"}},
+	}
+
+	// Act
+	pdfBytes, err := client.RenderPDF(context.Background(), resume)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("RenderPDF gRPC error: %v", err)
+	}
+	if string(pdfBytes) != string(expectedPDF) {
+		t.Fatalf("expected %q, got %q", expectedPDF, pdfBytes)
 	}
 }

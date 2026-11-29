@@ -1,9 +1,12 @@
 package utils
 
 import (
+	"bytes"
 	"regexp"
 	"testing"
 	"time"
+
+	"auth/internal/crypto"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
@@ -134,7 +137,7 @@ func TestTwofaStore_PostgresPersistence(t *testing.T) {
 		WithArgs("user@example.com").
 		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(regexp.QuoteMeta(`INSERT INTO "twofa_challenges"`)).
-		WithArgs(sqlmock.AnyArg(), "user@example.com", `["usr-1"]`, "email_setup", "123456", "", 0, sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WithArgs(sqlmock.AnyArg(), "user@example.com", "", `["usr-1"]`, "email_setup", "123456", "", 0, sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectCommit()
 
@@ -159,5 +162,99 @@ func TestTwofaStore_PostgresPersistence(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, "123456", code)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestTwofaStore_EncryptedPostgresOperations(t *testing.T) {
+	// Arrange
+	db, mock := setupTwofaTestDB(t)
+	kr, err := crypto.NewKeyRingFromSingleKey("k1", bytes.Repeat([]byte{0x44}, 32), true)
+	require.NoError(t, err)
+	store := newTwofaStore()
+	store.SetDB(db)
+	store.SetCipher(kr)
+
+	emailHash := kr.BlindIndex("ana@example.com", "twofa_challenges.email")
+
+	// Act 1: CreateChallenge encrypts email, code, secret & stores email_hash
+	mock.ExpectBegin()
+	mock.ExpectExec(regexp.QuoteMeta(`DELETE FROM "twofa_challenges" WHERE email_hash = $1 OR email = $2`)).
+		WithArgs(emailHash, "ana@example.com").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec(regexp.QuoteMeta(`INSERT INTO "twofa_challenges"`)).
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectCommit()
+
+	nonce, err := store.CreateChallenge("Ana@Example.com", []string{"u-1"}, "totp", "112233", "BASE32SECRET", 5*time.Minute)
+	require.NoError(t, err)
+	require.NotEmpty(t, nonce)
+
+	now := time.Now()
+	encEmail, _ := kr.Encrypt("ana@example.com", twofaFieldAAD(nonce, "email"))
+	encCode, _ := kr.Encrypt("112233", twofaFieldAAD(nonce, "code"))
+	encSecret, _ := kr.Encrypt("BASE32SECRET", twofaFieldAAD(nonce, "secret"))
+	cols := []string{"nonce", "email", "email_hash", "user_ids_json", "method", "code", "secret", "attempts", "expires_at", "created_at", "updated_at"}
+
+	// Act 2: GetChallenge decrypts fields
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "twofa_challenges" WHERE nonce = $1 AND expires_at > $2 LIMIT $3`)).
+		WithArgs(nonce, sqlmock.AnyArg(), 1).
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(nonce, encEmail, emailHash, `["u-1"]`, "totp", encCode, encSecret, 0, now.Add(5*time.Minute), now, now))
+	ch, ok := store.GetChallenge(nonce)
+	require.True(t, ok)
+	assert.Equal(t, "ana@example.com", ch.Email)
+	assert.Equal(t, "112233", ch.Code)
+	assert.Equal(t, "BASE32SECRET", ch.Secret)
+
+	// Act 3: GetChallengeByEmail queries by email_hash
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "twofa_challenges" WHERE (email_hash = $1 OR email = $2) AND expires_at > $3 ORDER BY created_at DESC LIMIT $4`)).
+		WithArgs(emailHash, "ana@example.com", sqlmock.AnyArg(), 1).
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(nonce, encEmail, emailHash, `["u-1"]`, "totp", encCode, encSecret, 0, now.Add(5*time.Minute), now, now))
+	chByEmail, ok := store.GetChallengeByEmail("Ana@Example.com")
+	require.True(t, ok)
+	assert.Equal(t, "112233", chByEmail.Code)
+
+	// Act 4: UpdateCode encrypts new code
+	mock.ExpectBegin()
+	mock.ExpectExec(regexp.QuoteMeta(`UPDATE "twofa_challenges" SET`)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+	assert.True(t, store.UpdateCode(nonce, "998877", 5*time.Minute))
+
+	// Act 5: RecordFailedAttempt increments attempts and locks at 5
+	mock.ExpectBegin()
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "twofa_challenges" WHERE nonce = $1 LIMIT $2`)).
+		WithArgs(nonce, 1).
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(nonce, encEmail, emailHash, `["u-1"]`, "totp", encCode, encSecret, 1, now.Add(5*time.Minute), now, now))
+	mock.ExpectExec(regexp.QuoteMeta(`UPDATE "twofa_challenges" SET`)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+	left, locked := store.RecordFailedAttempt(nonce)
+	assert.False(t, locked)
+	assert.Equal(t, 3, left)
+
+	mock.ExpectBegin()
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "twofa_challenges" WHERE nonce = $1 LIMIT $2`)).
+		WithArgs(nonce, 1).
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(nonce, encEmail, emailHash, `["u-1"]`, "totp", encCode, encSecret, 4, now.Add(5*time.Minute), now, now))
+	mock.ExpectExec(regexp.QuoteMeta(`DELETE FROM "twofa_challenges" WHERE nonce = $1`)).
+		WithArgs(nonce).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+	left, locked = store.RecordFailedAttempt(nonce)
+	assert.True(t, locked)
+	assert.Equal(t, 0, left)
+
+	// Act 6: ConsumeChallenge returns decrypted challenge and deletes row
+	mock.ExpectBegin()
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "twofa_challenges" WHERE nonce = $1 AND expires_at > $2 LIMIT $3`)).
+		WithArgs(nonce, sqlmock.AnyArg(), 1).
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(nonce, encEmail, emailHash, `["u-1"]`, "totp", encCode, encSecret, 0, now.Add(5*time.Minute), now, now))
+	mock.ExpectExec(regexp.QuoteMeta(`DELETE FROM "twofa_challenges" WHERE nonce = $1`)).
+		WithArgs(nonce).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+	consumed, ok := store.ConsumeChallenge(nonce)
+	require.True(t, ok)
+	assert.Equal(t, "ana@example.com", consumed.Email)
 	require.NoError(t, mock.ExpectationsWereMet())
 }

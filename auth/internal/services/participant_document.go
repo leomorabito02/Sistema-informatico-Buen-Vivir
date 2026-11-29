@@ -74,8 +74,9 @@ func (s *participantService) UploadDocument(ctx context.Context, participantID s
 		return nil, err
 	}
 
-	cleanName := filepath.Base(originalName)
-	objectName := fmt.Sprintf("%s%s/%d_%s", documentStoragePrefix, participantID, time.Now().Unix(), cleanName)
+	// Use an opaque random object name so original filenames (potential PII) never appear in GCS paths or cleanup logs.
+	ext := strings.ToLower(filepath.Ext(filepath.Base(originalName)))
+	objectName := fmt.Sprintf("%s%s/%s%s", documentStoragePrefix, participantID, utils.GenerateRandomString(24), ext)
 	
 	docURL, err := s.storage.UploadFile(ctx, objectName, file, contentType)
 	if err != nil {
@@ -140,8 +141,8 @@ func (s *participantService) UpdateDocument(ctx context.Context, participantID s
 	var oldDocURL string
 
 	if file != nil {
-		cleanName := filepath.Base(originalName)
-		newObjectName = fmt.Sprintf("%s%s/%d_%s", documentStoragePrefix, participantID, time.Now().Unix(), cleanName)
+		ext := strings.ToLower(filepath.Ext(filepath.Base(originalName)))
+		newObjectName = fmt.Sprintf("%s%s/%s%s", documentStoragePrefix, participantID, utils.GenerateRandomString(24), ext)
 		
 		docURL, err := s.storage.UploadFile(ctx, newObjectName, file, contentType)
 		if err != nil {

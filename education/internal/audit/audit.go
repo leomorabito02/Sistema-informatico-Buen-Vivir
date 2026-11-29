@@ -6,14 +6,20 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"sync"
 	"time"
 
 	"cloud.google.com/go/firestore"
 
+	"buenvivir/education/internal/crypto"
 	"buenvivir/education/internal/events"
 )
 
-const Collection = "auditoria"
+// Collection isolates education audit records from human-promotion's legacy collection.
+const Collection = "auditoria_educacion"
+
+// LegacyCollection identifies the historical shared audit collection migrated during backfill.
+const LegacyCollection = "auditoria"
 
 const (
 	AccionBaja       = "baja"
@@ -26,8 +32,6 @@ const (
 	RecursoAsistenciaGeneral = "asistencia_general"
 )
 
-// Entry es un registro de auditoría. No guarda datos personales ni la
-// observación de la asistencia: solo qué se tocó.
 type Entry struct {
 	UsuarioID     string    `firestore:"usuario_id"`
 	Accion        string    `firestore:"accion"`
@@ -38,10 +42,32 @@ type Entry struct {
 	CorrelationID string    `firestore:"correlation_id"`
 }
 
+var (
+	cipherMu      sync.RWMutex
+	defaultCipher crypto.Cipher
+)
+
+// SetCipher configures the cipher used to encrypt client IP addresses on new audit records.
+func SetCipher(c crypto.Cipher) {
+	cipherMu.Lock()
+	defaultCipher = c
+	cipherMu.Unlock()
+}
+
+func currentCipher() crypto.Cipher {
+	cipherMu.RLock()
+	c := defaultCipher
+	cipherMu.RUnlock()
+	return c
+}
+
+// IPAAD returns the authenticated data string binding an audit IP to its action and resource.
+func IPAAD(accion, recurso string) string {
+	return "auditoria:" + accion + ":" + recurso + ":ip"
+}
+
 type ipKey struct{}
 
-// WithClientIP guarda la IP del cliente en el contexto. Recibe
-// RemoteAddr (ya resuelto por middleware.RealIP) y le saca el puerto.
 func WithClientIP(ctx context.Context, remoteAddr string) context.Context {
 	ip := remoteAddr
 	if host, _, err := net.SplitHostPort(remoteAddr); err == nil {
@@ -50,27 +76,29 @@ func WithClientIP(ctx context.Context, remoteAddr string) context.Context {
 	return context.WithValue(ctx, ipKey{}, ip)
 }
 
-// ClientIP devuelve la IP guardada con WithClientIP ("" si no hay).
 func ClientIP(ctx context.Context) string {
 	v, _ := ctx.Value(ipKey{}).(string)
 	return v
 }
 
-// NewEntry arma el registro con el usuario, la IP y el correlation id
-// del contexto del request.
 func NewEntry(ctx context.Context, accion, recurso, recursoID string) Entry {
+	ip := ClientIP(ctx)
+	if c := currentCipher(); c != nil && ip != "" {
+		if enc, err := c.Encrypt(ip, IPAAD(accion, recurso)); err == nil {
+			ip = enc
+		}
+	}
 	return Entry{
 		UsuarioID:     events.ActorFrom(ctx),
 		Accion:        accion,
 		Recurso:       recurso,
 		RecursoID:     recursoID,
 		Timestamp:     time.Now().UTC(),
-		IP:            ClientIP(ctx),
+		IP:            ip,
 		CorrelationID: events.CorrelationIDFrom(ctx),
 	}
 }
 
-// RecordTx agrega el registro dentro de la transacción tx.
 func RecordTx(ctx context.Context, client *firestore.Client, tx *firestore.Transaction, accion, recurso, recursoID string) error {
 	if err := tx.Create(client.Collection(Collection).NewDoc(), NewEntry(ctx, accion, recurso, recursoID)); err != nil {
 		return fmt.Errorf("error registrando auditoría: %w", err)

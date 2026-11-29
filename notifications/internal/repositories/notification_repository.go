@@ -9,12 +9,16 @@ import (
 	"sync"
 	"time"
 
+	"buenvivir/notifications/internal/crypto"
 	"buenvivir/notifications/internal/models"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
-const queryRecipientAndUser = "recipient_id = ? AND user_id = ?"
+const (
+	queryRecipientAndUser = "recipient_id = ? AND user_id = ?"
+	queryRecipientByID    = "recipient_id = ?"
+)
 
 // NotificationRepository defines persistence operations for notifications, recipients, and user preferences.
 type NotificationRepository interface {
@@ -39,15 +43,125 @@ type NotificationRepository interface {
 }
 
 type notificationRepository struct {
-	db *gorm.DB
+	db     *gorm.DB
+	cipher crypto.Cipher
 }
 
 // NewNotificationRepository returns a GORM-backed implementation if db is provided, otherwise falls back to in-memory.
-func NewNotificationRepository(db *gorm.DB) NotificationRepository {
+func NewNotificationRepository(db *gorm.DB, c ...crypto.Cipher) NotificationRepository {
 	if db == nil {
 		return NewMemoryNotificationRepository()
 	}
-	return &notificationRepository{db: db}
+	var cip crypto.Cipher
+	if len(c) > 0 {
+		cip = c[0]
+	}
+	return &notificationRepository{db: db, cipher: cip}
+}
+
+func notifFieldAAD(notifID, field string) string {
+	return "notifications:" + notifID + ":" + field
+}
+
+func recipientErrorAAD(recipientID string) string {
+	return "notification_recipients:" + recipientID + ":error_message"
+}
+
+// EncryptNotificationCopy returns a shallow copy of n with encrypted title, message, action_url, and data_enc.
+func EncryptNotificationCopy(c crypto.Cipher, n *models.Notification) (*models.Notification, error) {
+	if c == nil || n == nil {
+		return n, nil
+	}
+	cp := *n
+	var err error
+	if cp.Title, err = c.Encrypt(n.Title, notifFieldAAD(n.ID, "title")); err != nil {
+		return nil, err
+	}
+	if cp.Message, err = c.Encrypt(n.Message, notifFieldAAD(n.ID, "message")); err != nil {
+		return nil, err
+	}
+	if n.ActionURL != nil && *n.ActionURL != "" {
+		encURL, encErr := c.Encrypt(*n.ActionURL, notifFieldAAD(n.ID, "action_url"))
+		if encErr != nil {
+			return nil, encErr
+		}
+		cp.ActionURL = &encURL
+	}
+	if n.Data != "" && n.Data != "{}" {
+		if cp.DataEnc, err = c.Encrypt(n.Data, notifFieldAAD(n.ID, "data")); err != nil {
+			return nil, err
+		}
+		cp.Data = "{}"
+	}
+	return &cp, nil
+}
+
+// DecryptNotificationInPlace decrypts sensitive notification fields in place.
+func DecryptNotificationInPlace(c crypto.Cipher, n *models.Notification) error {
+	if c == nil || n == nil {
+		return nil
+	}
+	var err error
+	if n.Title, err = c.DecryptOrPlaintext(n.Title, notifFieldAAD(n.ID, "title")); err != nil {
+		return err
+	}
+	if n.Message, err = c.DecryptOrPlaintext(n.Message, notifFieldAAD(n.ID, "message")); err != nil {
+		return err
+	}
+	if n.ActionURL != nil && *n.ActionURL != "" {
+		decURL, decErr := c.DecryptOrPlaintext(*n.ActionURL, notifFieldAAD(n.ID, "action_url"))
+		if decErr != nil {
+			return decErr
+		}
+		n.ActionURL = &decURL
+	}
+	if n.DataEnc != "" {
+		decData, decErr := c.Decrypt(n.DataEnc, notifFieldAAD(n.ID, "data"))
+		if decErr != nil {
+			return decErr
+		}
+		n.Data = decData
+		n.DataEnc = ""
+	}
+	return nil
+}
+
+func encryptRecipientsCopy(c crypto.Cipher, recs []models.NotificationRecipient) ([]models.NotificationRecipient, error) {
+	if c == nil || len(recs) == 0 {
+		return recs, nil
+	}
+	out := make([]models.NotificationRecipient, len(recs))
+	for i, rec := range recs {
+		cp := rec
+		if rec.ErrorMessage != nil && *rec.ErrorMessage != "" {
+			enc, err := c.Encrypt(*rec.ErrorMessage, recipientErrorAAD(rec.RecipientID))
+			if err != nil {
+				return nil, err
+			}
+			cp.ErrorMessage = &enc
+		}
+		out[i] = cp
+	}
+	return out, nil
+}
+
+func decryptRecipientInPlace(c crypto.Cipher, rec *models.NotificationRecipient) error {
+	if c == nil || rec == nil {
+		return nil
+	}
+	if rec.ErrorMessage != nil && *rec.ErrorMessage != "" {
+		dec, err := c.DecryptOrPlaintext(*rec.ErrorMessage, recipientErrorAAD(rec.RecipientID))
+		if err != nil {
+			return err
+		}
+		rec.ErrorMessage = &dec
+	}
+	if rec.Notification != nil {
+		if err := DecryptNotificationInPlace(c, rec.Notification); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (r *notificationRepository) FindByUserID(ctx context.Context, userID string) ([]*models.Notification, error) {
@@ -73,19 +187,9 @@ func (r *notificationRepository) CreateNotification(ctx context.Context, notific
 	if notification == nil {
 		return errors.New("notification cannot be nil")
 	}
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		defer func() {
-			if rec := recover(); rec != nil {
-				tx.Rollback()
-			}
-		}()
-		return tx.Create(notification).Error
-	})
-}
-
-func (r *notificationRepository) CreateRecipients(ctx context.Context, recipients []models.NotificationRecipient) error {
-	if len(recipients) == 0 {
-		return nil
+	enc, err := EncryptNotificationCopy(r.cipher, notification)
+	if err != nil {
+		return err
 	}
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		defer func() {
@@ -93,7 +197,25 @@ func (r *notificationRepository) CreateRecipients(ctx context.Context, recipient
 				tx.Rollback()
 			}
 		}()
-		return tx.Create(&recipients).Error
+		return tx.Create(enc).Error
+	})
+}
+
+func (r *notificationRepository) CreateRecipients(ctx context.Context, recipients []models.NotificationRecipient) error {
+	if len(recipients) == 0 {
+		return nil
+	}
+	enc, err := encryptRecipientsCopy(r.cipher, recipients)
+	if err != nil {
+		return err
+	}
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		defer func() {
+			if rec := recover(); rec != nil {
+				tx.Rollback()
+			}
+		}()
+		return tx.Create(&enc).Error
 	})
 }
 
@@ -111,7 +233,15 @@ func (r *notificationRepository) FindRecipientsByUserID(ctx context.Context, use
 		query = query.Offset(offset)
 	}
 	err := query.Find(&list).Error
-	return list, err
+	if err != nil {
+		return nil, err
+	}
+	for i := range list {
+		if err := decryptRecipientInPlace(r.cipher, &list[i]); err != nil {
+			return nil, err
+		}
+	}
+	return list, nil
 }
 
 func (r *notificationRepository) FindRecipientByID(ctx context.Context, recipientID, userID string) (*models.NotificationRecipient, error) {
@@ -124,6 +254,9 @@ func (r *notificationRepository) FindRecipientByID(ctx context.Context, recipien
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errors.New("notification not found")
 		}
+		return nil, err
+	}
+	if err := decryptRecipientInPlace(r.cipher, &recipient); err != nil {
 		return nil, err
 	}
 	return &recipient, nil
@@ -212,29 +345,53 @@ func (r *notificationRepository) FindPendingRecipients(ctx context.Context, limi
 		query = query.Limit(limit)
 	}
 	err := query.Find(&pending).Error
-	return pending, err
+	if err != nil {
+		return nil, err
+	}
+	for i := range pending {
+		if err := decryptRecipientInPlace(r.cipher, &pending[i]); err != nil {
+			return nil, err
+		}
+	}
+	return pending, nil
 }
 
 func (r *notificationRepository) UpdateRecipientRetry(ctx context.Context, recipientID string, attempts int, nextAttemptAt time.Time, lastError string) error {
+	storedErr := lastError
+	if r.cipher != nil && lastError != "" {
+		enc, err := r.cipher.Encrypt(lastError, recipientErrorAAD(recipientID))
+		if err != nil {
+			return err
+		}
+		storedErr = enc
+	}
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return tx.Model(&models.NotificationRecipient{}).
-			Where("recipient_id = ?", recipientID).
+			Where(queryRecipientByID, recipientID).
 			Updates(map[string]interface{}{
 				"attempts":        attempts,
 				"next_attempt_at": nextAttemptAt,
-				"error_message":   lastError,
+				"error_message":   storedErr,
 			}).Error
 	})
 }
 
 func (r *notificationRepository) UpdateRecipientDead(ctx context.Context, recipientID string, lastError string) error {
+	storedErr := lastError
+	if r.cipher != nil && lastError != "" {
+		enc, err := r.cipher.Encrypt(lastError, recipientErrorAAD(recipientID))
+		if err != nil {
+			return err
+		}
+		storedErr = enc
+	}
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return tx.Model(&models.NotificationRecipient{}).
-			Where("recipient_id = ?", recipientID).
+			Where(queryRecipientByID, recipientID).
 			Updates(map[string]interface{}{
 				"email_status":  models.DeliveryStatusDead,
 				"push_status":   models.DeliveryStatusDead,
-				"error_message": lastError,
+				"error_message": storedErr,
 			}).Error
 	})
 }
@@ -243,9 +400,11 @@ func (r *notificationRepository) CreateNotificationAndRecipients(ctx context.Con
 	if notification == nil {
 		return errors.New("notification cannot be nil")
 	}
+	encNotif, err := EncryptNotificationCopy(r.cipher, notification)
+	if err != nil {
+		return err
+	}
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Primero se descartan los destinatarios que ya la recibieron (mismo dedupe_key: un
-		// reintento de Pub/Sub). Si no queda ninguno, tampoco se guarda la notificación.
 		toInsert := make([]models.NotificationRecipient, 0, len(recipients))
 		for _, rec := range recipients {
 			if rec.DedupeKey != "" {
@@ -264,11 +423,15 @@ func (r *notificationRepository) CreateNotificationAndRecipients(ctx context.Con
 		if len(recipients) > 0 && len(toInsert) == 0 {
 			return nil
 		}
-		if err := tx.Create(notification).Error; err != nil {
+		if err := tx.Create(encNotif).Error; err != nil {
 			return fmt.Errorf("failed to create notification: %w", err)
 		}
 		if len(toInsert) > 0 {
-			if err := tx.Create(&toInsert).Error; err != nil {
+			encRecs, encErr := encryptRecipientsCopy(r.cipher, toInsert)
+			if encErr != nil {
+				return encErr
+			}
+			if err := tx.Create(&encRecs).Error; err != nil {
 				return fmt.Errorf("failed to create recipients: %w", err)
 			}
 		}
@@ -282,6 +445,14 @@ func (r *notificationRepository) UpdateDeliveryStatus(
 	emailStatus, pushStatus models.DeliveryStatus,
 	emailMsgID, pushMsgID, errorMsg *string,
 ) error {
+	storedErrMsg := errorMsg
+	if r.cipher != nil && errorMsg != nil && *errorMsg != "" {
+		enc, err := r.cipher.Encrypt(*errorMsg, recipientErrorAAD(recipientID))
+		if err != nil {
+			return err
+		}
+		storedErrMsg = &enc
+	}
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		defer func() {
 			if rec := recover(); rec != nil {
@@ -298,11 +469,11 @@ func (r *notificationRepository) UpdateDeliveryStatus(
 		if pushMsgID != nil {
 			updates["push_message_id"] = pushMsgID
 		}
-		if errorMsg != nil {
-			updates["error_message"] = errorMsg
+		if storedErrMsg != nil {
+			updates["error_message"] = storedErrMsg
 		}
 		return tx.Model(&models.NotificationRecipient{}).
-			Where("recipient_id = ?", recipientID).
+			Where(queryRecipientByID, recipientID).
 			Updates(updates).Error
 	})
 }
@@ -570,6 +741,18 @@ func (m *memoryNotificationRepository) UpdateRecipientDead(_ context.Context, re
 	return errors.New("recipient not found")
 }
 
+func (m *memoryNotificationRepository) hasRecipientDedupeKey(userID, dedupeKey string) bool {
+	if dedupeKey == "" {
+		return false
+	}
+	for _, existing := range m.recipients {
+		if existing.UserID == userID && existing.DedupeKey == dedupeKey {
+			return true
+		}
+	}
+	return false
+}
+
 func (m *memoryNotificationRepository) CreateNotificationAndRecipients(ctx context.Context, notification *models.Notification, recipients []models.NotificationRecipient) error {
 	if notification == nil {
 		return errors.New("notification cannot be nil")
@@ -578,17 +761,8 @@ func (m *memoryNotificationRepository) CreateNotificationAndRecipients(ctx conte
 	defer m.mu.Unlock()
 	toInsert := make([]models.NotificationRecipient, 0, len(recipients))
 	for _, rec := range recipients {
-		if rec.DedupeKey != "" {
-			exists := false
-			for _, existing := range m.recipients {
-				if existing.UserID == rec.UserID && existing.DedupeKey == rec.DedupeKey {
-					exists = true
-					break
-				}
-			}
-			if exists {
-				continue
-			}
+		if m.hasRecipientDedupeKey(rec.UserID, rec.DedupeKey) {
+			continue
 		}
 		toInsert = append(toInsert, rec)
 	}

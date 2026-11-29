@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
+	"strings"
+	"sync"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -13,8 +16,10 @@ import (
 	"golang.org/x/oauth2"
 	"google.golang.org/api/idtoken"
 	"google.golang.org/api/option"
-	"sync"
+	"google.golang.org/grpc"
 
+	"buenvivir/human-promotion/api/proto/humanpromotionpb"
+	"buenvivir/human-promotion/internal/audit"
 	"buenvivir/human-promotion/internal/config"
 	"buenvivir/human-promotion/internal/controllers"
 	"buenvivir/human-promotion/internal/crypto"
@@ -27,23 +32,26 @@ import (
 	"buenvivir/human-promotion/internal/repositories"
 	"buenvivir/human-promotion/internal/routes"
 	"buenvivir/human-promotion/internal/services"
+	"buenvivir/human-promotion/internal/transport"
 )
 
+const serviceName = "human-promotion"
+
 func main() {
-	observability.InitLogger("human-promotion", os.Getenv("APP_ENV"))
-	metrics := observability.NewRegistry("human-promotion")
+	observability.InitLogger(serviceName, os.Getenv("APP_ENV"))
+	metrics := observability.NewRegistry(serviceName)
 
 	cfg := config.LoadConfig()
 	ctx := context.Background()
+	if err := transport.ValidateProductionEnvironment(os.Getenv("APP_ENV")); err != nil {
+		fatal("configuración de entorno insegura", err)
+	}
 
-	key, err := crypto.LoadKey(ctx, cfg.EncryptionKeySecret, cfg.EncryptionKeyBase64)
+	fieldCipher, err := crypto.LoadKeyRingFromEnv(ctx)
 	if err != nil {
-		fatal("no se pudo obtener la clave de cifrado", err)
+		fatal("no se pudo inicializar el anillo de claves de cifrado", err)
 	}
-	fieldCipher, err := crypto.NewAESGCM(key)
-	if err != nil {
-		fatal("clave de cifrado inválida", err)
-	}
+	audit.SetCipher(fieldCipher)
 
 	// Antes de NewFirestoreClient, que limpia la variable de credenciales.
 	googleCredentials, err := repositories.GoogleCredentialsJSON()
@@ -83,7 +91,7 @@ func main() {
 	eduTarget, eduIDToken := resolveServiceEndpoint(ctx, cfg.EducationServiceURL, cfg.EducationServiceGRPCTarget, cfg.UpstreamIDToken)
 	fichaService := services.NewFichaService(fichaRepo, fieldCipher, authDirectory, repositories.NewEducationClient(eduTarget, eduIDToken))
 	hitoService := services.NewHitoService(hitoRepo, fichaRepo, fieldCipher, authDirectory)
-	actividadService := services.NewActividadService(repositories.NewLineaTiempoRepository(firestoreClient), fichaRepo)
+	actividadService := services.NewActividadService(repositories.NewLineaTiempoRepository(firestoreClient, fieldCipher), fichaRepo)
 	participanteService := services.NewParticipanteService(authDirectory, fichaRepo, hitoRepo, fieldCipher, actividadService)
 	pdfService := services.NewPDFService(fichaService, hitoService, actividadService)
 
@@ -93,18 +101,30 @@ func main() {
 	if observability.MetricsEnabled() {
 		r.Handle("/metrics", metrics.Handler())
 	}
+	indicadoresRepo := repositories.NewIndicadoresRepository(firestoreClient)
 	routes.RegisterRoutes(r, jwtService, routes.Controllers{
 		Ficha:        controllers.NewFichaController(fichaService, pdfService),
 		Hito:         controllers.NewHitoController(hitoService),
 		Participante: controllers.NewParticipanteController(participanteService),
-		Indicadores:  controllers.NewIndicadoresController(repositories.NewIndicadoresRepository(firestoreClient)),
+		Indicadores:  controllers.NewIndicadoresController(indicadoresRepo),
 		Actividad:    controllers.NewActividadController(actividadService),
-		Auditoria:    controllers.NewAuditoriaController(services.NewAuditoriaService(repositories.NewAuditoriaRepository(firestoreClient), authDirectory)),
+		Auditoria:    controllers.NewAuditoriaController(services.NewAuditoriaService(repositories.NewAuditoriaRepository(firestoreClient, fieldCipher), authDirectory)),
 	})
+
+	grpcHPController := controllers.NewGrpcHumanPromotionController(indicadoresRepo)
+	grpcServer, grpcMode := buildHumanPromotionGRPCServer(grpcHPController)
+	if grpcMode == "mtls" || grpcMode == "tls" || grpcMode == "insecure" {
+		startHumanPromotionGRPCServer(grpcServer)
+	}
+
+	handler := routes.WithAsync(r, asyncEndpoints(cfg, firestoreClient, fichaRepo, relay, fieldCipher))
+	if grpcMode == "h2c" || grpcMode == "insecure" {
+		handler = transport.NewH2CMuxHandler(handler, grpcServer)
+	}
 
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           routes.WithAsync(r, asyncEndpoints(cfg, firestoreClient, fichaRepo, relay)),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -122,13 +142,42 @@ func fatal(msg string, err error) {
 	os.Exit(1)
 }
 
-func resolveServiceEndpoint(ctx context.Context, httpURL, grpcTarget string, useIDToken bool) (string, func(context.Context) (string, error)) {
-	target := httpURL
-	if target == "" {
-		target = grpcTarget
+func buildHumanPromotionGRPCServer(ctrl humanpromotionpb.HumanPromotionServiceServer) (*grpc.Server, string) {
+	grpcCfg := transport.GRPCServerConfigFromEnv(serviceName)
+	opts, err := transport.NewGRPCServerOptions(grpcCfg)
+	if err != nil {
+		fatal("configuración gRPC inválida", err)
 	}
-	if useIDToken && httpURL != "" {
-		return target, idTokenPara(ctx, httpURL)
+	grpcServer := grpc.NewServer(opts...)
+	humanpromotionpb.RegisterHumanPromotionServiceServer(grpcServer, ctrl)
+	return grpcServer, grpcCfg.TLSMode
+}
+
+func startHumanPromotionGRPCServer(grpcServer *grpc.Server) {
+	port := strings.TrimSpace(os.Getenv("GRPC_PORT"))
+	if port == "" {
+		port = "50054"
+	}
+	go func() {
+		lis, err := net.Listen("tcp", ":"+port)
+		if err != nil {
+			slog.Error("failed to listen on gRPC port", "port", port, "error", err)
+			return
+		}
+		slog.Info("Human Promotion gRPC service listening", "port", port)
+		if err := grpcServer.Serve(lis); err != nil {
+			slog.Error("failed to serve gRPC", "error", err)
+		}
+	}()
+}
+
+func resolveServiceEndpoint(ctx context.Context, httpURL, grpcTarget string, useIDToken bool) (string, func(context.Context) (string, error)) {
+	target := grpcTarget
+	if target == "" {
+		target = httpURL
+	}
+	if useIDToken && strings.HasPrefix(target, "https://") {
+		return target, idTokenPara(ctx, target)
 	}
 	return target, nil
 }
@@ -162,7 +211,7 @@ func startRelay(ctx context.Context, cfg *config.Config, client *firestore.Clien
 
 // asyncEndpoints expone los push de Pub/Sub solo si se puede verificar
 // quién los manda.
-func asyncEndpoints(cfg *config.Config, client *firestore.Client, fichas repositories.FichaRepository, relay *outbox.Relay) routes.AsyncEndpoints {
+func asyncEndpoints(cfg *config.Config, client *firestore.Client, fichas repositories.FichaRepository, relay *outbox.Relay, cipher crypto.Cipher) routes.AsyncEndpoints {
 	var a routes.AsyncEndpoints
 	if !cfg.Events.ConsumeEnabled() {
 		return a
@@ -172,7 +221,7 @@ func asyncEndpoints(cfg *config.Config, client *firestore.Client, fichas reposit
 		fatal("configuración de Pub/Sub inválida", err)
 	}
 	store := outbox.NewFirestoreProcessedStore(client)
-	a.Educacion = consumers.NewEducacion(verifier, store, repositories.NewLineaTiempoRepository(client), slog.Default())
+	a.Educacion = consumers.NewEducacion(verifier, store, repositories.NewLineaTiempoRepository(client, cipher), slog.Default())
 	a.Usuarios = consumers.NewUsuarios(verifier, store, fichas, slog.Default())
 	if relay != nil {
 		a.OutboxFlush = relay.FlushHandler(verifier)

@@ -13,15 +13,18 @@ import (
 	"buenvivir/education/api/proto/authpb"
 	"buenvivir/education/internal/middlewares"
 	"buenvivir/education/internal/models"
+	"buenvivir/education/internal/transport"
 
 	"github.com/golang-jwt/jwt/v5"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 )
 
-const authClientTimeout = 10 * time.Second
+const (
+	authClientTimeout = 10 * time.Second
+	bearerAuthPrefix  = "Bearer "
+)
 
 // AuthServiceClient habla con auth-service por gRPC (Docker local) o HTTP
 // (Cloud Run) para resolver datos de participantes y usuarios que viven
@@ -45,27 +48,28 @@ func NewAuthServiceClient(target string, idTokenFn ...func(ctx context.Context) 
 	target = strings.TrimRight(strings.TrimSpace(target), "/")
 	if target == "" {
 		return &AuthServiceClient{
-			httpClient: &http.Client{Timeout: authClientTimeout},
+			httpClient: transport.NewHardenedHTTPClient(authClientTimeout),
 			idToken:    idToken,
 		}
 	}
 	if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
 		return &AuthServiceClient{
 			baseURL:    target,
-			httpClient: &http.Client{Timeout: authClientTimeout},
+			httpClient: transport.NewHardenedHTTPClient(authClientTimeout),
 			idToken:    idToken,
 		}
 	}
 
-	conn, err := grpc.NewClient(target, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	grpcCfg := transport.GRPCClientConfigFromEnv(target, "auth", "education")
+	conn, err := transport.NewGRPCClientConn(context.Background(), grpcCfg)
 	if err != nil {
 		return &AuthServiceClient{
-			httpClient: &http.Client{Timeout: authClientTimeout},
+			httpClient: transport.NewHardenedHTTPClient(authClientTimeout),
 			idToken:    idToken,
 		}
 	}
 	return &AuthServiceClient{
-		httpClient: &http.Client{Timeout: authClientTimeout},
+		httpClient: transport.NewHardenedHTTPClient(authClientTimeout),
 		idToken:    idToken,
 		conn:       conn,
 		grpcClient: authpb.NewAuthServiceClient(conn),
@@ -152,10 +156,10 @@ func (c *AuthServiceClient) GetParticipant(ctx context.Context, participantID, b
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+bearerToken)
+	req.Header.Set("Authorization", bearerAuthPrefix+bearerToken)
 	if c.idToken != nil {
 		if tok, err := c.idToken(ctx); err == nil && tok != "" {
-			req.Header.Set("X-Serverless-Authorization", "Bearer "+tok)
+			req.Header.Set("X-Serverless-Authorization", bearerAuthPrefix+tok)
 		}
 	}
 
@@ -293,10 +297,10 @@ func (c *AuthServiceClient) doGet(ctx context.Context, path, bearerToken string,
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+bearerToken)
+	req.Header.Set("Authorization", bearerAuthPrefix+bearerToken)
 	if c.idToken != nil {
 		if tok, err := c.idToken(ctx); err == nil && tok != "" {
-			req.Header.Set("X-Serverless-Authorization", "Bearer "+tok)
+			req.Header.Set("X-Serverless-Authorization", bearerAuthPrefix+tok)
 		}
 	}
 

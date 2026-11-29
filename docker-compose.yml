@@ -6,7 +6,11 @@ services:
     env_file:
       - ./auth/.env
     environment:
+      - GRPC_PORT=50051
       - NOTIFICATIONS_GRPC_TARGET=notifications-service:50052
+      - GRPC_TLS_MODE=${GRPC_TLS_MODE:-insecure}
+      - INTERNAL_GRPC_JWT_SECRET=${INTERNAL_GRPC_JWT_SECRET:-dev-internal-grpc-jwt-secret}
+      - ALLOW_PLAINTEXT_FALLBACK=${ALLOW_PLAINTEXT_FALLBACK:-true}
       - PUBSUB_PROJECT_ID=ceibuenvivir
       - PUBSUB_EMULATOR_HOST=pubsub-emulator:8086
       - METRICS_ENABLED=true
@@ -14,8 +18,7 @@ services:
       pubsub-init:
         condition: service_completed_successfully
     ports:
-      - "8082:8080"
-      - "50051:50051"
+      - "127.0.0.1:8082:8080"
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -39,13 +42,15 @@ services:
     environment:
       - GRPC_PORT=50053
       - AUTH_SERVICE_GRPC_TARGET=auth-service:50051
+      - GRPC_TLS_MODE=${GRPC_TLS_MODE:-insecure}
+      - INTERNAL_GRPC_JWT_SECRET=${INTERNAL_GRPC_JWT_SECRET:-dev-internal-grpc-jwt-secret}
+      - ALLOW_PLAINTEXT_FALLBACK=${ALLOW_PLAINTEXT_FALLBACK:-true}
       - PUBSUB_PROJECT_ID=ceibuenvivir
       - PUBSUB_EMULATOR_HOST=pubsub-emulator:8086
       - PUBSUB_PUSH_AUTH=disabled
       - METRICS_ENABLED=true
     ports:
-      - "8210:8210"
-      - "50053:50053"
+      - "127.0.0.1:8210:8210"
     depends_on:
       auth-service:
         condition: service_started
@@ -71,7 +76,11 @@ services:
     env_file:
       - ./labor-integration/.env
     environment:
+      - GRPC_PORT=50055
       - AUTH_SERVICE_GRPC_TARGET=auth-service:50051
+      - GRPC_TLS_MODE=${GRPC_TLS_MODE:-insecure}
+      - INTERNAL_GRPC_JWT_SECRET=${INTERNAL_GRPC_JWT_SECRET:-dev-internal-grpc-jwt-secret}
+      - ALLOW_PLAINTEXT_FALLBACK=${ALLOW_PLAINTEXT_FALLBACK:-true}
       - PUBSUB_PROJECT_ID=ceibuenvivir
       - PUBSUB_EMULATOR_HOST=pubsub-emulator:8086
       - PUBSUB_PUSH_AUTH=disabled
@@ -109,14 +118,18 @@ services:
     env_file:
       - ./human-promotion/.env
     environment:
+      - GRPC_PORT=50054
       - AUTH_SERVICE_GRPC_TARGET=auth-service:50051
       - EDUCATION_SERVICE_GRPC_TARGET=education-service:50053
+      - GRPC_TLS_MODE=${GRPC_TLS_MODE:-insecure}
+      - INTERNAL_GRPC_JWT_SECRET=${INTERNAL_GRPC_JWT_SECRET:-dev-internal-grpc-jwt-secret}
+      - ALLOW_PLAINTEXT_FALLBACK=${ALLOW_PLAINTEXT_FALLBACK:-true}
       - PUBSUB_PROJECT_ID=ceibuenvivir
       - PUBSUB_EMULATOR_HOST=pubsub-emulator:8086
       - PUBSUB_PUSH_AUTH=disabled
       - METRICS_ENABLED=true
     ports:
-      - "8085:8085"
+      - "127.0.0.1:8085:8085"
     depends_on:
       auth-service:
         condition: service_started
@@ -146,10 +159,13 @@ services:
         required: false
     environment:
       - PORT=8090
-      - AUTH_SERVICE_URL=http://auth-service:8080
-      - EDUCATION_SERVICE_URL=http://education-service:8210
-      - LABOR_SERVICE_URL=http://labor-integration:8080
-      - HUMAN_PROMOTION_SERVICE_URL=http://human-promotion:8085
+      - AUTH_SERVICE_GRPC_TARGET=auth-service:50051
+      - EDUCATION_SERVICE_GRPC_TARGET=education-service:50053
+      - LABOR_SERVICE_GRPC_TARGET=labor-integration:50055
+      - HUMAN_PROMOTION_SERVICE_GRPC_TARGET=human-promotion:50054
+      - GRPC_TLS_MODE=${GRPC_TLS_MODE:-insecure}
+      - INTERNAL_GRPC_JWT_SECRET=${INTERNAL_GRPC_JWT_SECRET:-dev-internal-grpc-jwt-secret}
+      - ALLOW_PLAINTEXT_FALLBACK=${ALLOW_PLAINTEXT_FALLBACK:-true}
       - PUBSUB_PROJECT_ID=ceibuenvivir
       - PUBSUB_EMULATOR_HOST=pubsub-emulator:8086
       - PUBSUB_PUSH_AUTH=disabled
@@ -190,6 +206,7 @@ services:
         required: false
     environment:
       - PORT=8080
+      - ALLOW_PLAINTEXT_FALLBACK=${ALLOW_PLAINTEXT_FALLBACK:-true}
       - PUBSUB_PROJECT_ID=ceibuenvivir
       - PUBSUB_EMULATOR_HOST=pubsub-emulator:8086
       - METRICS_ENABLED=true
@@ -219,6 +236,9 @@ services:
       - PORT=8080
       - GRPC_PORT=50052
       - AUTH_GRPC_URL=auth-service:50051
+      - GRPC_TLS_MODE=${GRPC_TLS_MODE:-insecure}
+      - INTERNAL_GRPC_JWT_SECRET=${INTERNAL_GRPC_JWT_SECRET:-dev-internal-grpc-jwt-secret}
+      - ALLOW_PLAINTEXT_FALLBACK=${ALLOW_PLAINTEXT_FALLBACK:-true}
       - PUBSUB_PUSH_AUTH=disabled
       - DELIVERY_WORKER_ENABLED=${DELIVERY_WORKER_ENABLED:-true}
       - FIREBASE_PROJECT_ID=ceibuenvivir
@@ -229,8 +249,7 @@ services:
       pubsub-init:
         condition: service_completed_successfully
     ports:
-      - "8088:8080"
-      - "50052:50052"
+      - "127.0.0.1:8088:8080"
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -269,9 +288,13 @@ services:
     env_file:
       - ./rxresume/.env
     environment:
+      - RENDERER_GRPC_TARGET=cv-renderer:50056
+      - GRPC_TLS_MODE=${GRPC_TLS_MODE:-insecure}
+      - INTERNAL_GRPC_JWT_SECRET=${INTERNAL_GRPC_JWT_SECRET:-dev-internal-grpc-jwt-secret}
+      - ALLOW_PLAINTEXT_FALLBACK=${ALLOW_PLAINTEXT_FALLBACK:-true}
       - METRICS_ENABLED=true
     ports:
-      - "8087:8080"
+      - "127.0.0.1:8087:8080"
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -293,6 +316,9 @@ services:
       dockerfile: cv-engine/Dockerfile
     container_name: buenvivir-cv-renderer
     environment:
+      - GRPC_PORT=50056
+      - GRPC_TLS_MODE=${GRPC_TLS_MODE:-insecure}
+      - INTERNAL_GRPC_JWT_SECRET=${INTERNAL_GRPC_JWT_SECRET:-dev-internal-grpc-jwt-secret}
       - METRICS_ENABLED=true
     restart: on-failure
     security_opt:

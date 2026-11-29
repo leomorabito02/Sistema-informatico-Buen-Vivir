@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"buenvivir/dashboard/internal/transport"
 )
 
 // Credentials es la identidad de quien pidió el dashboard. Autenticación
@@ -62,7 +64,7 @@ type Upstream struct {
 }
 
 func NewUpstream(name, baseURL string, timeout time.Duration) *Upstream {
-	return &Upstream{Name: name, BaseURL: baseURL, HTTP: &http.Client{Timeout: timeout}}
+	return &Upstream{Name: name, BaseURL: baseURL, HTTP: transport.NewHardenedHTTPClient(timeout)}
 }
 
 // GetJSON hace GET a path y decodifica la respuesta JSON en out.

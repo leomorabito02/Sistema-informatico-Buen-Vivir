@@ -34,11 +34,11 @@ type participanteService struct {
 	auth      repositories.AuthDirectory
 	fichas    repositories.FichaRepository
 	hitos     repositories.HitoRepository
-	cipher    crypto.FieldCipher
+	cipher    crypto.Cipher
 	actividad ActividadService
 }
 
-func NewParticipanteService(auth repositories.AuthDirectory, fichas repositories.FichaRepository, hitos repositories.HitoRepository, cipher crypto.FieldCipher, actividad ActividadService) ParticipanteService {
+func NewParticipanteService(auth repositories.AuthDirectory, fichas repositories.FichaRepository, hitos repositories.HitoRepository, cipher crypto.Cipher, actividad ActividadService) ParticipanteService {
 	return &participanteService{auth: auth, fichas: fichas, hitos: hitos, cipher: cipher, actividad: actividad}
 }
 
@@ -139,7 +139,7 @@ func (s *participanteService) hitosVisibles(ctx context.Context, participanteID 
 		if !doc.VisibleParticipante {
 			continue
 		}
-		descripcion, err := s.cipher.Decrypt(doc.Descripcion)
+		descripcion, err := s.cipher.Decrypt(doc.Descripcion, "hito:"+fichaID+":descripcion")
 		if err != nil {
 			return nil, fmt.Errorf("error descifrando el hito %s: %w", id, err)
 		}

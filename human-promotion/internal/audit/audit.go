@@ -5,10 +5,12 @@ package audit
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"cloud.google.com/go/firestore"
 
+	"buenvivir/human-promotion/internal/crypto"
 	"buenvivir/human-promotion/internal/events"
 )
 
@@ -40,6 +42,30 @@ type Entry struct {
 	CorrelationID string    `firestore:"correlation_id"`
 }
 
+var (
+	cipherMu      sync.RWMutex
+	defaultCipher crypto.Cipher
+)
+
+// SetCipher configures the cipher used to encrypt client IP addresses on new audit entries.
+func SetCipher(c crypto.Cipher) {
+	cipherMu.Lock()
+	defaultCipher = c
+	cipherMu.Unlock()
+}
+
+func currentCipher() crypto.Cipher {
+	cipherMu.RLock()
+	c := defaultCipher
+	cipherMu.RUnlock()
+	return c
+}
+
+// IPAAD returns the authenticated data string binding an audit entry IP to its action and resource.
+func IPAAD(accion, recurso string) string {
+	return "auditoria:" + accion + ":" + recurso + ":ip"
+}
+
 type ipKey struct{}
 
 // WithClientIP guarda la IP del cliente en el contexto (la pone el
@@ -54,17 +80,23 @@ func ClientIP(ctx context.Context) string {
 	return v
 }
 
-// RecordTx agrega el registro dentro de la transacción tx. El usuario y
-// la IP salen del contexto del request; en un cambio originado por un
-// evento, el usuario es el actor del evento y la IP queda vacía.
+// RecordTx agrega el registro dentro de la transacción tx.
 func RecordTx(ctx context.Context, client *firestore.Client, tx *firestore.Transaction, accion, recurso, recursoID string) error {
+	ip := ClientIP(ctx)
+	if c := currentCipher(); c != nil && ip != "" {
+		enc, err := c.Encrypt(ip, IPAAD(accion, recurso))
+		if err != nil {
+			return fmt.Errorf("error cifrando IP de auditoría: %w", err)
+		}
+		ip = enc
+	}
 	entry := Entry{
 		UsuarioID:     events.ActorFrom(ctx),
 		Accion:        accion,
 		Recurso:       recurso,
 		RecursoID:     recursoID,
 		Timestamp:     time.Now().UTC(),
-		IP:            ClientIP(ctx),
+		IP:            ip,
 		CorrelationID: events.CorrelationIDFrom(ctx),
 	}
 	if err := tx.Create(client.Collection(Collection).NewDoc(), entry); err != nil {

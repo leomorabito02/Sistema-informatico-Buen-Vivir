@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"buenvivir/labor-integration/api/proto/educationpb"
+	"buenvivir/labor-integration/internal/transport"
 
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 const defaultEducationCallTimeout = 5 * time.Second
@@ -54,12 +54,13 @@ func NewSkillsClient(target string, idTokenFn ...func(ctx context.Context) (stri
 	if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
 		return &httpSkillsClient{
 			baseURL: target,
-			http:    &http.Client{Timeout: defaultEducationCallTimeout},
+			http:    transport.NewHardenedHTTPClient(defaultEducationCallTimeout),
 			idToken: idToken,
 		}
 	}
 
-	conn, err := grpc.NewClient(target, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	grpcCfg := transport.GRPCClientConfigFromEnv(target, "education", "labor-integration")
+	conn, err := transport.NewGRPCClientConn(context.Background(), grpcCfg)
 	if err != nil {
 		return nil
 	}

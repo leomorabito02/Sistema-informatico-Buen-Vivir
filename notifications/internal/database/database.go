@@ -3,10 +3,12 @@ package database
 import (
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 	"time"
 
 	"buenvivir/notifications/internal/models"
+	"buenvivir/notifications/internal/transport"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -17,6 +19,13 @@ func InitDatabase(dsn string) (*gorm.DB, error) {
 	dsn = strings.TrimSpace(strings.Trim(strings.TrimSpace(dsn), `"'`))
 	if dsn == "" {
 		return nil, fmt.Errorf("database connection string is empty")
+	}
+	env := strings.TrimSpace(os.Getenv("ENVIRONMENT"))
+	if env == "" {
+		env = strings.TrimSpace(os.Getenv("ENV"))
+	}
+	if err := transport.ValidatePostgresDSN(dsn, env); err != nil {
+		return nil, fmt.Errorf("insecure PostgreSQL DSN: %w", err)
 	}
 
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})

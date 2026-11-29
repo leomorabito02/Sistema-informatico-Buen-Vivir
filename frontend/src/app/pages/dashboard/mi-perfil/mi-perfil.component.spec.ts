@@ -1,14 +1,9 @@
-import {
-  ComponentFixture,
-  TestBed,
-  fakeAsync,
-  tick,
-} from "@angular/core/testing";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MiPerfilComponent } from "./mi-perfil.component";
 import { ProfileService } from "../../../services/profile.service";
 import { of, throwError } from "rxjs";
 import { ReactiveFormsModule } from "@angular/forms";
-import { Auth, GoogleAuthProvider, signInWithPopup } from "@angular/fire/auth";
+import { Auth } from "@angular/fire/auth";
 
 import { RxResumeService } from "../../../services/rxresume.service";
 import { UsersService } from "../../../services/users.service";

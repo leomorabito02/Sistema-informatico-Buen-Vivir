@@ -10,6 +10,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"buenvivir/education/internal/crypto"
 	"buenvivir/education/internal/events/producers"
 	"buenvivir/education/internal/models"
 )
@@ -44,13 +45,46 @@ type SubmissionRepository interface {
 type submissionRepository struct {
 	client *firestore.Client
 	events *producers.Educacion
+	cipher crypto.Cipher
 }
 
-// NewSubmissionRepository recibe opcionalmente el productor de eventos
-// (asistencia.registrada, habilidad.otorgada y
-// curso.completado_por_participante salen de cada entrega).
+// NewSubmissionRepository recibe opcionalmente el productor de eventos.
 func NewSubmissionRepository(client *firestore.Client, events ...*producers.Educacion) SubmissionRepository {
 	return &submissionRepository{client: client, events: firstProducer(events)}
+}
+
+// SetSubmissionCipher attaches field encryption for submission text and attachment metadata.
+func SetSubmissionCipher(repo SubmissionRepository, c crypto.Cipher) {
+	if r, ok := repo.(*submissionRepository); ok {
+		r.cipher = c
+	}
+}
+
+func submissionFieldAAD(docID, field string) string {
+	return submissionsCollection + ":" + docID + ":" + field
+}
+
+func encryptSubmissionCopy(c crypto.Cipher, docID string, sub models.Submission) (models.Submission, error) {
+	if c == nil {
+		return sub, nil
+	}
+	cp := sub
+	var err error
+	if cp.Texto, err = c.Encrypt(sub.Texto, submissionFieldAAD(docID, "texto")); err != nil {
+		return models.Submission{}, err
+	}
+	cp.Archivos = make([]models.SubmissionFile, len(sub.Archivos))
+	for i, f := range sub.Archivos {
+		fc := f
+		if fc.Nombre, err = c.Encrypt(f.Nombre, submissionFieldAAD(docID, "archivo_nombre")); err != nil {
+			return models.Submission{}, err
+		}
+		if fc.Ruta, err = c.Encrypt(f.Ruta, submissionFieldAAD(docID, "archivo_ruta")); err != nil {
+			return models.Submission{}, err
+		}
+		cp.Archivos[i] = fc
+	}
+	return cp, nil
 }
 
 func (r *submissionRepository) CreateWithAttendance(ctx context.Context, activity *models.Activity, sub models.Submission) (*models.Submission, error) {
@@ -66,9 +100,14 @@ func (r *submissionRepository) CreateWithAttendance(ctx context.Context, activit
 		Fecha:          activity.Fecha,
 	}
 
-	err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+	storedSub, err := encryptSubmissionCopy(r.cipher, docID, sub)
+	if err != nil {
+		return nil, fmt.Errorf("error cifrando entrega: %w", err)
+	}
+
+	err = r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		// Habilidades (HU-21): van en la misma transacción que la entrega. Firestore pide
-		// leer todo antes de la primera escritura.
+		// leer todas las referencias antes de la primera escritura.
 		newSkills, err := r.missingParticipantSkills(tx, activity.ID, sub.ParticipanteID)
 		if err != nil {
 			return err
@@ -80,28 +119,14 @@ func (r *submissionRepository) CreateWithAttendance(ctx context.Context, activit
 		// Nombres para el aviso "ganaste la habilidad X" (best effort).
 		skillNames := skillNamesTx(tx, r.client, newSkills)
 
-		if err := tx.Create(r.client.Collection(submissionsCollection).Doc(docID), sub); err != nil {
+		if err := tx.Create(r.client.Collection(submissionsCollection).Doc(docID), storedSub); err != nil {
 			return err
 		}
 		if err := tx.Set(r.client.Collection(attendancesCollection).Doc(docID), attendance); err != nil {
 			return err
 		}
-		for _, habilidadID := range newSkills {
-			ps := models.ParticipantSkill{
-				ParticipanteID: sub.ParticipanteID,
-				HabilidadID:    habilidadID,
-				Origen:         models.SkillOrigenActividad,
-				Fecha:          sub.FechaEntrega,
-				ActividadID:    activity.ID,
-				CursoID:        activity.CursoID,
-			}
-			ref := r.client.Collection(participantSkillsCollection).Doc(ParticipantSkillDocID(sub.ParticipanteID, habilidadID))
-			if err := tx.Create(ref, ps); err != nil {
-				return err
-			}
-			if err := r.events.HabilidadOtorgada(ctx, tx, ps, skillNames[habilidadID]); err != nil {
-				return err
-			}
+		if err := r.grantNewSkillsTx(ctx, tx, activity, sub, newSkills, skillNames); err != nil {
+			return err
 		}
 		// Eventos (outbox): en la misma transacción que la entrega.
 		if err := r.events.AsistenciaRegistrada(ctx, tx, docID, activity.CursoID, attendance); err != nil {
@@ -121,6 +146,34 @@ func (r *submissionRepository) CreateWithAttendance(ctx context.Context, activit
 	sub.ID = docID
 	r.events.Notify()
 	return &sub, nil
+}
+
+func (r *submissionRepository) grantNewSkillsTx(
+	ctx context.Context,
+	tx *firestore.Transaction,
+	activity *models.Activity,
+	sub models.Submission,
+	newSkills []string,
+	skillNames map[string]string,
+) error {
+	for _, habilidadID := range newSkills {
+		ps := models.ParticipantSkill{
+			ParticipanteID: sub.ParticipanteID,
+			HabilidadID:    habilidadID,
+			Origen:         models.SkillOrigenActividad,
+			Fecha:          sub.FechaEntrega,
+			ActividadID:    activity.ID,
+			CursoID:        activity.CursoID,
+		}
+		ref := r.client.Collection(participantSkillsCollection).Doc(ParticipantSkillDocID(sub.ParticipanteID, habilidadID))
+		if err := tx.Create(ref, ps); err != nil {
+			return err
+		}
+		if err := r.events.HabilidadOtorgada(ctx, tx, ps, skillNames[habilidadID]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // completesCourse dice si, con esta entrega, el participante completa
@@ -198,7 +251,7 @@ func (r *submissionRepository) Get(ctx context.Context, id string) (*models.Subm
 		}
 		return nil, fmt.Errorf("error obteniendo entrega: %w", err)
 	}
-	return submissionFromDoc(doc)
+	return submissionFromDoc(doc, r.cipher)
 }
 
 func (r *submissionRepository) ListByActivity(ctx context.Context, actividadID string) ([]models.Submission, error) {
@@ -214,7 +267,7 @@ func (r *submissionRepository) ListByActivity(ctx context.Context, actividadID s
 		if err != nil {
 			return nil, fmt.Errorf("error listando entregas: %w", err)
 		}
-		s, err := submissionFromDoc(doc)
+		s, err := submissionFromDoc(doc, r.cipher)
 		if err != nil {
 			return nil, err
 		}
@@ -241,7 +294,7 @@ func (r *submissionRepository) GetForParticipant(ctx context.Context, participan
 		if !doc.Exists() {
 			continue
 		}
-		s, err := submissionFromDoc(doc)
+		s, err := submissionFromDoc(doc, r.cipher)
 		if err != nil {
 			return nil, err
 		}
@@ -250,7 +303,7 @@ func (r *submissionRepository) GetForParticipant(ctx context.Context, participan
 	return result, nil
 }
 
-func submissionFromDoc(doc *firestore.DocumentSnapshot) (*models.Submission, error) {
+func submissionFromDoc(doc *firestore.DocumentSnapshot, c crypto.Cipher) (*models.Submission, error) {
 	var s models.Submission
 	if err := doc.DataTo(&s); err != nil {
 		return nil, fmt.Errorf("error leyendo entrega: %w", err)
@@ -258,6 +311,20 @@ func submissionFromDoc(doc *firestore.DocumentSnapshot) (*models.Submission, err
 	s.ID = doc.Ref.ID
 	if s.Archivos == nil {
 		s.Archivos = []models.SubmissionFile{}
+	}
+	if c != nil {
+		var err error
+		if s.Texto, err = c.DecryptOrPlaintext(s.Texto, submissionFieldAAD(s.ID, "texto")); err != nil {
+			return nil, fmt.Errorf("error descifrando entrega %s: %w", s.ID, err)
+		}
+		for i := range s.Archivos {
+			if s.Archivos[i].Nombre, err = c.DecryptOrPlaintext(s.Archivos[i].Nombre, submissionFieldAAD(s.ID, "archivo_nombre")); err != nil {
+				return nil, fmt.Errorf("error descifrando entrega %s archivo: %w", s.ID, err)
+			}
+			if s.Archivos[i].Ruta, err = c.DecryptOrPlaintext(s.Archivos[i].Ruta, submissionFieldAAD(s.ID, "archivo_ruta")); err != nil {
+				return nil, fmt.Errorf("error descifrando entrega %s ruta: %w", s.ID, err)
+			}
+		}
 	}
 	return &s, nil
 }

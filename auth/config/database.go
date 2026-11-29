@@ -8,6 +8,7 @@ import (
 
 	"auth/internal/models"
 	"auth/internal/repositories"
+	"auth/internal/transport"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -18,6 +19,9 @@ func InitDatabase() (*gorm.DB, error) {
 	dsn := os.Getenv("DATABASE_URL_AUTH")
 	if dsn == "" {
 		return nil, fmt.Errorf("DATABASE_URL_AUTH environment variable is not set")
+	}
+	if err := transport.ValidatePostgresDSN(dsn, os.Getenv("APP_ENV")); err != nil {
+		return nil, fmt.Errorf("insecure PostgreSQL DSN: %w", err)
 	}
 
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})

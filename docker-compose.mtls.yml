@@ -1,0 +1,76 @@
+# Hardened local mTLS overlay for docker-compose.yml.
+# Usage:
+#   bash infra/tls/gen-dev-certs.sh
+#   docker compose -f docker-compose.yml -f docker-compose.mtls.yml up -d
+services:
+  auth-service:
+    environment:
+      - GRPC_TLS_MODE=mtls
+      - GRPC_TLS_CERT_FILE=/etc/tls/auth-service.crt
+      - GRPC_TLS_KEY_FILE=/etc/tls/auth-service.key
+      - GRPC_TLS_CA_FILE=/etc/tls/ca.crt
+    volumes:
+      - ./infra/tls/certs:/etc/tls:ro
+
+  education-service:
+    environment:
+      - GRPC_TLS_MODE=mtls
+      - GRPC_TLS_CERT_FILE=/etc/tls/education-service.crt
+      - GRPC_TLS_KEY_FILE=/etc/tls/education-service.key
+      - GRPC_TLS_CA_FILE=/etc/tls/ca.crt
+    volumes:
+      - ./infra/tls/certs:/etc/tls:ro
+
+  notifications-service:
+    environment:
+      - GRPC_TLS_MODE=mtls
+      - GRPC_TLS_CERT_FILE=/etc/tls/notifications-service.crt
+      - GRPC_TLS_KEY_FILE=/etc/tls/notifications-service.key
+      - GRPC_TLS_CA_FILE=/etc/tls/ca.crt
+    volumes:
+      - ./infra/tls/certs:/etc/tls:ro
+
+  human-promotion:
+    environment:
+      - GRPC_TLS_MODE=mtls
+      - GRPC_TLS_CERT_FILE=/etc/tls/human-promotion.crt
+      - GRPC_TLS_KEY_FILE=/etc/tls/human-promotion.key
+      - GRPC_TLS_CA_FILE=/etc/tls/ca.crt
+    volumes:
+      - ./infra/tls/certs:/etc/tls:ro
+
+  labor-integration:
+    environment:
+      - GRPC_TLS_MODE=mtls
+      - GRPC_TLS_CERT_FILE=/etc/tls/labor-integration.crt
+      - GRPC_TLS_KEY_FILE=/etc/tls/labor-integration.key
+      - GRPC_TLS_CA_FILE=/etc/tls/ca.crt
+    volumes:
+      - ./infra/tls/certs:/etc/tls:ro
+
+  dashboard-service:
+    environment:
+      - GRPC_TLS_MODE=mtls
+      - GRPC_TLS_CERT_FILE=/etc/tls/dashboard-service.crt
+      - GRPC_TLS_KEY_FILE=/etc/tls/dashboard-service.key
+      - GRPC_TLS_CA_FILE=/etc/tls/ca.crt
+    volumes:
+      - ./infra/tls/certs:/etc/tls:ro
+
+  rxresume-service:
+    environment:
+      - GRPC_TLS_MODE=mtls
+      - GRPC_TLS_CERT_FILE=/etc/tls/rxresume-service.crt
+      - GRPC_TLS_KEY_FILE=/etc/tls/rxresume-service.key
+      - GRPC_TLS_CA_FILE=/etc/tls/ca.crt
+    volumes:
+      - ./infra/tls/certs:/etc/tls:ro
+
+  cv-renderer:
+    environment:
+      - GRPC_TLS_MODE=mtls
+      - GRPC_TLS_CERT_FILE=/etc/tls/cv-renderer.crt
+      - GRPC_TLS_KEY_FILE=/etc/tls/cv-renderer.key
+      - GRPC_TLS_CA_FILE=/etc/tls/ca.crt
+    volumes:
+      - ./infra/tls/certs:/etc/tls:ro

@@ -40,13 +40,27 @@ func (h hitosFalsos) ListByFicha(_ context.Context, fichaID string) (map[string]
 // cifradoFalso "descifra" sacando el prefijo enc:.
 type cifradoFalso struct{}
 
-func (cifradoFalso) Encrypt(s string) (string, error) { return "enc:" + s, nil }
-func (cifradoFalso) Decrypt(s string) (string, error) {
+func (cifradoFalso) Encrypt(s, _ string) (string, error) { return "enc:" + s, nil }
+func (cifradoFalso) Decrypt(s, _ string) (string, error) {
 	if !strings.HasPrefix(s, "enc:") {
 		return "", errors.New("no cifrado")
 	}
 	return strings.TrimPrefix(s, "enc:"), nil
 }
+func (c cifradoFalso) DecryptOrPlaintext(s, aad string) (string, error) {
+	if strings.HasPrefix(s, "enc:") {
+		return c.Decrypt(s, aad)
+	}
+	return s, nil
+}
+func (cifradoFalso) BlindIndex(v, _ string) string       { return "idx:" + v }
+func (cifradoFalso) ActiveKeyID() string                 { return "k1" }
+func (cifradoFalso) IsEncrypted(v string) bool           { return strings.HasPrefix(v, "enc:") }
+func (cifradoFalso) NeedsReencrypt(v string) bool        { return !strings.HasPrefix(v, "enc:") }
+func (cifradoFalso) WrapDEK(d []byte, _ string) (string, string, error) {
+	return "k1", string(d), nil
+}
+func (cifradoFalso) UnwrapDEK(_, w, _ string) ([]byte, error) { return []byte(w), nil }
 
 func nuevoParticipanteService(linea lineaFalsa) ParticipanteService {
 	fichas := fichasFalsas{

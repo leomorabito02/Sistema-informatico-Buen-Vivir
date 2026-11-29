@@ -9,10 +9,11 @@ import (
 
 // Config contains configuration parameters for rxresume microservice.
 type Config struct {
-	Port             string
-	DatabaseURL      string
-	RendererURL      string
-	GCPProjectID     string
+	Port               string
+	DatabaseURL        string
+	RendererURL        string
+	RendererGRPCTarget string
+	GCPProjectID       string
 	GCPBucketName    string
 	ApplicationCreds string
 	// JWTSecret: con valor, la identidad sale del JWT verificado y no de
@@ -40,9 +41,17 @@ func LoadConfig() *Config {
 		dbURL = "postgres://postgres:postgres@localhost:5432/buenvivir_rxresume?sslmode=disable"
 	}
 
-	rendererURL := os.Getenv("RENDERER_URL")
+	rendererGRPCTarget := strings.TrimSpace(os.Getenv("RENDERER_GRPC_TARGET"))
+	rendererURL := strings.TrimSpace(os.Getenv("RENDERER_URL"))
+	if rendererGRPCTarget == "" {
+		if rendererURL != "" {
+			rendererGRPCTarget = rendererURL
+		} else {
+			rendererGRPCTarget = "cv-renderer:50056"
+		}
+	}
 	if rendererURL == "" {
-		rendererURL = "http://cv-renderer:5005"
+		rendererURL = rendererGRPCTarget
 	}
 
 	gcpProjectID := os.Getenv("GCP_PROJECT_ID")
@@ -61,6 +70,7 @@ func LoadConfig() *Config {
 		Port:               port,
 		DatabaseURL:        dbURL,
 		RendererURL:        rendererURL,
+		RendererGRPCTarget: rendererGRPCTarget,
 		GCPProjectID:       gcpProjectID,
 		GCPBucketName:      gcpBucketName,
 		ApplicationCreds:   appCreds,

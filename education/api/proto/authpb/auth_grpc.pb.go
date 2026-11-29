@@ -33,6 +33,8 @@ const (
 	AuthService_IssueActionLink_FullMethodName         = "/auth.AuthService/IssueActionLink"
 	AuthService_ListParticipants_FullMethodName        = "/auth.AuthService/ListParticipants"
 	AuthService_ListUsers_FullMethodName               = "/auth.AuthService/ListUsers"
+	AuthService_GetParticipantsHistory_FullMethodName  = "/auth.AuthService/GetParticipantsHistory"
+	AuthService_GetActiveStaffCounts_FullMethodName    = "/auth.AuthService/GetActiveStaffCounts"
 )
 
 // AuthServiceClient is the client API for AuthService service.
@@ -59,6 +61,9 @@ type AuthServiceClient interface {
 	IssueActionLink(ctx context.Context, in *IssueActionLinkRequest, opts ...grpc.CallOption) (*IssueActionLinkResponse, error)
 	ListParticipants(ctx context.Context, in *ListParticipantsRequest, opts ...grpc.CallOption) (*ListParticipantsResponse, error)
 	ListUsers(ctx context.Context, in *ListUsersRequest, opts ...grpc.CallOption) (*GetUsersByIDsResponse, error)
+	// Dashboard (HU-52..54): historial de altas/bajas de participantes y conteos activos de equipo.
+	GetParticipantsHistory(ctx context.Context, in *GetParticipantsHistoryRequest, opts ...grpc.CallOption) (*GetParticipantsHistoryResponse, error)
+	GetActiveStaffCounts(ctx context.Context, in *GetActiveStaffCountsRequest, opts ...grpc.CallOption) (*GetActiveStaffCountsResponse, error)
 }
 
 type authServiceClient struct {
@@ -209,6 +214,26 @@ func (c *authServiceClient) ListUsers(ctx context.Context, in *ListUsersRequest,
 	return out, nil
 }
 
+func (c *authServiceClient) GetParticipantsHistory(ctx context.Context, in *GetParticipantsHistoryRequest, opts ...grpc.CallOption) (*GetParticipantsHistoryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetParticipantsHistoryResponse)
+	err := c.cc.Invoke(ctx, AuthService_GetParticipantsHistory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *authServiceClient) GetActiveStaffCounts(ctx context.Context, in *GetActiveStaffCountsRequest, opts ...grpc.CallOption) (*GetActiveStaffCountsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetActiveStaffCountsResponse)
+	err := c.cc.Invoke(ctx, AuthService_GetActiveStaffCounts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AuthServiceServer is the server API for AuthService service.
 // All implementations must embed UnimplementedAuthServiceServer
 // for forward compatibility.
@@ -233,6 +258,9 @@ type AuthServiceServer interface {
 	IssueActionLink(context.Context, *IssueActionLinkRequest) (*IssueActionLinkResponse, error)
 	ListParticipants(context.Context, *ListParticipantsRequest) (*ListParticipantsResponse, error)
 	ListUsers(context.Context, *ListUsersRequest) (*GetUsersByIDsResponse, error)
+	// Dashboard (HU-52..54): historial de altas/bajas de participantes y conteos activos de equipo.
+	GetParticipantsHistory(context.Context, *GetParticipantsHistoryRequest) (*GetParticipantsHistoryResponse, error)
+	GetActiveStaffCounts(context.Context, *GetActiveStaffCountsRequest) (*GetActiveStaffCountsResponse, error)
 	mustEmbedUnimplementedAuthServiceServer()
 }
 
@@ -284,6 +312,12 @@ func (UnimplementedAuthServiceServer) ListParticipants(context.Context, *ListPar
 }
 func (UnimplementedAuthServiceServer) ListUsers(context.Context, *ListUsersRequest) (*GetUsersByIDsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListUsers not implemented")
+}
+func (UnimplementedAuthServiceServer) GetParticipantsHistory(context.Context, *GetParticipantsHistoryRequest) (*GetParticipantsHistoryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetParticipantsHistory not implemented")
+}
+func (UnimplementedAuthServiceServer) GetActiveStaffCounts(context.Context, *GetActiveStaffCountsRequest) (*GetActiveStaffCountsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetActiveStaffCounts not implemented")
 }
 func (UnimplementedAuthServiceServer) mustEmbedUnimplementedAuthServiceServer() {}
 func (UnimplementedAuthServiceServer) testEmbeddedByValue()                     {}
@@ -558,6 +592,42 @@ func _AuthService_ListUsers_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AuthService_GetParticipantsHistory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetParticipantsHistoryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).GetParticipantsHistory(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_GetParticipantsHistory_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).GetParticipantsHistory(ctx, req.(*GetParticipantsHistoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AuthService_GetActiveStaffCounts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetActiveStaffCountsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).GetActiveStaffCounts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_GetActiveStaffCounts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).GetActiveStaffCounts(ctx, req.(*GetActiveStaffCountsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AuthService_ServiceDesc is the grpc.ServiceDesc for AuthService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -620,6 +690,14 @@ var AuthService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListUsers",
 			Handler:    _AuthService_ListUsers_Handler,
+		},
+		{
+			MethodName: "GetParticipantsHistory",
+			Handler:    _AuthService_GetParticipantsHistory_Handler,
+		},
+		{
+			MethodName: "GetActiveStaffCounts",
+			Handler:    _AuthService_GetActiveStaffCounts_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
