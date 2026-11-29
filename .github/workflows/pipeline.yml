@@ -4,6 +4,7 @@ on:
   push:
     branches-ignore:
       - 'Calidad'
+      - 'dependabot/**'
   pull_request:
     branches-ignore:
       - 'Calidad'
@@ -2362,15 +2363,26 @@ jobs:
           name: angular-build-${{ github.sha }}
           path: ./dist-angular
 
-      - name: Inject API URL into env.js
+      - name: Inject runtime URLs into env.js
         run: |
           export API_URL="${{ needs.cd-api-gateway.outputs.gateway_url }}"
           if [ -z "$API_URL" ]; then
             echo "::error::gateway_url output is empty. Cannot inject API_URL."
             exit 1
           fi
-          envsubst < ./dist-angular/assets/env.template.js > ./dist-angular/assets/env.js
-          echo "Injected API_URL: $API_URL into env.js"
+          RAW_IMPACT_URL="${{ secrets.WORKER_IMPACT_URL }}"
+          if [ -n "$RAW_IMPACT_URL" ]; then
+            CLEAN_IMPACT_BASE="${RAW_IMPACT_URL%/}"
+            CLEAN_IMPACT_BASE="${CLEAN_IMPACT_BASE%/api/impact/update}"
+            CLEAN_IMPACT_BASE="${CLEAN_IMPACT_BASE%/api/impact}"
+            export WORKER_IMPACT_URL="${CLEAN_IMPACT_BASE}/api/impact"
+          elif [ "${{ needs.cd-setup.outputs.env_name }}" = "PROD" ]; then
+            export WORKER_IMPACT_URL="https://buen-vivir-impact-prod.leonardomorabito02.workers.dev/api/impact"
+          else
+            export WORKER_IMPACT_URL="https://buen-vivir-impact-staging.leonardomorabito02.workers.dev/api/impact"
+          fi
+          envsubst '${API_URL} ${WORKER_IMPACT_URL}' < ./dist-angular/assets/env.template.js > ./dist-angular/assets/env.js
+          echo "Injected API_URL: $API_URL and WORKER_IMPACT_URL: $WORKER_IMPACT_URL into env.js"
           cat ./dist-angular/assets/env.js
 
       - name: Deploy to Cloudflare Pages

@@ -4,54 +4,38 @@ updates:
     directory: "/"
     target-branch: "develop"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    open-pull-requests-limit: 1
+    groups:
+      github-actions:
+        patterns:
+          - "*"
   - package-ecosystem: "npm"
     directory: "/frontend"
     target-branch: "develop"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    open-pull-requests-limit: 1
+    groups:
+      frontend-npm:
+        patterns:
+          - "*"
   - package-ecosystem: "gomod"
-    directory: "/auth"
+    directories:
+      - "/auth"
+      - "/education"
+      - "/notifications"
+      - "/human-promotion"
+      - "/campaigns"
+      - "/dashboard"
+      - "/labor-integration"
+      - "/rxresume"
+      - "/pkg"
     target-branch: "develop"
     schedule:
-      interval: "weekly"
-  - package-ecosystem: "gomod"
-    directory: "/education"
-    target-branch: "develop"
-    schedule:
-      interval: "weekly"
-  - package-ecosystem: "gomod"
-    directory: "/notifications"
-    target-branch: "develop"
-    schedule:
-      interval: "weekly"
-  - package-ecosystem: "gomod"
-    directory: "/human-promotion"
-    target-branch: "develop"
-    schedule:
-      interval: "weekly"
-  - package-ecosystem: "gomod"
-    directory: "/campaigns"
-    target-branch: "develop"
-    schedule:
-      interval: "weekly"
-  - package-ecosystem: "gomod"
-    directory: "/dashboard"
-    target-branch: "develop"
-    schedule:
-      interval: "weekly"
-  - package-ecosystem: "gomod"
-    directory: "/labor-integration"
-    target-branch: "develop"
-    schedule:
-      interval: "weekly"
-  - package-ecosystem: "gomod"
-    directory: "/rxresume"
-    target-branch: "develop"
-    schedule:
-      interval: "weekly"
-  - package-ecosystem: "gomod"
-    directory: "/pkg"
-    target-branch: "develop"
-    schedule:
-      interval: "weekly"
+      interval: "monthly"
+    open-pull-requests-limit: 1
+    groups:
+      go-modules:
+        patterns:
+          - "*"
