@@ -1297,7 +1297,7 @@ jobs:
           fi
 
       - name: Verify Angular artifact from CI
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: angular-build-${{ github.sha }}
           path: ./dist-angular
@@ -2357,7 +2357,7 @@ jobs:
 
     steps:
       - name: Download Angular artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: angular-build-${{ github.sha }}
           path: ./dist-angular
