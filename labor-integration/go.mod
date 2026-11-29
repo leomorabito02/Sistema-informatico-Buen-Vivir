@@ -3,7 +3,7 @@ module buenvivir/labor-integration
 go 1.26.0
 
 require (
-	cloud.google.com/go/firestore v1.25.0
+	cloud.google.com/go/firestore v1.29.2
 	cloud.google.com/go/pubsub/v2 v2.9.0
 	github.com/go-chi/chi/v5 v5.5.0
 	golang.org/x/net v0.63.0
