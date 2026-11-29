@@ -12,7 +12,7 @@ require (
 )
 
 require (
-	cloud.google.com/go/pubsub/v2 v2.6.0
+	cloud.google.com/go/pubsub/v2 v2.9.0
 	github.com/go-pdf/fpdf v0.9.0
 )
 
