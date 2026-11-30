@@ -143,12 +143,14 @@ func (s *fichaService) Update(ctx context.Context, id string, input models.Updat
 	}, nil
 }
 
-// validateContenido sanitiza y valida los dos campos obligatorios de la
-// ficha. Un campo que queda vacío después de sanitizar cuenta como faltante.
+// validateContenido sanitiza y valida el contenido de la ficha. La situación
+// actual (situación base) es obligatoria; avances es opcional porque los
+// avances se registran como hitos de la línea de tiempo y el campo solo
+// conserva el texto de fichas anteriores.
 func validateContenido(situacionRaw, avancesRaw string) (string, string, error) {
 	situacion := sanitizeText(situacionRaw)
 	avances := sanitizeText(avancesRaw)
-	if situacion == "" || avances == "" {
+	if situacion == "" {
 		return "", "", NewValidationError(MsgCamposObligatorios)
 	}
 	if tooLong(situacion, maxTextoFicha) || tooLong(avances, maxTextoFicha) {

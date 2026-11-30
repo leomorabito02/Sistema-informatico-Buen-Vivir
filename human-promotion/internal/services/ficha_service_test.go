@@ -42,6 +42,20 @@ func TestCrearFicha_GuardaCifradoYCreador(t *testing.T) {
 	}
 }
 
+// Los avances se registran en la línea de tiempo: la ficha se crea solo con la situación base.
+func TestCrearFicha_SinAvances(t *testing.T) {
+	svc, _ := nuevoFichaService()
+	ficha, err := svc.Create(context.Background(), "u1", models.CreateFichaInput{
+		ParticipanteID: "p1", SituacionActual: "Busca trabajo",
+	})
+	if err != nil {
+		t.Fatalf("la ficha sin avances tiene que crearse: %v", err)
+	}
+	if ficha.SituacionActual != "Busca trabajo" || ficha.Avances != "" {
+		t.Errorf("ficha creada: %+v", ficha)
+	}
+}
+
 func TestCrearFicha_Validaciones(t *testing.T) {
 	svc, _ := nuevoFichaService()
 	ctx := context.Background()
@@ -50,7 +64,6 @@ func TestCrearFicha_Validaciones(t *testing.T) {
 		msg   string
 	}{
 		"sin situación":            {models.CreateFichaInput{ParticipanteID: "p1", Avances: "x"}, MsgCamposObligatorios},
-		"sin avances":              {models.CreateFichaInput{ParticipanteID: "p1", SituacionActual: "x"}, MsgCamposObligatorios},
 		"sin participante":         {models.CreateFichaInput{SituacionActual: "x", Avances: "y"}, MsgCamposObligatorios},
 		"participante inválido":    {models.CreateFichaInput{ParticipanteID: "p 1", SituacionActual: "x", Avances: "y"}, "inválido"},
 		"participante inexistente": {models.CreateFichaInput{ParticipanteID: "p9", SituacionActual: "x", Avances: "y"}, "no existe"},
@@ -91,8 +104,11 @@ func TestEditarFicha(t *testing.T) {
 		t.Errorf("la edición se guarda cifrada: %+v", repo.docs[creada.ID])
 	}
 
-	if _, err := svc.Update(ctx, creada.ID, models.UpdateFichaInput{SituacionActual: "nueva"}); !IsValidationError(err) {
-		t.Errorf("sin avances: esperaba error de validación, obtuve %v", err)
+	if _, err := svc.Update(ctx, creada.ID, models.UpdateFichaInput{Avances: "más"}); !IsValidationError(err) {
+		t.Errorf("sin situación: esperaba error de validación, obtuve %v", err)
+	}
+	if _, err := svc.Update(ctx, creada.ID, models.UpdateFichaInput{SituacionActual: "nueva"}); err != nil {
+		t.Errorf("sin avances la edición tiene que guardarse: %v", err)
 	}
 	if _, err := svc.Update(ctx, "no-existe", models.UpdateFichaInput{SituacionActual: "a", Avances: "b"}); !errors.Is(err, repositories.ErrNotFound) {
 		t.Errorf("ficha inexistente: esperaba ErrNotFound, obtuve %v", err)

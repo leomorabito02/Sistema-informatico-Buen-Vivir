@@ -237,7 +237,7 @@ func validateHito(input models.HitoInput) (string, string, error) {
 	}
 	fecha, ok := parseFechaHito(input.Fecha)
 	if !ok {
-		return "", "", NewValidationError("la fecha del hito debe tener formato AAAA-MM-DD")
+		return "", "", NewValidationError("la fecha del avance debe tener formato AAAA-MM-DD")
 	}
 	if tooLong(descripcion, maxDescripcionHito) {
 		return "", "", NewValidationError(fmt.Sprintf("la descripción admite hasta %d caracteres", maxDescripcionHito))

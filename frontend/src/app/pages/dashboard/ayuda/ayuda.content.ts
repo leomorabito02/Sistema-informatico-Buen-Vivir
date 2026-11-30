@@ -118,7 +118,7 @@ const GESTION_COMUN: AyudaTema[] = [
       "Las ofertas que publica una empresa quedan Pendientes: revisalas y tocá Aprobar.",
       "Indicá la cantidad de vacantes al publicar o editar, y usá Cerrar oferta si la búsqueda finaliza antes.",
       "Con Postular participante postulás a alguien; con Ver postulados ves quiénes se postularon.",
-      "En Finalizadas e historial ves las ofertas vencidas o cerradas junto al contacto de la empresa y los postulantes para seguimiento.",
+      "Con los filtros Vencidas y Cerradas ves esas ofertas junto al contacto de la empresa y los postulantes para seguimiento.",
     ],
   },
 ];
@@ -167,8 +167,8 @@ const EMPRESA: AyudaTema[] = [
     pregunta: "¿Cómo veo quién se postuló o cierro una oferta antes de tiempo?",
     pasos: [
       "En la oferta, tocá Ver postulados para revisar perfiles y aceptar o rechazar.",
-      "Si ya cubriste las vacantes, tocá Cerrar oferta para moverla a Finalizadas e historial.",
-      "Desde Finalizadas e historial ves los canales del centro y qué postulantes requieren seguimiento.",
+      "Si ya cubriste las vacantes, tocá Cerrar oferta: pasa al filtro Cerradas.",
+      "En los filtros Vencidas y Cerradas ves los canales del centro y qué postulantes requieren seguimiento.",
     ],
   },
   {

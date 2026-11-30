@@ -62,8 +62,10 @@ interface HitoForm {
 
 /**
  * Ficha de proceso personal de un participante (HU-29 a HU-33, HU-37). Sin ficha (404)
- * muestra el alta. Los datos personales vienen de Auth y son de solo lectura; situación
- * y avances se editan. La línea de tiempo mezcla los hitos con la actividad en el centro.
+ * muestra el alta. Los datos personales vienen de Auth y son de solo lectura. La ficha
+ * guarda la situación base; los avances se registran como hitos de la línea de tiempo,
+ * que los mezcla con la actividad en el centro. El campo avances de la ficha solo
+ * conserva el texto de fichas anteriores y se muestra si tiene contenido.
  */
 @Component({
   selector: "app-ficha",
@@ -118,7 +120,6 @@ export class FichaComponent implements OnInit {
   guardando = false;
   intentoGuardar = false;
   situacionActual = "";
-  avances = "";
 
   // ---- hitos ----
   hitos: HitoDetalle[] = [];
@@ -189,7 +190,6 @@ export class FichaComponent implements OnInit {
   empezarEdicion() {
     if (!this.ficha) return;
     this.situacionActual = this.ficha.situacion_actual;
-    this.avances = this.ficha.avances;
     this.intentoGuardar = false;
     this.editando = true;
   }
@@ -200,7 +200,7 @@ export class FichaComponent implements OnInit {
   }
 
   get faltanCamposFicha(): boolean {
-    return !this.situacionActual.trim() || !this.avances.trim();
+    return !this.situacionActual.trim();
   }
 
   guardarFicha() {
@@ -214,7 +214,8 @@ export class FichaComponent implements OnInit {
       return;
     }
     const situacion_actual = this.situacionActual.trim();
-    const avances = this.avances.trim();
+    // Se reenvía el texto anterior para no borrarlo al editar la situación base.
+    const avances = this.ficha?.avances ?? "";
     this.guardando = true;
 
     if (this.sinFicha) {
@@ -394,7 +395,9 @@ export class FichaComponent implements OnInit {
         this.dialogoHito = false;
         this.toast.add({
           severity: "success",
-          summary: this.hitoEditandoId ? "Hito modificado" : "Hito registrado",
+          summary: this.hitoEditandoId
+            ? "Avance modificado"
+            : "Avance registrado",
           detail: "La línea de tiempo quedó actualizada.",
         });
         this.cargarHitos();
@@ -403,7 +406,7 @@ export class FichaComponent implements OnInit {
         this.guardandoHito = false;
         this.toast.add({
           severity: "error",
-          summary: "No se pudo guardar el hito",
+          summary: "No se pudo guardar el avance",
           detail: err.message,
         });
       },
