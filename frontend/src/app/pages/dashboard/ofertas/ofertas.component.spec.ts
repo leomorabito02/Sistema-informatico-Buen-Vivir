@@ -171,7 +171,7 @@ describe("OfertasComponent", () => {
     expect(component.filteredJobs.map((j) => j.id)).toEqual(["of-cer"]);
   });
 
-  it("separates vigentes from Finalizadas e historial and loads follow-up details for company", () => {
+  it("filters by a single status row and loads follow-up details for company", () => {
     // Arrange
     const service = TestBed.inject(JobOfferService);
     const getApps = spyOn(service, "getApplicationsForOffer").and.returnValue(
@@ -224,18 +224,22 @@ describe("OfertasComponent", () => {
       } as JobOffer,
     ];
 
-    // Act 1: Vigentes section shows only Activa/Pendiente
-    component.setSection("vigentes");
+    // Act 1: "Activas" shows only active offers and does not fetch applicants
+    component.setEstadoFiltro("Activa");
     fixture.detectChanges();
     expect(component.filteredJobs.map((j) => j.id)).toEqual(["of-act"]);
+    expect(getApps).not.toHaveBeenCalled();
+    expect(component.countEstado("Vencida")).toBe(1);
+    expect(component.countEstado("Todas")).toBe(3);
 
-    // Act 2: Historial section shows Vencida/Cerrada and fetches applicants
-    component.setSection("historial");
+    // Act 2: "Cerradas" shows only closed offers
+    component.setEstadoFiltro("Cerrada");
+    expect(component.filteredJobs.map((j) => j.id)).toEqual(["of-cer"]);
+
+    // Act 3: "Vencidas" shows expired offers and fetches applicants for follow-up
+    component.setEstadoFiltro("Vencida");
     fixture.detectChanges();
-    expect(component.filteredJobs.map((j) => j.id)).toEqual([
-      "of-ven",
-      "of-cer",
-    ]);
+    expect(component.filteredJobs.map((j) => j.id)).toEqual(["of-ven"]);
     expect(getApps).toHaveBeenCalledWith("of-ven");
     expect(getApps).toHaveBeenCalledWith("of-cer");
 
@@ -249,7 +253,7 @@ describe("OfertasComponent", () => {
     expect(html).not.toContain("María Sol");
   });
 
-  it("shows company email and phone with mailto link for staff in Finalizadas e historial", () => {
+  it("shows company email and phone with mailto link for staff on closed offers", () => {
     // Arrange
     const service = TestBed.inject(JobOfferService);
     spyOn(service, "getApplicationsForOffer").and.returnValue(
@@ -279,7 +283,7 @@ describe("OfertasComponent", () => {
     ];
 
     // Act
-    component.setSection("historial");
+    component.setEstadoFiltro("Cerrada");
     fixture.detectChanges();
 
     // Assert
@@ -326,7 +330,7 @@ describe("OfertasComponent", () => {
 });
 
 describe("OfertasComponent queryParams", () => {
-  it("opens directly in Finalizadas e historial when seccion=historial", async () => {
+  it("opens directly on the status given by estado=", async () => {
     await TestBed.configureTestingModule({
       imports: [OfertasComponent, BrowserAnimationsModule],
       providers: [
@@ -337,7 +341,7 @@ describe("OfertasComponent queryParams", () => {
         {
           provide: ActivatedRoute,
           useValue: {
-            queryParamMap: of(convertToParamMap({ seccion: "historial" })),
+            queryParamMap: of(convertToParamMap({ estado: "Vencida" })),
           },
         },
       ],
@@ -347,7 +351,7 @@ describe("OfertasComponent queryParams", () => {
     const component = fixture.componentInstance;
     fixture.detectChanges();
 
-    expect(component.activeSection).toBe("historial");
+    expect(component.estadoFiltro).toBe("Vencida");
   });
 });
 

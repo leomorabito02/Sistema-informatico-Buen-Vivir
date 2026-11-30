@@ -45,7 +45,7 @@ const ACCIONES: Record<string, string> = {
 };
 const RECURSOS: Record<string, string> = {
   ficha: "Ficha personal",
-  hito: "Hito",
+  hito: "Avance (línea de tiempo)",
   curso: "Curso",
   asistencia_general: "Asistencia general",
   usuario: "Cuenta de usuario",

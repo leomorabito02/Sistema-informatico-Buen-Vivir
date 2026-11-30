@@ -34,6 +34,22 @@ export const CENTRO_CONTACTO = {
   horario: "Lunes a viernes de 09:00 a 18:00 hs",
 } as const;
 
+type EstadoFiltro =
+  "Activa" | "Pendiente" | "Vencida" | "Cerrada" | "Rechazada" | "Todas";
+
+const ESTADOS_FILTRO: readonly string[] = [
+  "Activa",
+  "Pendiente",
+  "Vencida",
+  "Cerrada",
+  "Rechazada",
+  "Todas",
+];
+
+function esEstadoFiltro(valor: string | null): valor is EstadoFiltro {
+  return valor !== null && ESTADOS_FILTRO.includes(valor);
+}
+
 @Component({
   selector: "app-ofertas",
   standalone: true,
@@ -99,12 +115,17 @@ export class OfertasComponent implements OnInit {
   userId = "";
   currentUserName = "";
 
-  // Section and tab filters
-  activeSection: "vigentes" | "historial" = "vigentes";
   currentTab = "Disponibles"; // For participants
-  companyTab = "Todas"; // For companies in vigentes
-  adminTab = "Pendiente"; // For admin/volunteer in vigentes
-  historyTab = "Todas"; // For company/staff in historial
+  /** Filtro por estado de la oferta (empresa y gestión): un estado o "Todas". */
+  estadoFiltro: EstadoFiltro = "Todas";
+  readonly estadosFiltro: { label: string; value: EstadoFiltro }[] = [
+    { label: "Activas", value: "Activa" },
+    { label: "Pendientes", value: "Pendiente" },
+    { label: "Vencidas", value: "Vencida" },
+    { label: "Cerradas", value: "Cerrada" },
+    { label: "Rechazadas", value: "Rechazada" },
+    { label: "Todas", value: "Todas" },
+  ];
 
   employmentTypes = [
     { label: "Todos", value: null },
@@ -150,14 +171,11 @@ export class OfertasComponent implements OnInit {
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
-        const nextSection =
-          params.get("seccion") === "historial" ? "historial" : "vigentes";
-        if (this.activeSection !== nextSection) {
-          this.activeSection = nextSection;
+        const estado = params.get("estado");
+        if (esEstadoFiltro(estado) && estado !== this.estadoFiltro) {
+          this.estadoFiltro = estado;
           this.filterJobs();
-          if (nextSection === "historial") {
-            this.loadHistoryApplications();
-          }
+          if (this.muestraHistorial) this.loadHistoryApplications();
         }
       });
 
@@ -177,17 +195,21 @@ export class OfertasComponent implements OnInit {
         }
 
         if (this.isParticipant) {
-          this.activeSection = "vigentes";
           this.loadMyApplications();
         }
         if (this.isAdminOrVolunteer) {
           this.loadParticipants();
+          // Gestión entra a lo que tiene que aprobar, salvo que el link pida otro estado.
+          if (
+            !esEstadoFiltro(
+              this.route.snapshot?.queryParamMap?.get("estado") ?? null,
+            )
+          ) {
+            this.estadoFiltro = "Pendiente";
+          }
         }
         this.filterJobs();
-        if (
-          this.activeSection === "historial" &&
-          (this.isCompany || this.isAdminOrVolunteer)
-        ) {
+        if (this.muestraHistorial) {
           this.loadHistoryApplications();
         }
 
@@ -205,12 +227,18 @@ export class OfertasComponent implements OnInit {
     this.loadJobs();
   }
 
-  get vigentesCount(): number {
-    return this.jobs.filter((j) => this.isVigentStatus(j.estado)).length;
+  /** Cantidad de ofertas en un estado ("Todas" cuenta el total). */
+  countEstado(estado: EstadoFiltro): number {
+    if (estado === "Todas") return this.jobs.length;
+    return this.jobs.filter((j) => this.isEstado(j.estado, estado)).length;
   }
 
-  get historialCount(): number {
-    return this.jobs.filter((j) => this.isHistoryStatus(j.estado)).length;
+  /** Si el filtro elegido incluye ofertas vencidas, cerradas o rechazadas. */
+  get muestraHistorial(): boolean {
+    return (
+      (this.isCompany || this.isAdminOrVolunteer) &&
+      (this.estadoFiltro === "Todas" || this.isHistoryStatus(this.estadoFiltro))
+    );
   }
 
   get modalAcceptedCount(): number {
@@ -232,11 +260,6 @@ export class OfertasComponent implements OnInit {
       (actual ?? "").trim().toLowerCase() ===
       (expected ?? "").trim().toLowerCase()
     );
-  }
-
-  isVigentStatus(estado?: string): boolean {
-    const e = (estado ?? "").trim().toLowerCase();
-    return e === "activa" || e === "pendiente";
   }
 
   isHistoryStatus(estado?: string): boolean {
@@ -324,10 +347,7 @@ export class OfertasComponent implements OnInit {
         this.applicationsByOffer.clear();
         this.applicationsErrorFor.clear();
         this.filterJobs();
-        if (
-          this.activeSection === "historial" &&
-          (this.isCompany || this.isAdminOrVolunteer)
-        ) {
+        if (this.muestraHistorial) {
           this.loadHistoryApplications();
         }
       },
@@ -469,50 +489,33 @@ export class OfertasComponent implements OnInit {
         filtered = filtered.filter((j) => this.appliedJobs.has(j.id!));
       }
     } else if (this.isCompany || this.isAdminOrVolunteer) {
-      if (this.activeSection === "historial") {
-        filtered = filtered.filter((j) => this.isHistoryStatus(j.estado));
-        if (this.historyTab !== "Todas") {
-          filtered = filtered.filter((j) =>
-            this.isEstado(j.estado, this.historyTab),
-          );
-        }
-      } else {
-        filtered = filtered.filter((j) => this.isVigentStatus(j.estado));
-        const activeSubTab = this.isCompany ? this.companyTab : this.adminTab;
-        if (activeSubTab !== "Todas") {
-          filtered = filtered.filter((j) =>
-            this.isEstado(j.estado, activeSubTab),
-          );
-        }
+      if (this.estadoFiltro !== "Todas") {
+        filtered = filtered.filter((j) =>
+          this.isEstado(j.estado, this.estadoFiltro),
+        );
       }
     }
 
     this.filteredJobs = filtered;
   }
 
-  setSection(section: "vigentes" | "historial") {
-    this.activeSection = section;
+  /** Cambia el filtro por estado y lo deja en la URL para poder volver al mismo listado. */
+  setEstadoFiltro(estado: EstadoFiltro) {
+    this.estadoFiltro = estado;
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { seccion: section === "historial" ? "historial" : null },
+      queryParams: { estado },
       queryParamsHandling: "merge",
       replaceUrl: true,
     });
     this.filterJobs();
-    if (section === "historial") {
+    if (this.muestraHistorial) {
       this.loadHistoryApplications();
     }
   }
 
   setTab(tab: string) {
-    if (this.isParticipant) this.currentTab = tab;
-    else if (this.isCompany) this.companyTab = tab;
-    else if (this.isAdminOrVolunteer) this.adminTab = tab;
-    this.filterJobs();
-  }
-
-  setHistoryTab(tab: string) {
-    this.historyTab = tab;
+    this.currentTab = tab;
     this.filterJobs();
   }
 
