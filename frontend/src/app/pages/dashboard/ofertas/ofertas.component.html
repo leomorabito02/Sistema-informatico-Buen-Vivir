@@ -64,157 +64,32 @@
     ></p-button>
   </div>
 
-  <!-- Selector de sección principal para Empresa / Admin / Voluntario -->
-  <div
-    class="section-switcher mb-3"
-    *ngIf="isCompany || isAdminOrVolunteer"
-    role="tablist"
-    aria-label="Secciones de ofertas"
-  >
-    <p-button
-      [styleClass]="
-        activeSection === 'vigentes'
-          ? 'p-button-primary'
-          : 'p-button-outlined p-button-secondary'
-      "
-      [label]="'Ofertas vigentes (' + vigentesCount + ')'"
-      icon="pi pi-briefcase"
-      (onClick)="setSection('vigentes')"
-    ></p-button>
-    <p-button
-      [styleClass]="
-        activeSection === 'historial'
-          ? 'p-button-primary'
-          : 'p-button-outlined p-button-secondary'
-      "
-      [label]="'Finalizadas e historial (' + historialCount + ')'"
-      icon="pi pi-history"
-      (onClick)="setSection('historial')"
-    ></p-button>
-  </div>
-
-  <!-- Subfiltros en Ofertas vigentes: Empresa -->
-  <div
-    class="tabs-container mb-4"
-    *ngIf="isCompany && activeSection === 'vigentes'"
-  >
-    <p-button
-      [styleClass]="
-        companyTab === 'Todas'
-          ? 'p-button-primary'
-          : 'p-button-outlined p-button-secondary'
-      "
-      label="Todas vigentes"
-      (onClick)="setTab('Todas')"
-      class="mr-2"
-    ></p-button>
-    <p-button
-      [styleClass]="
-        companyTab === 'Activa'
-          ? 'p-button-primary'
-          : 'p-button-outlined p-button-secondary'
-      "
-      label="Activas"
-      (onClick)="setTab('Activa')"
-      class="mr-2"
-    ></p-button>
-    <p-button
-      [styleClass]="
-        companyTab === 'Pendiente'
-          ? 'p-button-primary'
-          : 'p-button-outlined p-button-secondary'
-      "
-      label="Pendientes de aprobación"
-      (onClick)="setTab('Pendiente')"
-    ></p-button>
-  </div>
-
-  <!-- Subfiltros en Ofertas vigentes: Admin / Voluntario -->
-  <div
-    class="tabs-container mb-4"
-    *ngIf="isAdminOrVolunteer && activeSection === 'vigentes'"
-  >
-    <p-button
-      [styleClass]="
-        adminTab === 'Pendiente'
-          ? 'p-button-primary'
-          : 'p-button-outlined p-button-secondary'
-      "
-      label="Pendientes de aprobación"
-      (onClick)="setTab('Pendiente')"
-      class="mr-2"
-    ></p-button>
-    <p-button
-      [styleClass]="
-        adminTab === 'Activa'
-          ? 'p-button-primary'
-          : 'p-button-outlined p-button-secondary'
-      "
-      label="Activas"
-      (onClick)="setTab('Activa')"
-      class="mr-2"
-    ></p-button>
-    <p-button
-      [styleClass]="
-        adminTab === 'Todas'
-          ? 'p-button-primary'
-          : 'p-button-outlined p-button-secondary'
-      "
-      label="Todas vigentes"
-      (onClick)="setTab('Todas')"
-    ></p-button>
-  </div>
-
-  <!-- Subfiltros en Finalizadas e historial -->
-  <div
-    class="history-header mb-4"
-    *ngIf="(isCompany || isAdminOrVolunteer) && activeSection === 'historial'"
-  >
-    <div class="tabs-container mb-2">
+  <!-- Filtro por estado: Empresa / Admin / Voluntario -->
+  <div class="history-header mb-4" *ngIf="isCompany || isAdminOrVolunteer">
+    <div
+      class="tabs-container mb-2"
+      role="group"
+      aria-label="Filtrar ofertas por estado"
+    >
       <p-button
+        *ngFor="let e of estadosFiltro"
         [styleClass]="
-          historyTab === 'Todas'
+          estadoFiltro === e.value
             ? 'p-button-primary'
             : 'p-button-outlined p-button-secondary'
         "
-        label="Todas finalizadas"
-        (onClick)="setHistoryTab('Todas')"
+        [label]="e.label + ' (' + countEstado(e.value) + ')'"
+        (onClick)="setEstadoFiltro(e.value)"
         class="mr-2"
-      ></p-button>
-      <p-button
-        [styleClass]="
-          historyTab === 'Vencida'
-            ? 'p-button-primary'
-            : 'p-button-outlined p-button-secondary'
-        "
-        label="Vencidas"
-        (onClick)="setHistoryTab('Vencida')"
-        class="mr-2"
-      ></p-button>
-      <p-button
-        [styleClass]="
-          historyTab === 'Cerrada'
-            ? 'p-button-primary'
-            : 'p-button-outlined p-button-secondary'
-        "
-        label="Cerradas"
-        (onClick)="setHistoryTab('Cerrada')"
-        class="mr-2"
-      ></p-button>
-      <p-button
-        [styleClass]="
-          historyTab === 'Rechazada'
-            ? 'p-button-primary'
-            : 'p-button-outlined p-button-secondary'
-        "
-        label="Rechazadas"
-        (onClick)="setHistoryTab('Rechazada')"
       ></p-button>
     </div>
-    <p class="text-sm text-muted m-0">
+    <p
+      class="text-sm text-muted m-0"
+      *ngIf="muestraHistorial && estadoFiltro !== 'Todas'"
+    >
       <ng-container *ngIf="isAdminOrVolunteer">
-        Acá se agrupan las ofertas vencidas, cerradas o rechazadas con los datos
-        de la empresa y los postulantes por los cuales consultar.
+        Acá se ven las ofertas vencidas, cerradas o rechazadas con los datos de
+        la empresa y los postulantes por los cuales consultar.
       </ng-container>
       <ng-container *ngIf="isCompany">
         Acá podés revisar tus ofertas vencidas, cerradas o rechazadas, los
@@ -281,7 +156,7 @@
           <div
             *ngIf="
               (isCompany || isAdminOrVolunteer) &&
-              activeSection === 'historial' &&
+              isHistoryStatus(job.estado) &&
               isFollowUpStatus(job.estado)
             "
             class="followup-panel mt-3"

@@ -178,23 +178,49 @@ describe("FichaComponent", () => {
     expect(service.editarFicha).not.toHaveBeenCalled();
   });
 
-  it("edita la ficha con los textos recortados", () => {
+  it("edita la situación base recortada y conserva el texto anterior de avances", () => {
     service.editarFicha.and.returnValue(
       of({
         message: "Cambios guardados",
-        ficha: { ...ficha, avances: "Nuevo" },
+        ficha: { ...ficha, situacion_actual: "Consiguió trabajo" },
       }),
     );
     crear();
     component.empezarEdicion();
-    component.avances = "  Nuevo  ";
+    component.situacionActual = "  Consiguió trabajo  ";
     component.guardarFicha();
     expect(service.editarFicha).toHaveBeenCalledWith("f1", {
-      situacion_actual: "Busca trabajo",
-      avances: "Nuevo",
+      situacion_actual: "Consiguió trabajo",
+      avances: "Terminó la secundaria",
     });
     expect(component.editando).toBeFalse();
-    expect(component.ficha?.avances).toBe("Nuevo");
+    expect(component.ficha?.situacion_actual).toBe("Consiguió trabajo");
+  });
+
+  it("crea la ficha solo con la situación base", () => {
+    service.getFichaPorParticipante.and.returnValue(
+      throwError(() => new HumanPromotionError("No existe", 404)),
+    );
+    service.crearFicha.and.returnValue(of(ficha));
+    crear();
+    component.situacionActual = "Busca trabajo";
+    component.guardarFicha();
+    expect(service.crearFicha).toHaveBeenCalledWith({
+      participante_id: "p1",
+      situacion_actual: "Busca trabajo",
+      avances: "",
+    });
+  });
+
+  it("muestra los avances anteriores solo si la ficha tiene texto", () => {
+    const el = crear();
+    expect(el.textContent).toContain("Avances (registro anterior)");
+    service.getFichaPorParticipante.and.returnValue(
+      of({ ...ficha, avances: "" }),
+    );
+    component.cargarFicha();
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain("Avances (registro anterior)");
   });
 
   it("registra un hito con el usuario logueado como responsable (HU-32)", () => {

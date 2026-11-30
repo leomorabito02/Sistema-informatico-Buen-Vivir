@@ -102,13 +102,15 @@ func (s *pdfService) FichaPDF(ctx context.Context, fichaID string) ([]byte, erro
 	parrafo(pdf, tr, ficha.SituacionActual)
 	pdf.Ln(2)
 
-	seccion(pdf, tr, "Avances")
-	parrafo(pdf, tr, ficha.Avances)
-	pdf.Ln(2)
+	if strings.TrimSpace(ficha.Avances) != "" {
+		seccion(pdf, tr, "Avances (registro anterior)")
+		parrafo(pdf, tr, ficha.Avances)
+		pdf.Ln(2)
+	}
 
 	seccion(pdf, tr, "Línea de tiempo")
 	if len(hitos) == 0 {
-		parrafo(pdf, tr, "Todavía no hay hitos registrados.")
+		parrafo(pdf, tr, "Todavía no hay avances registrados.")
 	}
 	for _, h := range hitos {
 		pdf.SetFont("Helvetica", "B", 10)

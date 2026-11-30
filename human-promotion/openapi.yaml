@@ -298,7 +298,7 @@ components:
 
     CreateFichaInput:
       type: object
-      required: [participante_id, situacion_actual, avances]
+      required: [participante_id, situacion_actual]
       additionalProperties: false
       properties:
         participante_id: { type: string }
@@ -307,7 +307,7 @@ components:
 
     UpdateFichaInput:
       type: object
-      required: [situacion_actual, avances]
+      required: [situacion_actual]
       additionalProperties: false
       properties:
         situacion_actual: { type: string, maxLength: 5000 }
