@@ -117,13 +117,18 @@ describe("errorInterceptor", () => {
       next: () => fail("should have failed"),
       error: () => {
         expect(routerSpy.navigate).toHaveBeenCalledWith(["/account-notice"]);
-        expect(routerSpy.navigate).not.toHaveBeenCalledWith(["/pending-approval"]);
+        expect(routerSpy.navigate).not.toHaveBeenCalledWith([
+          "/pending-approval",
+        ]);
       },
     });
 
     const req = httpMock.expectOne("/test");
     req.flush(
-      { error: "ACCOUNT_REJECTED", message: "Tu solicitud de cuenta fue rechazada." },
+      {
+        error: "ACCOUNT_REJECTED",
+        message: "Tu solicitud de cuenta fue rechazada.",
+      },
       { status: 403, statusText: "Forbidden" },
     );
   });

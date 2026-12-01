@@ -253,7 +253,13 @@ describe("LoginComponent", () => {
       authServiceSpy.checkCredentials.and.returnValue(
         of({
           accounts: [
-            { user_id: "u1", role_id: "role_volunteer", status: "active", role_name: "Voluntario", entity_name: "" },
+            {
+              user_id: "u1",
+              role_id: "role_volunteer",
+              status: "active",
+              role_name: "Voluntario",
+              entity_name: "",
+            },
           ],
           login_nonce: "nonce",
         } as any),
@@ -261,7 +267,11 @@ describe("LoginComponent", () => {
       authServiceSpy.loginWithAccount.and.returnValue(
         throwError(() => ({ status: 403, error: { error: codigo } })),
       );
-      component.loginForm.setValue({ email: "test@test.com", password: "password", rememberMe: false });
+      component.loginForm.setValue({
+        email: "test@test.com",
+        password: "password",
+        rememberMe: false,
+      });
       component.onSubmit();
     };
 
@@ -274,17 +284,29 @@ describe("LoginComponent", () => {
     it("should go to /account-notice when login answers 403 ACCOUNT_REJECTED", () => {
       loginRechazadoPorEstado("ACCOUNT_REJECTED");
       expect(routerSpy.navigate).toHaveBeenCalledWith(["/account-notice"]);
-      expect(routerSpy.navigate).not.toHaveBeenCalledWith(["/pending-approval"]);
+      expect(routerSpy.navigate).not.toHaveBeenCalledWith([
+        "/pending-approval",
+      ]);
     });
   });
 
   describe("accountAccessRoute", () => {
     it("maps account state codes to their screen and ignores other errors", () => {
-      expect(accountAccessRoute({ error: { error: "ACCOUNT_PENDING_APPROVAL" } })).toBe("/pending-approval");
-      expect(accountAccessRoute({ error: { error: "ACCOUNT_REJECTED" } })).toBe("/account-notice");
-      expect(accountAccessRoute({ error: { error: "ACCOUNT_BLOCKED" } })).toBe("/account-notice");
-      expect(accountAccessRoute({ error: { user_status: "blocked" } })).toBe("/account-notice");
-      expect(accountAccessRoute({ error: { error: "credenciales inválidas" } })).toBeNull();
+      expect(
+        accountAccessRoute({ error: { error: "ACCOUNT_PENDING_APPROVAL" } }),
+      ).toBe("/pending-approval");
+      expect(accountAccessRoute({ error: { error: "ACCOUNT_REJECTED" } })).toBe(
+        "/account-notice",
+      );
+      expect(accountAccessRoute({ error: { error: "ACCOUNT_BLOCKED" } })).toBe(
+        "/account-notice",
+      );
+      expect(accountAccessRoute({ error: { user_status: "blocked" } })).toBe(
+        "/account-notice",
+      );
+      expect(
+        accountAccessRoute({ error: { error: "credenciales inválidas" } }),
+      ).toBeNull();
       expect(accountAccessRoute({ error: null })).toBeNull();
     });
   });

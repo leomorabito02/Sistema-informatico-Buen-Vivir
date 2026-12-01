@@ -99,7 +99,10 @@ export class SelectRoleComponent implements OnInit {
           const ruta = accountAccessRoute(err);
           if (ruta) {
             void this.router.navigate([ruta]);
-          } else if (errorMsg.includes("activa") || errorMsg.includes("bloque")) {
+          } else if (
+            errorMsg.includes("activa") ||
+            errorMsg.includes("bloque")
+          ) {
             void this.router.navigate(["/account-notice"]);
           } else {
             this.loginError =
