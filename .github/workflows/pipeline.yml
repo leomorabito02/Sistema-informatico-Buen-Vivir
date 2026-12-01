@@ -1278,6 +1278,12 @@ jobs:
         working-directory: e2e/playwright
         run: npm ci
 
+      # El navegador es el Chrome del sistema, pero los videos de las pruebas
+      # que fallan necesitan el ffmpeg de Playwright.
+      - name: ffmpeg de Playwright (videos de las fallas)
+        working-directory: e2e/playwright
+        run: npx playwright install ffmpeg
+
       - name: Pruebas E2E
         working-directory: e2e/playwright
         run: npm test

@@ -32,6 +32,8 @@ test.describe("Inserción laboral: de la oferta nueva a la postulación", () => 
     const page = await comoRol("empresa");
     await page.goto("/dashboard/mi-perfil");
     await page.getByRole("button", { name: "Editar Perfil" }).click();
+    // isVisible() no espera: primero hay que esperar a que se abra el formulario.
+    await expect(page.getByRole("button", { name: "Cancelar Edición" })).toBeVisible();
     const razonSocial = page.locator("#business_name");
     // Solo se pueden cargar una vez (mientras falten): en corridas siguientes ya están.
     if (await razonSocial.isVisible()) {

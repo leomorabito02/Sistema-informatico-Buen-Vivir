@@ -236,11 +236,6 @@ services:
     networks:
       - buenvivir-net
 
-  # Campañas (HU-47 a HU-51): base propia en Firestore (colección
-  # "campanas"). Valida el JWT por su cuenta, como human-promotion. Sin
-  # puerto publicado: se llega por el API Gateway. Lee JWT_SECRET y las
-  # credenciales de Firestore de campaigns/.env (ver .env.example); si el
-  # archivo no existe, el resto del stack levanta igual.
   campaigns-service:
     build:
       context: ./campaigns
@@ -506,17 +501,6 @@ services:
     cpus: "0.5"
     networks:
       - buenvivir-net
-
-  # ===================================================================
-  # PERFIL E2E: stack aislado para las pruebas de punta a punta.
-  #
-  # No arranca con "docker compose up": usar e2e/levantar.sh y
-  # e2e/bajar.sh (ver e2e/README.md). No usa ningún .env ni credenciales:
-  # Postgres propio, emuladores de Firestore, Pub/Sub y Storage, y un
-  # Contentful falso. Los backends están en la red e2e-interna, que no
-  # tiene salida a internet. Cada servicio tiene como alias el nombre del
-  # original (auth-service, ...) para reusar api-gateway/nginx.conf.
-  # ===================================================================
 
   e2e-postgres:
     image: postgres:16.4-alpine

@@ -47,10 +47,21 @@ function sqlAuthE2E(userId: string, sentencia: string): void {
   if (!/^usr-[A-Za-z0-9]+$/.test(userId)) {
     throw new Error(`user_id inesperado: ${userId}`);
   }
+  // Se busca el contenedor por su etiqueta de servicio y no con "docker compose
+  // exec": compose lee todo el archivo y exige los .env del stack habitual,
+  // que en CI no existen.
+  const contenedores = execFileSync(
+    "docker",
+    ["ps", "-q", "--filter", "label=com.docker.compose.service=e2e-postgres"],
+    { cwd: RAIZ_REPO, encoding: "utf-8" },
+  ).trim().split(/\s+/).filter(Boolean);
+  if (contenedores.length !== 1) {
+    throw new Error(`se esperaba un solo contenedor e2e-postgres y hay ${contenedores.length}`);
+  }
   execFileSync(
     "docker",
     [
-      "compose", "--profile", "e2e", "exec", "-T", "e2e-postgres",
+      "exec", contenedores[0],
       "psql", "-U", "e2e", "-d", "auth", "-v", "ON_ERROR_STOP=1", "-q", "-c", sentencia,
     ],
     { cwd: RAIZ_REPO, stdio: "pipe" },
