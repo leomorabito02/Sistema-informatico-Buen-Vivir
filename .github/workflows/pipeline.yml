@@ -1249,6 +1249,61 @@ jobs:
           fi
           echo "All CI jobs passed. Gate cleared."
 
+  # Pruebas de punta a punta (Playwright) contra el stack aislado del perfil
+  # e2e del docker-compose: Postgres propio, emuladores y Contentful falso,
+  # sin credenciales ni acceso a datos reales (ver e2e/README.md). Corre
+  # después del gate para no construir el stack si ya falló otra prueba.
+  ci-e2e:
+    name: CI — E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: [ci-gate]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: e2e/playwright/package-lock.json
+
+      - name: Chrome instalado (las pruebas usan el Chrome del sistema)
+        run: google-chrome --version
+
+      - name: Levantar el stack e2e, controlar el aislamiento y crear los usuarios de prueba
+        run: bash e2e/levantar.sh
+
+      - name: Dependencias de Playwright
+        working-directory: e2e/playwright
+        run: npm ci
+
+      - name: Pruebas E2E
+        working-directory: e2e/playwright
+        run: npm test
+
+      - name: Informe HTML de Playwright
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-reporte-${{ github.sha }}
+          path: e2e/playwright/reporte/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Capturas y grabaciones de las pruebas que fallaron
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-fallas-${{ github.sha }}
+          path: e2e/playwright/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Logs del stack e2e si algo falló
+        if: failure()
+        run: docker compose --profile e2e logs --no-color --tail 200 e2e-auth e2e-education e2e-labor e2e-ph e2e-dashboard e2e-campaigns e2e-notifications e2e-rxresume e2e-gateway
+
 # ============================================================================
 # STAGE 3: CD (Continuous Deployment)
 # Corre SOLO si el CI-Gate fue exitoso Y es un push a 'testing' o 'main'.
