@@ -49,6 +49,23 @@ func TestNewContentfulClient_DefaultsAndLocaleFallback(t *testing.T) {
 	assert.NotNil(t, c.httpClient)
 }
 
+func TestNewContentfulClient_UsesConfiguredBaseURLs(t *testing.T) {
+	c := NewContentfulClient(&config.Config{
+		AppEnv:                config.AppEnvLocal,
+		ContentfulSpaceID:     "space-1",
+		ContentfulEnvironment: config.ContentfulEnvTesting,
+		ContentfulCDAToken:    "cda",
+		ContentfulCMAToken:    "cma",
+		ContentfulCDAURL:      "http://contentful-falso:8080",
+		ContentfulCMAURL:      "http://contentful-falso:8080",
+		ContentfulUploadURL:   "http://contentful-falso:8080/upload",
+	})
+
+	assert.Equal(t, "http://contentful-falso:8080", c.cdaBaseURL)
+	assert.Equal(t, "http://contentful-falso:8080", c.cmaBaseURL)
+	assert.Equal(t, "http://contentful-falso:8080/upload", c.uploadBaseURL)
+}
+
 func TestContentfulClient_DeleteEntryCascade_DecisionTable(t *testing.T) {
 	t.Run("Published entry: unpublish 200 then delete 200 succeeds", func(t *testing.T) {
 		// Arrange

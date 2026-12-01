@@ -17,6 +17,7 @@ en `INFORME_AUDITORIA_BUEN_VIVIR.pdf` (secciones 9 a 11).
 | labor-integration | 50 | 7/7 OK | 59,3 % |
 | rxresume | 7 | 2/2 OK | 38,4 % |
 | frontend (Karma) | 694 specs | 694/694 OK | 71,45 % sentencias |
+| E2E (Playwright) | 53 pruebas | 53/53 OK | 7 módulos (ver abajo) |
 
 ## Cómo correrlos
 
@@ -47,6 +48,27 @@ npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
 Karma exige 70 % de sentencias. `frontend/coverage/` está versionado:
 restaurarlo con `git checkout -- frontend/coverage` si no se quiere el cambio.
 
+**Pruebas de punta a punta (E2E, Playwright):** recorren el sistema
+completo por pantalla, con varios roles, contra un stack aislado que no toca
+ninguna base real (perfil `e2e` del `docker-compose.yml`). Detalle en
+`e2e/README.md`.
+
+```bash
+bash e2e/levantar.sh          # stack e2e + control de aislamiento + usuarios de prueba
+cd e2e/playwright && npm test # corre las 53 pruebas
+npm run reporte               # abre el reporte HTML
+```
+
+| Archivo | Pruebas | HU |
+|---|---|---|
+| `acceso`, `publico`, `accesibilidad` | 14 | HU-02, HU-06, HU-50, WCAG 2.1 AA |
+| `01-registro` | 4 | HU-01, HU-12, HU-38 |
+| `02-educacion` | 9 | HU-14 a 16, HU-18 a 20, HU-27, HU-28 |
+| `03-insercion-laboral` | 9 | HU-38 a 43, HU-45, HU-46 |
+| `04-promocion-humana` | 7 | HU-29 a 37 |
+| `05-campanas` | 6 | HU-47 a 51 |
+| `06-dashboard` | 4 | HU-52 a 55 |
+
 ## Pruebas no funcionales
 
 | Prueba | Archivo | Cómo | Último resultado |
@@ -62,9 +84,8 @@ local comparte bases con testing. Evidencias en `evidencias/`.
 
 ## Lo que no corre
 
-- `frontend/cypress/`: un spec, sin Cypress instalado ni archivo de soporte.
 - Mutación (Stryker / go-mutesting): deshabilitada en el CI (`if: false`).
-- `tests/{security,performance,e2e_a11y}/generate_*.go`: generan reportes
+- `tests/{security,performance}/generate_*.go`: generan reportes
   con valores fijos para el TP de Calidad; **no son pruebas**.
 
 ## Tests agregados en la auditoría

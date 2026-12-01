@@ -50,7 +50,11 @@ function handleForbidden(
     return;
   }
 
-  if (errorCode === "ACCOUNT_BLOCKED" || message.includes("bloqueada")) {
+  if (
+    errorCode === "ACCOUNT_REJECTED" ||
+    errorCode === "ACCOUNT_BLOCKED" ||
+    message.includes("bloqueada")
+  ) {
     void router.navigate(["/account-notice"]);
     return;
   }

@@ -12,6 +12,9 @@ type AppEnv string
 const (
 	AppEnvTesting    AppEnv = "testing"
 	AppEnvProduction AppEnv = "production"
+	// AppEnvLocal es para correr en la compu (stack e2e con emuladores). Es el
+	// único ambiente que admite emuladores y URLs propias de Contentful.
+	AppEnvLocal AppEnv = "local"
 )
 
 // ContentfulEnv identifica el "Environment" de Contentful (dentro del
@@ -34,6 +37,12 @@ type Config struct {
 	ContentfulCDAToken    string // Content Delivery API (lectura pública)
 	ContentfulCMAToken    string // Content Management API (escritura)
 	ContentfulLocale      string
+
+	// URLs de las APIs de Contentful. Vacías = las reales. Solo se pueden
+	// cambiar con APP_ENV=local (Contentful falso del stack e2e).
+	ContentfulCDAURL    string
+	ContentfulCMAURL    string
+	ContentfulUploadURL string
 
 	CORSAllowedOrigins string
 
@@ -70,8 +79,8 @@ func LoadConfig() (*Config, error) {
 	}
 	appEnv := AppEnv(appEnvRaw)
 
-	if appEnv != AppEnvTesting && appEnv != AppEnvProduction {
-		return nil, fmt.Errorf("APP_ENV inválido: %q (valores permitidos: %q, %q)", appEnvRaw, AppEnvTesting, AppEnvProduction)
+	if appEnv != AppEnvTesting && appEnv != AppEnvProduction && appEnv != AppEnvLocal {
+		return nil, fmt.Errorf("APP_ENV inválido: %q (valores permitidos: %q, %q, %q)", appEnvRaw, AppEnvTesting, AppEnvProduction, AppEnvLocal)
 	}
 
 	port := os.Getenv("PORT")
@@ -92,6 +101,9 @@ func LoadConfig() (*Config, error) {
 		ContentfulCDAToken:    os.Getenv("CONTENTFUL_CDA_TOKEN"),
 		ContentfulCMAToken:    os.Getenv("CONTENTFUL_CMA_TOKEN"),
 		ContentfulLocale:      os.Getenv("CONTENTFUL_LOCALE"),
+		ContentfulCDAURL:      strings.TrimRight(strings.TrimSpace(os.Getenv("CONTENTFUL_CDA_URL")), "/"),
+		ContentfulCMAURL:      strings.TrimRight(strings.TrimSpace(os.Getenv("CONTENTFUL_CMA_URL")), "/"),
+		ContentfulUploadURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("CONTENTFUL_UPLOAD_URL")), "/"),
 		CORSAllowedOrigins:    os.Getenv("CORS_ALLOWED_ORIGINS"),
 		AuthServiceURL:        strings.TrimRight(os.Getenv("AUTH_SERVICE_URL"), "/"),
 		AuthServiceGRPCTarget: strings.TrimSpace(os.Getenv("AUTH_SERVICE_GRPC_TARGET")),
@@ -120,14 +132,27 @@ func LoadConfig() (*Config, error) {
 	return cfg, nil
 }
 
-// validateEnvironmentSafety evita que testing escriba en el Environment "master" de
-// Contentful o que producción corra contra "testing".
+// validateEnvironmentSafety evita que testing o local escriban en el Environment
+// "master" de Contentful, que producción corra contra "testing" y que fuera de
+// local se usen URLs de Contentful distintas de las reales.
 func (c *Config) validateEnvironmentSafety() error {
 	if c.ContentfulEnvironment == "" {
 		return fmt.Errorf("falta la variable CONTENTFUL_ENVIRONMENT")
 	}
 
+	if c.AppEnv != AppEnvLocal && (c.ContentfulCDAURL != "" || c.ContentfulCMAURL != "" || c.ContentfulUploadURL != "") {
+		return fmt.Errorf(
+			"CONTENTFUL_CDA_URL, CONTENTFUL_CMA_URL y CONTENTFUL_UPLOAD_URL solo se permiten con APP_ENV=%s (se encontró %q)",
+			AppEnvLocal, c.AppEnv,
+		)
+	}
+
 	switch {
+	case c.AppEnv == AppEnvLocal && c.ContentfulEnvironment == ContentfulEnvMaster:
+		return fmt.Errorf(
+			"combinación de ambientes peligrosa: APP_ENV=%s no puede apuntar a CONTENTFUL_ENVIRONMENT=%s (produccion)",
+			AppEnvLocal, ContentfulEnvMaster,
+		)
 	case c.AppEnv == AppEnvProduction && c.ContentfulEnvironment != ContentfulEnvMaster:
 		return fmt.Errorf(
 			"combinación de ambientes peligrosa: APP_ENV=%s requiere CONTENTFUL_ENVIRONMENT=%s, pero se encontró %q",

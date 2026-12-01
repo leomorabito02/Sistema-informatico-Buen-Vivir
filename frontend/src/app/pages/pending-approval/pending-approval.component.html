@@ -50,7 +50,7 @@
         </div>
 
         <!-- Toggle Form Button -->
-        <div *ngIf="!showForm && roleId != 'role_volunteer'">
+        <div *ngIf="!showForm && !sinSesion && roleId != 'role_volunteer'">
           <button
             (click)="toggleForm()"
             class="btn-outline-primary w-full py-3"

@@ -87,7 +87,6 @@ module.exports = [
       "reports/**",
       ".angular/**",
       ".stryker-tmp/**",
-      "cypress/**",
       "cv-engine/**",
     ],
   },

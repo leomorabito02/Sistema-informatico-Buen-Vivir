@@ -1,0 +1,67 @@
+import type { Translation } from "primeng/api";
+
+/**
+ * Textos en español que los lectores de pantalla anuncian en los
+ * componentes de PrimeNG (paginador, botón de cerrar de avisos y
+ * diálogos, etc.). PrimeNG reemplaza el grupo "aria" completo, no lo
+ * combina con el suyo: por eso van todas las claves, no solo las del
+ * paginador. Sin "close", la X de los avisos queda sin nombre.
+ */
+export const TRADUCCION_PRIMENG: Translation = {
+  aria: {
+    trueLabel: "Verdadero",
+    falseLabel: "Falso",
+    nullLabel: "Sin seleccionar",
+    star: "1 estrella",
+    stars: "{star} estrellas",
+    selectAll: "Todos los elementos seleccionados",
+    unselectAll: "Ningún elemento seleccionado",
+    close: "Cerrar",
+    previous: "Anterior",
+    next: "Siguiente",
+    navigation: "Navegación",
+    scrollTop: "Volver arriba",
+    moveTop: "Mover al principio",
+    moveUp: "Subir",
+    moveDown: "Bajar",
+    moveBottom: "Mover al final",
+    moveToTarget: "Mover al destino",
+    moveToSource: "Mover al origen",
+    moveAllToTarget: "Mover todo al destino",
+    moveAllToSource: "Mover todo al origen",
+    pageLabel: "Página {page}",
+    firstPageLabel: "Primera página",
+    lastPageLabel: "Última página",
+    nextPageLabel: "Página siguiente",
+    prevPageLabel: "Página anterior",
+    rowsPerPageLabel: "Filas por página",
+    previousPageLabel: "Página anterior",
+    jumpToPageDropdownLabel: "Ir a la página",
+    jumpToPageInputLabel: "Ir a la página",
+    selectRow: "Fila seleccionada",
+    unselectRow: "Fila no seleccionada",
+    expandRow: "Fila expandida",
+    collapseRow: "Fila contraída",
+    showFilterMenu: "Mostrar menú de filtros",
+    hideFilterMenu: "Ocultar menú de filtros",
+    filterOperator: "Operador del filtro",
+    filterConstraint: "Condición del filtro",
+    editRow: "Editar fila",
+    saveEdit: "Guardar cambios",
+    cancelEdit: "Cancelar edición",
+    listView: "Vista de lista",
+    gridView: "Vista de cuadrícula",
+    slide: "Diapositiva",
+    slideNumber: "{slideNumber}",
+    zoomImage: "Ampliar imagen",
+    zoomIn: "Acercar",
+    zoomOut: "Alejar",
+    rotateRight: "Girar a la derecha",
+    rotateLeft: "Girar a la izquierda",
+    listLabel: "Lista de opciones",
+    selectColor: "Elegir un color",
+    removeLabel: "Quitar",
+    browseFiles: "Buscar archivos",
+    maximizeLabel: "Maximizar",
+  },
+};

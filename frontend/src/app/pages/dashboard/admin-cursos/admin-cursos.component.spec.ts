@@ -120,6 +120,26 @@ describe("AdminCursosComponent", () => {
   });
 
   describe("Courses", () => {
+    it("should filter the course table by title ignoring case and accents", () => {
+      component.courses = [
+        { id: "1", title: "Huerta orgánica" },
+        { id: "2", title: "Informática básica" },
+        { id: "3", title: "Panadería" },
+      ] as any;
+
+      component.busquedaCursos = "";
+      expect(component.cursosFiltrados.length).toBe(3);
+
+      component.busquedaCursos = "ORGANICA";
+      expect(component.cursosFiltrados.map((c) => c.id)).toEqual(["1"]);
+
+      component.busquedaCursos = "  informatica ";
+      expect(component.cursosFiltrados.map((c) => c.id)).toEqual(["2"]);
+
+      component.busquedaCursos = "carpintería";
+      expect(component.cursosFiltrados).toEqual([]);
+    });
+
     it("should open new course dialog", () => {
       component.newCourse();
       expect(component.editingCourseId).toBeNull();

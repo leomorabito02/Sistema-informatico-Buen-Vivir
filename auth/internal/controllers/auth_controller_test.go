@@ -685,6 +685,23 @@ func TestAuthController_Login_PendingApproval403(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "ACCOUNT_PENDING_APPROVAL")
 }
 
+func TestAuthController_Login_Rejected403(t *testing.T) {
+	mockSvc := new(MockAuthService)
+	ctrl := controllers.NewAuthController(mockSvc)
+
+	reqBody, _ := json.Marshal(dto.LoginRequest{UserID: "usr", RoleID: "role_volunteer", LoginNonce: "nonce"})
+	mockSvc.On("Login", mock.Anything, mock.AnythingOfType("*dto.LoginRequest")).Return(nil, services.ErrAccountRejected)
+
+	req := httptest.NewRequest("POST", "/login", bytes.NewBuffer(reqBody))
+	w := httptest.NewRecorder()
+
+	ctrl.Login(w, req)
+
+	assert.Equal(t, http.StatusForbidden, w.Code)
+	assert.Contains(t, w.Body.String(), "ACCOUNT_REJECTED")
+	assert.NotContains(t, w.Body.String(), "ACCOUNT_PENDING_APPROVAL")
+}
+
 type MockPasswordRecoveryService struct {
 	mock.Mock
 }

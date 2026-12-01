@@ -42,6 +42,14 @@ interface Option {
 }
 type CourseRow = Course & { publicado: boolean };
 
+function normalizarBusqueda(texto: string | undefined): string {
+  return (texto ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
 @Component({
   selector: "app-admin-cursos",
   standalone: true,
@@ -80,6 +88,15 @@ export class AdminCursosComponent implements OnInit {
   loading = true;
 
   courses: CourseRow[] = [];
+  /** Texto del buscador de la tabla de cursos (filtra por título). */
+  busquedaCursos = "";
+
+  /** Cursos de la tabla, filtrados por título sin distinguir mayúsculas ni tildes. */
+  get cursosFiltrados(): CourseRow[] {
+    const q = normalizarBusqueda(this.busquedaCursos);
+    if (!q) return this.courses;
+    return this.courses.filter((c) => normalizarBusqueda(c.title).includes(q));
+  }
   areas: TrainingArea[] = [];
   materials: Material[] = [];
   teacherOptions: Option[] = [];

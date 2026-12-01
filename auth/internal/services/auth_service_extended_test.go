@@ -84,13 +84,31 @@ func TestAuthService_Login_Unapproved(t *testing.T) {
 	user := &models.User{UserID: "usr-1", RoleID: "role_participant", Status: "active", IsEmailVerified: true}
 
 	mockUserRepo.On("FindByID", mock.Anything, "usr-1").Return(user, nil)
-	mockQuerier.On("GetApprovalStatus", mock.Anything, "participants", "usr-1").Return("rejected", nil)
+	mockQuerier.On("GetApprovalStatus", mock.Anything, "participants", "usr-1").Return("pending", nil)
 
 	res, err := svc.Login(context.Background(), req)
 
 	assert.Error(t, err)
 	assert.Nil(t, res)
 	assert.Equal(t, services.ErrAccountPendingApproval, err)
+}
+
+func TestAuthService_Login_Rejected(t *testing.T) {
+	mockUserRepo := new(MockUserRepository)
+	mockQuerier := new(MockRoleProfileQuerier)
+	svc := services.NewAuthService(nil, mockQuerier, mockUserRepo, nil, nil, nil)
+
+	nonce, _ := utils.GetNonceStore().Generate([]string{"usr-2"}, time.Minute)
+	req := &dto.LoginRequest{UserID: "usr-2", RoleID: "role_volunteer", LoginNonce: nonce}
+	user := &models.User{UserID: "usr-2", RoleID: "role_volunteer", Status: "active", IsEmailVerified: true}
+
+	mockUserRepo.On("FindByID", mock.Anything, "usr-2").Return(user, nil)
+	mockQuerier.On("GetApprovalStatus", mock.Anything, "volunteers", "usr-2").Return("rejected", nil)
+
+	res, err := svc.Login(context.Background(), req)
+
+	assert.Nil(t, res)
+	assert.Equal(t, services.ErrAccountRejected, err)
 }
 
 func TestAuthService_Login_EmailNotVerified(t *testing.T) {
