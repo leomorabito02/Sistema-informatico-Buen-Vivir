@@ -40,6 +40,22 @@ export function isBlockedAccountError(err: {
   );
 }
 
+/**
+ * Pantalla a la que va el login cuando auth-service no deja entrar por el
+ * estado de la cuenta (HU-12 / HU-38): pendiente de aprobación o rechazada
+ * o bloqueada. null si el error es otro (por ejemplo, contraseña mal).
+ */
+export function accountAccessRoute(err: {
+  error?: { user_status?: string; error?: string; code?: string } | null;
+}): string | null {
+  const code = err?.error?.error ?? err?.error?.code;
+  if (code === "ACCOUNT_PENDING_APPROVAL") return "/pending-approval";
+  if (code === "ACCOUNT_REJECTED" || isBlockedAccountError(err)) {
+    return "/account-notice";
+  }
+  return null;
+}
+
 @Component({
   selector: "app-login",
   standalone: true,
@@ -337,8 +353,9 @@ export class LoginComponent implements OnInit {
             });
             return;
           }
-          if (isBlockedAccountError(err)) {
-            void this.router.navigate(["/account-notice"]);
+          const ruta = accountAccessRoute(err);
+          if (ruta) {
+            void this.router.navigate([ruta]);
           } else {
             this.handleFailedAttempt(errorMsg);
           }

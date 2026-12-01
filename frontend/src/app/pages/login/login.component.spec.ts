@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
-import { LoginComponent } from "./login.component";
+import { LoginComponent, accountAccessRoute } from "./login.component";
 import { AuthService } from "../../services/auth.service";
 import { Router, ActivatedRoute, provideRouter } from "@angular/router";
 import { of, throwError } from "rxjs";
@@ -245,6 +245,47 @@ describe("LoginComponent", () => {
       component.onSubmit();
 
       expect(routerSpy.navigate).toHaveBeenCalledWith(["/pending-approval"]);
+    });
+
+    // HU-12 / HU-38: auth-service no da sesión a una cuenta pendiente o
+    // rechazada; responde 403 con el código del estado.
+    const loginRechazadoPorEstado = (codigo: string) => {
+      authServiceSpy.checkCredentials.and.returnValue(
+        of({
+          accounts: [
+            { user_id: "u1", role_id: "role_volunteer", status: "active", role_name: "Voluntario", entity_name: "" },
+          ],
+          login_nonce: "nonce",
+        } as any),
+      );
+      authServiceSpy.loginWithAccount.and.returnValue(
+        throwError(() => ({ status: 403, error: { error: codigo } })),
+      );
+      component.loginForm.setValue({ email: "test@test.com", password: "password", rememberMe: false });
+      component.onSubmit();
+    };
+
+    it("should go to /pending-approval when login answers 403 ACCOUNT_PENDING_APPROVAL", () => {
+      loginRechazadoPorEstado("ACCOUNT_PENDING_APPROVAL");
+      expect(routerSpy.navigate).toHaveBeenCalledWith(["/pending-approval"]);
+      expect(component.loginError).toBe("");
+    });
+
+    it("should go to /account-notice when login answers 403 ACCOUNT_REJECTED", () => {
+      loginRechazadoPorEstado("ACCOUNT_REJECTED");
+      expect(routerSpy.navigate).toHaveBeenCalledWith(["/account-notice"]);
+      expect(routerSpy.navigate).not.toHaveBeenCalledWith(["/pending-approval"]);
+    });
+  });
+
+  describe("accountAccessRoute", () => {
+    it("maps account state codes to their screen and ignores other errors", () => {
+      expect(accountAccessRoute({ error: { error: "ACCOUNT_PENDING_APPROVAL" } })).toBe("/pending-approval");
+      expect(accountAccessRoute({ error: { error: "ACCOUNT_REJECTED" } })).toBe("/account-notice");
+      expect(accountAccessRoute({ error: { error: "ACCOUNT_BLOCKED" } })).toBe("/account-notice");
+      expect(accountAccessRoute({ error: { user_status: "blocked" } })).toBe("/account-notice");
+      expect(accountAccessRoute({ error: { error: "credenciales inválidas" } })).toBeNull();
+      expect(accountAccessRoute({ error: null })).toBeNull();
     });
   });
 

@@ -3,6 +3,7 @@ import { CommonModule } from "@angular/common";
 import { Router, RouterLink } from "@angular/router";
 import { AuthService } from "../../services/auth.service";
 import { AvailableAccount } from "../../core/models/auth.model";
+import { accountAccessRoute } from "../login/login.component";
 import {
   LucideAngularModule,
   BookOpen,
@@ -95,7 +96,10 @@ export class SelectRoleComponent implements OnInit {
             void this.router.navigate(["/verify-email"]);
             return;
           }
-          if (errorMsg.includes("activa") || errorMsg.includes("bloque")) {
+          const ruta = accountAccessRoute(err);
+          if (ruta) {
+            void this.router.navigate([ruta]);
+          } else if (errorMsg.includes("activa") || errorMsg.includes("bloque")) {
             void this.router.navigate(["/account-notice"]);
           } else {
             this.loginError =

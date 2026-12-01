@@ -275,6 +275,13 @@ func (c *AuthController) Login(w http.ResponseWriter, r *http.Request) {
 			})
 			return
 		}
+		if errors.Is(err, services.ErrAccountRejected) {
+			writeJSONResponse(w, http.StatusForbidden, map[string]interface{}{
+				"error":   "ACCOUNT_REJECTED",
+				"message": "Tu solicitud de cuenta fue rechazada. Para más información, comunicate con el centro.",
+			})
+			return
+		}
 		if errors.Is(err, services.ErrAccountBlocked) || err.Error() == "ACCOUNT_BLOCKED" {
 			writeJSONResponse(w, http.StatusForbidden, map[string]interface{}{
 				"error":   "ACCOUNT_BLOCKED",

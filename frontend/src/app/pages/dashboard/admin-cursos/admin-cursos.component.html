@@ -35,6 +35,14 @@
   <!-- ==================== CURSOS ==================== -->
   <div *ngIf="!loading && section === 'cursos'">
     <div class="section-toolbar">
+      <input
+        pInputText
+        type="search"
+        [(ngModel)]="busquedaCursos"
+        placeholder="Buscar curso por título"
+        aria-label="Buscar curso por título"
+        class="buscador-cursos"
+      />
       <p-button
         label="Nuevo curso"
         icon="pi pi-plus"
@@ -50,9 +58,9 @@
 
     <p-card styleClass="p-card-shadow">
       <p-table
-        [value]="courses"
+        [value]="cursosFiltrados"
         class="p-datatable-striped"
-        [paginator]="courses.length > 10"
+        [paginator]="cursosFiltrados.length > 10"
         [rows]="10"
       >
         <ng-template pTemplate="header">
@@ -100,6 +108,7 @@
                 icon="pi pi-pencil"
                 [text]="true"
                 pTooltip="Editar"
+                ariaLabel="Editar curso"
                 (onClick)="editCourse(c)"
               ></p-button>
               <p-button
@@ -108,6 +117,7 @@
                 [text]="true"
                 severity="success"
                 pTooltip="Publicar"
+                ariaLabel="Publicar curso"
                 (onClick)="togglePublish(c, true)"
               ></p-button>
               <p-button
@@ -116,6 +126,7 @@
                 [text]="true"
                 severity="secondary"
                 pTooltip="Despublicar"
+                ariaLabel="Despublicar curso"
                 (onClick)="togglePublish(c, false)"
               ></p-button>
               <p-button
@@ -123,6 +134,7 @@
                 [text]="true"
                 severity="danger"
                 pTooltip="Eliminar"
+                ariaLabel="Eliminar curso"
                 (onClick)="deleteCourse(c)"
               ></p-button>
             </td>

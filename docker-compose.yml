@@ -1,3 +1,47 @@
+# Variables comunes de los servicios del perfil e2e (ver el bloque
+# "PERFIL E2E" al final). Valores de prueba: no sirven fuera de e2e.
+x-e2e-entorno: &e2e-entorno
+  APP_ENV: local
+  ENVIRONMENT: local
+  ENV: local
+  GRPC_TLS_MODE: insecure
+  GRPC_USE_OIDC: "false"
+  UPSTREAM_ID_TOKEN: "false"
+  INTERNAL_GRPC_JWT_SECRET: e2e-grpc-solo-pruebas-no-sirve-fuera-de-e2e
+  ALLOW_PLAINTEXT_FALLBACK: "true"
+  JWT_SECRET: e2e-jwt-solo-pruebas-no-sirve-fuera-de-e2e
+  JWT_REFRESH_SECRET: e2e-refresh-solo-pruebas-no-sirve-fuera-de-e2e
+  INTERNAL_HMAC_SECRET: e2e-hmac-solo-pruebas-no-sirve-fuera-de-e2e
+  TRUSTED_DEVICE_SECRET: e2e-dispositivo-solo-pruebas-no-sirve-fuera-de-e2e
+  ENCRYPTION_KEY: ZTJlLWNsYXZlLWRlLXBydWViYS0zMi1ieXRlcy0hISE=
+  ENCRYPTION_KEYS_JSON: ""
+  ENCRYPTION_KEYS_SECRET: ""
+  ENCRYPTION_KEY_SECRET: ""
+  GOOGLE_CLOUD_PROJECT: buenvivir-e2e
+  GCP_PROJECT_ID: buenvivir-e2e
+  FIREBASE_PROJECT_ID: buenvivir-e2e
+  GOOGLE_APPLICATION_CREDENTIALS: ""
+  GOOGLE_APPLICATION_CREDENTIALS_BASE64: ""
+  FIREBASE_CREDENTIALS_JSON: ""
+  FIREBASE_CREDENTIALS_BASE64: ""
+  FIRESTORE_EMULATOR_HOST: e2e-firestore:8080
+  # Login con Google: modo emulador de Firebase (sin credenciales). La
+  # dirección no existe a propósito: el login con Google no se prueba en e2e.
+  FIREBASE_AUTH_EMULATOR_HOST: e2e-sin-firebase:9099
+  FIRESTORE_DATABASE: ""
+  PUBSUB_PROJECT_ID: buenvivir-e2e
+  PUBSUB_EMULATOR_HOST: e2e-pubsub:8086
+  PUBSUB_PUSH_AUTH: disabled
+  STORAGE_EMULATOR_HOST: e2e-gcs:4443
+  CORS_ALLOWED_ORIGINS: http://localhost:14200
+  FRONTEND_URL: http://localhost:14200
+  METRICS_ENABLED: "false"
+  WORKER_IMPACT_URL: ""
+  WORKER_SYNC_TOKEN: ""
+  RESEND_API_KEY: ""
+  OPENAI_API_KEY: ""
+  VERTEX_PROJECT_ID: ""
+
 services:
   auth-service:
     build:
@@ -463,6 +507,474 @@ services:
     networks:
       - buenvivir-net
 
+  # ===================================================================
+  # PERFIL E2E: stack aislado para las pruebas de punta a punta.
+  #
+  # No arranca con "docker compose up": usar e2e/levantar.sh y
+  # e2e/bajar.sh (ver e2e/README.md). No usa ningún .env ni credenciales:
+  # Postgres propio, emuladores de Firestore, Pub/Sub y Storage, y un
+  # Contentful falso. Los backends están en la red e2e-interna, que no
+  # tiene salida a internet. Cada servicio tiene como alias el nombre del
+  # original (auth-service, ...) para reusar api-gateway/nginx.conf.
+  # ===================================================================
+
+  e2e-postgres:
+    image: postgres:16.4-alpine
+    profiles: ["e2e"]
+    environment:
+      POSTGRES_USER: e2e
+      POSTGRES_PASSWORD: e2e
+    volumes:
+      - ./e2e/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U e2e -d rxresume"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 256m
+    networks:
+      - e2e-interna
+
+  e2e-auth-migrate:
+    build:
+      context: ./auth
+      dockerfile: ../e2e/auth-migrate.Dockerfile
+    profiles: ["e2e"]
+    environment:
+      APP_ENV: local
+      DATABASE_URL_AUTH: postgres://e2e:e2e@e2e-postgres:5432/auth?sslmode=disable
+    depends_on:
+      e2e-postgres:
+        condition: service_healthy
+    restart: "no"
+    mem_limit: 128m
+    networks:
+      - e2e-interna
+
+  e2e-firestore:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    profiles: ["e2e"]
+    command: ["gcloud", "emulators", "firestore", "start", "--host-port=0.0.0.0:8080", "--project=buenvivir-e2e"]
+    mem_limit: 768m
+    networks:
+      - e2e-interna
+
+  # Mismo script que pubsub-emulator, con las URLs de los servicios e2e
+  # (por alias) y el proyecto inventado buenvivir-e2e.
+  e2e-pubsub:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    profiles: ["e2e"]
+    command:
+      - bash
+      - -c
+      - |
+        gcloud beta emulators pubsub start --host-port=0.0.0.0:8086 --project=buenvivir-e2e &
+        until curl -sf http://localhost:8086/ >/dev/null; do sleep 1; done
+        tr -d '\r' < /pubsub/emulator.sh | PUBSUB_EMULATOR_HOST=localhost:8086 bash
+        wait
+    environment:
+      PROJECT: buenvivir-e2e
+      EDUCATION_URL: http://education-service:8210
+      HUMAN_PROMOTION_URL: http://human-promotion:8085
+      DASHBOARD_URL: http://dashboard-service:8090
+      NOTIFICATIONS_URL: http://notifications-service:8080
+    volumes:
+      - ./infra/pubsub:/pubsub:ro
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8086/v1/projects/buenvivir-e2e/subscriptions/notificaciones-promocion-humana"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    mem_limit: 512m
+    networks:
+      - e2e-interna
+
+  # Cloud Storage falso. Cada carpeta de e2e/gcs es un bucket.
+  e2e-gcs:
+    image: fsouza/fake-gcs-server:1.50.2
+    profiles: ["e2e"]
+    command: ["-scheme", "http", "-port", "4443", "-public-host", "e2e-gcs:4443", "-backend", "memory", "-data", "/data"]
+    volumes:
+      - ./e2e/gcs:/data:ro
+    mem_limit: 128m
+    networks:
+      - e2e-interna
+
+  # Contentful falso (e2e/contentful-falso). Publica el 18095 solo para
+  # que el navegador pueda bajar los adjuntos.
+  e2e-contentful:
+    image: python:3.12.7-slim
+    profiles: ["e2e"]
+    command: ["python", "/app/servidor.py", "--puerto", "8080", "--url-publica", "http://localhost:18095"]
+    volumes:
+      - ./e2e/contentful-falso/servidor.py:/app/servidor.py:ro
+    ports:
+      - "127.0.0.1:18095:8080"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    networks:
+      - e2e-interna
+      - e2e-publica
+
+  e2e-auth:
+    build:
+      context: ./auth
+      dockerfile: Dockerfile
+    profiles: ["e2e"]
+    environment:
+      <<: *e2e-entorno
+      PORT: "8080"
+      GRPC_PORT: "50051"
+      DATABASE_URL_AUTH: postgres://e2e:e2e@e2e-postgres:5432/auth?sslmode=disable
+      NOTIFICATIONS_GRPC_TARGET: notifications-service:50052
+      NOTIFICATIONS_SERVICE_URL: http://notifications-service:8080
+      GCP_BUCKET_NAME: e2e-fotos
+      GCP_EMULATOR_HOST: http://e2e-gcs:4443/storage/v1/
+      # Una suite de pruebas hace en un minuto lo que una persona en un rato
+      # largo: con el límite por defecto (100 y 10 por IP) auth la frena.
+      RATE_LIMIT_POR_MINUTO: "1000"
+      RATE_LIMIT_ESTRICTO_POR_MINUTO: "100"
+    depends_on:
+      e2e-auth-migrate:
+        condition: service_completed_successfully
+      e2e-pubsub:
+        condition: service_healthy
+      e2e-firestore:
+        condition: service_started
+      e2e-gcs:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 384m
+    networks:
+      e2e-interna:
+        aliases: [auth-service]
+
+  e2e-education:
+    build:
+      context: ./education
+      dockerfile: Dockerfile
+    profiles: ["e2e"]
+    environment:
+      <<: *e2e-entorno
+      PORT: "8210"
+      GRPC_PORT: "50053"
+      AUTH_SERVICE_GRPC_TARGET: auth-service:50051
+      CONTENTFUL_SPACE_ID: e2e
+      CONTENTFUL_ENVIRONMENT: testing
+      CONTENTFUL_CDA_TOKEN: e2e-falso
+      CONTENTFUL_CMA_TOKEN: e2e-falso
+      CONTENTFUL_CDA_URL: http://e2e-contentful:8080
+      CONTENTFUL_CMA_URL: http://e2e-contentful:8080
+      CONTENTFUL_UPLOAD_URL: http://e2e-contentful:8080/upload
+      ENTREGAS_BUCKET: e2e-entregas
+    depends_on:
+      e2e-auth:
+        condition: service_healthy
+      e2e-contentful:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8210/api/salud"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 384m
+    networks:
+      e2e-interna:
+        aliases: [education-service]
+
+  e2e-labor:
+    build:
+      context: ./labor-integration
+      dockerfile: Dockerfile
+    profiles: ["e2e"]
+    environment:
+      <<: *e2e-entorno
+      PORT: "8080"
+      GRPC_PORT: "50055"
+      AUTH_SERVICE_GRPC_TARGET: auth-service:50051
+      EDUCATION_SERVICE_GRPC_TARGET: education-service:50053
+      NOTIFICATIONS_SERVICE_URL: http://notifications-service:8080
+    depends_on:
+      e2e-education:
+        condition: service_healthy
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    networks:
+      e2e-interna:
+        aliases: [labor-integration]
+
+  e2e-ph:
+    build:
+      context: ./human-promotion
+      dockerfile: Dockerfile
+    profiles: ["e2e"]
+    environment:
+      <<: *e2e-entorno
+      PORT: "8085"
+      GRPC_PORT: "50054"
+      AUTH_SERVICE_GRPC_TARGET: auth-service:50051
+      EDUCATION_SERVICE_GRPC_TARGET: education-service:50053
+    depends_on:
+      e2e-education:
+        condition: service_healthy
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    networks:
+      e2e-interna:
+        aliases: [human-promotion]
+
+  e2e-dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    profiles: ["e2e"]
+    environment:
+      <<: *e2e-entorno
+      PORT: "8090"
+      AUTH_SERVICE_GRPC_TARGET: auth-service:50051
+      EDUCATION_SERVICE_GRPC_TARGET: education-service:50053
+      LABOR_SERVICE_GRPC_TARGET: labor-integration:50055
+      HUMAN_PROMOTION_SERVICE_GRPC_TARGET: human-promotion:50054
+      REPORTES_BUCKET: e2e-reportes
+    depends_on:
+      e2e-labor:
+        condition: service_started
+      e2e-ph:
+        condition: service_started
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    networks:
+      e2e-interna:
+        aliases: [dashboard-service]
+
+  e2e-campaigns:
+    build:
+      context: ./campaigns
+      dockerfile: Dockerfile
+    profiles: ["e2e"]
+    environment:
+      <<: *e2e-entorno
+      PORT: "8080"
+      NOTIFICATIONS_SERVICE_URL: http://notifications-service:8080
+    depends_on:
+      e2e-pubsub:
+        condition: service_healthy
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    networks:
+      e2e-interna:
+        aliases: [campaigns-service]
+
+  e2e-notifications:
+    build:
+      context: ./notifications
+      dockerfile: Dockerfile
+    profiles: ["e2e"]
+    environment:
+      <<: *e2e-entorno
+      PORT: "8080"
+      GRPC_PORT: "50052"
+      AUTH_GRPC_URL: auth-service:50051
+      DATABASE_URL_NOTIFICATIONS: postgres://e2e:e2e@e2e-postgres:5432/notifications?sslmode=disable
+      DELIVERY_WORKER_ENABLED: "true"
+      # Sin proyecto de Firebase: el push queda apagado.
+      FIREBASE_PROJECT_ID: ""
+    depends_on:
+      e2e-auth:
+        condition: service_healthy
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    networks:
+      e2e-interna:
+        aliases: [notifications-service]
+
+  e2e-rxresume:
+    build:
+      context: ./rxresume
+      dockerfile: Dockerfile
+    profiles: ["e2e"]
+    environment:
+      <<: *e2e-entorno
+      PORT: "8080"
+      DATABASE_URL_RXRESUME: postgres://e2e:e2e@e2e-postgres:5432/rxresume?sslmode=disable
+      GCP_BUCKET_NAME: e2e-cv
+      RENDERER_GRPC_TARGET: cv-renderer:50056
+    depends_on:
+      e2e-postgres:
+        condition: service_healthy
+      e2e-cv-renderer:
+        condition: service_started
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    networks:
+      e2e-interna:
+        aliases: [rxresume-service]
+
+  e2e-cv-renderer:
+    build:
+      context: ./frontend
+      dockerfile: cv-engine/Dockerfile
+    profiles: ["e2e"]
+    environment:
+      APP_ENV: local
+      GRPC_PORT: "50056"
+      GRPC_TLS_MODE: insecure
+      INTERNAL_GRPC_JWT_SECRET: e2e-grpc-solo-pruebas-no-sirve-fuera-de-e2e
+      METRICS_ENABLED: "false"
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    networks:
+      e2e-interna:
+        aliases: [cv-renderer]
+
+  # Mismo nginx.conf que api-gateway: los nombres de los upstreams son los
+  # alias de los servicios e2e.
+  e2e-gateway:
+    image: nginx:alpine
+    profiles: ["e2e"]
+    volumes:
+      - ./api-gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:18080:80"
+    depends_on:
+      e2e-auth:
+        condition: service_healthy
+      e2e-education:
+        condition: service_healthy
+      e2e-labor:
+        condition: service_started
+      e2e-ph:
+        condition: service_started
+      e2e-dashboard:
+        condition: service_started
+      e2e-campaigns:
+        condition: service_started
+      e2e-notifications:
+        condition: service_started
+      e2e-rxresume:
+        condition: service_started
+    restart: on-failure
+    mem_limit: 64m
+    networks:
+      - e2e-interna
+      - e2e-publica
+
+  e2e-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    profiles: ["e2e"]
+    volumes:
+      - ./e2e/frontend-env.js:/usr/share/nginx/html/assets/env.js:ro
+    ports:
+      - "127.0.0.1:14200:8080"
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    mem_limit: 128m
+    networks:
+      - e2e-publica
+
+  # Crea los usuarios de prueba. Perfil aparte: corre solo cuando se lo
+  # pide (e2e/levantar.sh, después de verificar el aislamiento).
+  e2e-sembrar:
+    build:
+      context: ./e2e/sembrar
+    profiles: ["e2e-sembrar"]
+    environment:
+      AUTH_URL: http://auth-service:8080
+      DATABASE_URL_AUTH: postgres://e2e:e2e@e2e-postgres:5432/auth?sslmode=disable
+      DATABASE_URL_NOTIFICATIONS: postgres://e2e:e2e@e2e-postgres:5432/notifications?sslmode=disable
+      E2E_PASSWORD: Prueba-E2e#Local
+    restart: "no"
+    mem_limit: 128m
+    networks:
+      - e2e-interna
+
 networks:
   buenvivir-net:
+    driver: bridge
+  # Sin salida a internet: ningún backend e2e puede llegar a Neon ni a GCP.
+  e2e-interna:
+    internal: true
+  e2e-publica:
     driver: bridge

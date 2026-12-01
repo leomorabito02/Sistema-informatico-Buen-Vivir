@@ -160,6 +160,8 @@ Como administrador, quiero que el control de acceso siga un modelo RBAC con perm
 
    - Configurar sus notificaciones 
 
+   - Que pueda marcar como leidas todas 
+
 - Vista empresa: 
 
    - Publicar ofertas laborales (tras aprobación de su cuenta) 
@@ -280,7 +282,9 @@ Como voluntario, quiero editar el perfil de un participante incluyendo datos per
 
 ### <u>Prioridad: Alta</u> 
 
-Como coordinador del centro barrial, quiero aprobar el registro de nuevos voluntarios, para garantizar que solo personas validadas por el centro puedan operar en la plataforma. 
+Como coordinador del centro barrial, quiero aprobar el registro de nuevos voluntarios, 
+
+para garantizar que solo personas validadas por el centro puedan operar en la plataforma. 
 
 ### **Criterios de aceptación:** 
 

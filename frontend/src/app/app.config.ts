@@ -13,6 +13,7 @@ import { provideServiceWorker } from "@angular/service-worker";
 import { provideAnimations } from "@angular/platform-browser/animations";
 import { providePrimeNG } from "primeng/config";
 import { BuenVivirPreset } from "./theme/buen-vivir.preset";
+import { TRADUCCION_PRIMENG } from "./theme/primeng-traduccion";
 import { routes } from "./app.routes";
 import { authInterceptor } from "./core/interceptors/auth.interceptor";
 import { errorInterceptor } from "./core/interceptors/error.interceptor";
@@ -55,6 +56,7 @@ export const appConfig: ApplicationConfig = {
           darkModeSelector: "none",
         },
       },
+      translation: TRADUCCION_PRIMENG,
     }),
   ],
 };

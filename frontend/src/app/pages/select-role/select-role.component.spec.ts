@@ -216,6 +216,28 @@ describe("SelectRoleComponent", () => {
       expect(mockRouter.navigate).toHaveBeenCalledWith(["/account-notice"]);
     });
 
+    it("should navigate to pending-approval on 403 ACCOUNT_PENDING_APPROVAL", () => {
+      const account = { user_id: "1", role_id: "r1", role_name: "Role 1", status: "active" };
+      mockAuthService.loginWithAccount.and.returnValue(
+        throwError(() => ({ status: 403, error: { error: "ACCOUNT_PENDING_APPROVAL" } })),
+      );
+
+      component.selectAccount(account);
+
+      expect(mockRouter.navigate).toHaveBeenCalledWith(["/pending-approval"]);
+    });
+
+    it("should navigate to account-notice on 403 ACCOUNT_REJECTED", () => {
+      const account = { user_id: "1", role_id: "r1", role_name: "Role 1", status: "active" };
+      mockAuthService.loginWithAccount.and.returnValue(
+        throwError(() => ({ status: 403, error: { error: "ACCOUNT_REJECTED" } })),
+      );
+
+      component.selectAccount(account);
+
+      expect(mockRouter.navigate).toHaveBeenCalledWith(["/account-notice"]);
+    });
+
     it("should navigate to account-notice on error containing bloque", () => {
       const account = {
         user_id: "1",

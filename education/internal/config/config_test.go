@@ -16,6 +16,7 @@ func TestConfig_ValidateEnvironmentSafety_DecisionTable(t *testing.T) {
 		name          string
 		appEnv        AppEnv
 		contentfulEnv ContentfulEnv
+		customURL     string
 		expectError   bool
 		errorSubstr   string
 	}{
@@ -65,6 +66,47 @@ func TestConfig_ValidateEnvironmentSafety_DecisionTable(t *testing.T) {
 			expectError:   true,
 			errorSubstr:   "falta la variable CONTENTFUL_ENVIRONMENT",
 		},
+		// Rule 7: Local + Testing => Valid (stack e2e)
+		{
+			name:          "Rule 7: Local with Testing is valid",
+			appEnv:        AppEnvLocal,
+			contentfulEnv: ContentfulEnvTesting,
+			expectError:   false,
+		},
+		// Rule 8: Local + Master => Invalid (local writing to prod)
+		{
+			name:          "Rule 8: Local with Master is rejected",
+			appEnv:        AppEnvLocal,
+			contentfulEnv: ContentfulEnvMaster,
+			expectError:   true,
+			errorSubstr:   "APP_ENV=local no puede apuntar a CONTENTFUL_ENVIRONMENT=master",
+		},
+		// Rule 9: Local + custom Contentful URL => Valid (Contentful falso)
+		{
+			name:          "Rule 9: Local with custom Contentful URL is valid",
+			appEnv:        AppEnvLocal,
+			contentfulEnv: ContentfulEnvTesting,
+			customURL:     "http://contentful-falso:8080",
+			expectError:   false,
+		},
+		// Rule 10: Testing + custom Contentful URL => Invalid
+		{
+			name:          "Rule 10: Testing with custom Contentful URL is rejected",
+			appEnv:        AppEnvTesting,
+			contentfulEnv: ContentfulEnvTesting,
+			customURL:     "http://contentful-falso:8080",
+			expectError:   true,
+			errorSubstr:   "solo se permiten con APP_ENV=local",
+		},
+		// Rule 11: Production + custom Contentful URL => Invalid
+		{
+			name:          "Rule 11: Prod with custom Contentful URL is rejected",
+			appEnv:        AppEnvProduction,
+			contentfulEnv: ContentfulEnvMaster,
+			customURL:     "http://contentful-falso:8080",
+			expectError:   true,
+			errorSubstr:   "solo se permiten con APP_ENV=local",
+		},
 	}
 
 	for _, tt := range decisionTable {
@@ -73,6 +115,7 @@ func TestConfig_ValidateEnvironmentSafety_DecisionTable(t *testing.T) {
 			cfg := &Config{
 				AppEnv:                tt.appEnv,
 				ContentfulEnvironment: tt.contentfulEnv,
+				ContentfulCMAURL:      tt.customURL,
 			}
 
 			// Act
@@ -261,6 +304,46 @@ func TestLoadConfig_EquivalenceClassesAndBoundaries(t *testing.T) {
 		assert.Equal(t, "from-dot-env", cfg.ContentfulSpaceID)
 		assert.Equal(t, "cda-ok", cfg.ContentfulCDAToken)
 		assert.Equal(t, "cma-ok", cfg.ContentfulCMAToken)
+	})
+
+	t.Run("APP_ENV=local reads custom Contentful URLs without trailing slash", func(t *testing.T) {
+		// Arrange
+		t.Setenv("APP_ENV", "local")
+		t.Setenv("CONTENTFUL_ENVIRONMENT", "testing")
+		t.Setenv("CONTENTFUL_SPACE_ID", "space-id")
+		t.Setenv("CONTENTFUL_CDA_TOKEN", "cda-token")
+		t.Setenv("CONTENTFUL_CMA_TOKEN", "cma-token")
+		t.Setenv("CONTENTFUL_CDA_URL", "http://contentful-falso:8080/")
+		t.Setenv("CONTENTFUL_CMA_URL", "http://contentful-falso:8080")
+		t.Setenv("CONTENTFUL_UPLOAD_URL", "http://contentful-falso:8080/upload/")
+
+		// Act
+		cfg, err := LoadConfig()
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, AppEnvLocal, cfg.AppEnv)
+		assert.Equal(t, "http://contentful-falso:8080", cfg.ContentfulCDAURL)
+		assert.Equal(t, "http://contentful-falso:8080", cfg.ContentfulCMAURL)
+		assert.Equal(t, "http://contentful-falso:8080/upload", cfg.ContentfulUploadURL)
+	})
+
+	t.Run("APP_ENV=testing with custom Contentful URL fails to load", func(t *testing.T) {
+		// Arrange
+		t.Setenv("APP_ENV", "testing")
+		t.Setenv("CONTENTFUL_ENVIRONMENT", "testing")
+		t.Setenv("CONTENTFUL_SPACE_ID", "space-id")
+		t.Setenv("CONTENTFUL_CDA_TOKEN", "cda-token")
+		t.Setenv("CONTENTFUL_CMA_TOKEN", "cma-token")
+		t.Setenv("CONTENTFUL_CDA_URL", "http://contentful-falso:8080")
+
+		// Act
+		cfg, err := LoadConfig()
+
+		// Assert
+		require.Error(t, err)
+		assert.Nil(t, cfg)
+		assert.Contains(t, err.Error(), "solo se permiten con APP_ENV=local")
 	})
 }
 
