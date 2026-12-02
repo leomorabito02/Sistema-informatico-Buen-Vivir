@@ -100,31 +100,23 @@ const PROMOCION_HUMANA: MenuItem = {
 export const NAV_BY_ROLE: Record<string, MenuItem[]> = {
   role_admin: [
     { label: "Dashboard", routerLink: "/dashboard/indicadores" },
-    CURSOS_GESTION,
-    ASISTENCIA,
     {
       label: "Usuarios",
       items: [
         { label: "Gestión de usuarios", routerLink: "/dashboard/usuarios" },
       ],
     },
+    ASISTENCIA,
+    CURSOS_GESTION,
     PROMOCION_HUMANA,
-    { label: "Campañas", routerLink: "/dashboard/campanas" },
     { label: "Inserción laboral", routerLink: "/dashboard/ofertas" },
+    { label: "Campañas", routerLink: "/dashboard/campanas" },
     // HU-35: el log de auditoría lo consulta solo administración.
     { label: "Auditoría", routerLink: "/dashboard/auditoria" },
     // HU-06: matriz de permisos por rol (solo lectura).
     { label: "Roles y permisos", routerLink: "/dashboard/permisos" },
   ],
   role_volunteer: [
-    {
-      label: "Cursos",
-      items: [
-        { label: "Catálogo de cursos", routerLink: "/dashboard/cursos" },
-        { label: "Inscripciones", routerLink: "/dashboard/inscripciones" },
-      ],
-    },
-    ASISTENCIA,
     {
       label: "Usuarios",
       items: [
@@ -134,14 +126,22 @@ export const NAV_BY_ROLE: Record<string, MenuItem[]> = {
         },
       ],
     },
+    ASISTENCIA,
+    {
+      label: "Cursos",
+      items: [
+        { label: "Catálogo de cursos", routerLink: "/dashboard/cursos" },
+        { label: "Inscripciones", routerLink: "/dashboard/inscripciones" },
+      ],
+    },
     PROMOCION_HUMANA,
+    { label: "Inserción laboral", routerLink: "/dashboard/ofertas" },
     // HU-06: el voluntariado crea, edita y publica campañas.
     { label: "Campañas", routerLink: "/dashboard/campanas" },
-    { label: "Inserción laboral", routerLink: "/dashboard/ofertas" },
   ],
   role_participant: [
-    { label: "Mis cursos", routerLink: "/dashboard/cursos" },
     { label: "Mi proceso", routerLink: "/dashboard/mi-proceso" },
+    { label: "Mis cursos", routerLink: "/dashboard/cursos" },
     { label: "Ofertas laborales", routerLink: "/dashboard/ofertas" },
     { label: "Mi CV", routerLink: "/dashboard/cv" },
   ],

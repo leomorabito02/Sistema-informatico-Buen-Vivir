@@ -51,7 +51,9 @@ restaurarlo con `git checkout -- frontend/coverage` si no se quiere el cambio.
 **Pruebas de punta a punta (E2E, Playwright):** recorren el sistema
 completo por pantalla, con varios roles, contra un stack aislado que no toca
 ninguna base real (perfil `e2e` del `docker-compose.yml`). Detalle en
-`e2e/README.md`.
+`e2e/README.md`. En el pipeline corren en el job `CI — E2E (Playwright)`
+después del gate de CI; el despliegue a testing y a producción solo arranca si
+ese job termina en verde.
 
 ```bash
 bash e2e/levantar.sh          # stack e2e + control de aislamiento + usuarios de prueba

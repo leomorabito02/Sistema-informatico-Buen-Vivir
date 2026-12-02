@@ -119,12 +119,12 @@ export class OfertasComponent implements OnInit {
   /** Filtro por estado de la oferta (empresa y gestión): un estado o "Todas". */
   estadoFiltro: EstadoFiltro = "Todas";
   readonly estadosFiltro: { label: string; value: EstadoFiltro }[] = [
+    { label: "Todas", value: "Todas" },
     { label: "Activas", value: "Activa" },
     { label: "Pendientes", value: "Pendiente" },
     { label: "Vencidas", value: "Vencida" },
     { label: "Cerradas", value: "Cerrada" },
     { label: "Rechazadas", value: "Rechazada" },
-    { label: "Todas", value: "Todas" },
   ];
 
   employmentTypes = [
