@@ -10,19 +10,19 @@ export const USUARIOS: Record<Rol, { email: string; menu: string[] }> = {
     email: "e2e.admin@example.com",
     menu: [
       "Dashboard",
-      "Cursos",
-      "Asistencia",
       "Usuarios",
+      "Asistencia",
+      "Cursos",
       "Promoción humana",
-      "Campañas",
       "Inserción laboral",
+      "Campañas",
       "Auditoría",
       "Roles y permisos",
     ],
   },
   voluntario: {
     email: "e2e.voluntario@example.com",
-    menu: ["Cursos", "Asistencia", "Usuarios", "Promoción humana", "Campañas", "Inserción laboral"],
+    menu: ["Usuarios", "Asistencia", "Cursos", "Promoción humana", "Inserción laboral", "Campañas"],
   },
   docente: {
     email: "e2e.docente@example.com",
@@ -34,7 +34,7 @@ export const USUARIOS: Record<Rol, { email: string; menu: string[] }> = {
   },
   participante: {
     email: "bv.e2e.participante@gmail.com",
-    menu: ["Mis cursos", "Mi proceso", "Ofertas laborales", "Mi CV"],
+    menu: ["Mi proceso", "Mis cursos", "Ofertas laborales", "Mi CV"],
   },
   empresa: {
     email: "e2e.empresa@example.com",
