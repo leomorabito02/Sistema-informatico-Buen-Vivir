@@ -64,11 +64,20 @@ func NewContentfulClient(cfg *config.Config) *ContentfulClient {
 		cmaToken:      cfg.ContentfulCMAToken,
 		locale:        cfg.ContentfulLocale,
 		httpClient:    &http.Client{Timeout: 15 * time.Second},
-		cdaBaseURL:    defaultCDABaseURL,
-		cmaBaseURL:    defaultCMABaseURL,
-		uploadBaseURL: defaultUploadBaseURL,
+		cdaBaseURL:    baseURLOrDefault(cfg.ContentfulCDAURL, defaultCDABaseURL),
+		cmaBaseURL:    baseURLOrDefault(cfg.ContentfulCMAURL, defaultCMABaseURL),
+		uploadBaseURL: baseURLOrDefault(cfg.ContentfulUploadURL, defaultUploadBaseURL),
 		cache:         newContentCache(cfg.Events.ContentCacheTTL),
 	}
+}
+
+// baseURLOrDefault devuelve la URL configurada o la real de Contentful si está
+// vacía. La config solo deja configurarlas con APP_ENV=local.
+func baseURLOrDefault(configured, def string) string {
+	if configured == "" {
+		return def
+	}
+	return configured
 }
 
 // InvalidateCache vence las lecturas cacheadas de la CDA (las conserva

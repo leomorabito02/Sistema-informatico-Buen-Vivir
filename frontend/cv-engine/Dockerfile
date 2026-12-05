@@ -18,6 +18,10 @@ RUN pnpm --filter @buenvivir/cv-engine run build:server
 
 # 2) Imagen final.
 FROM node:22-alpine
+# apk upgrade trae los parches de seguridad de los paquetes del sistema
+# (ej. openssl) aunque la imagen de Node todavía no los incluya; mismo criterio
+# que los Dockerfile de los servicios Go.
+RUN apk --no-cache upgrade
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
       /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg

@@ -44,6 +44,12 @@ export class PendingApprovalComponent implements OnInit {
   successMessage = "";
   errorMessage = "";
   formSaved = false;
+  /**
+   * Llegó sin sesión: auth-service no da sesión a una cuenta pendiente (el
+   * login responde ACCOUNT_PENDING_APPROVAL). Se muestra el aviso igual,
+   * sin el formulario de perfil, que necesita sesión para guardar.
+   */
+  sinSesion = false;
 
   roleLabels: Record<string, string> = {
     role_participant: "Participante",
@@ -62,7 +68,7 @@ export class PendingApprovalComponent implements OnInit {
         this.loadExistingData();
       },
       error: () => {
-        this.router.navigate(["/login"]);
+        this.sinSesion = true;
       },
     });
   }

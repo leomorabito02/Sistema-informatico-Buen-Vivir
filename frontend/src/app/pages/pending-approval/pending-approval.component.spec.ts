@@ -122,7 +122,9 @@ describe("PendingApprovalComponent", () => {
     expect(component.profileForm.get("notes")).toBeDefined();
   });
 
-  it("should redirect to /login if isAuthenticated fails on init", () => {
+  // HU-12 / HU-38: una cuenta pendiente llega acá sin sesión (auth-service
+  // no se la da): se muestra el aviso igual, sin el formulario de perfil.
+  it("should stay and show the notice without the profile form if there is no session", () => {
     mockAuthService.isAuthenticated.and.returnValue(
       throwError(() => new Error("Unauthorized")),
     );
@@ -131,7 +133,12 @@ describe("PendingApprovalComponent", () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
 
-    expect(router.navigate).toHaveBeenCalledWith(["/login"]);
+    expect(router.navigate).not.toHaveBeenCalledWith(["/login"]);
+    expect(component.sinSesion).toBeTrue();
+    const html: HTMLElement = fixture.nativeElement;
+    expect(html.textContent).toContain("Solicitud pendiente de aprobación");
+    expect(html.querySelector(".profile-form-section")).toBeNull();
+    expect(html.textContent).not.toContain("Completar");
   });
 
   it("should toggle form visibility", () => {

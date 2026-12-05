@@ -20,6 +20,7 @@ import (
 var (
 	ErrEmailNotVerified       = errors.New("EMAIL_NOT_VERIFIED")
 	ErrAccountPendingApproval = errors.New("ACCOUNT_PENDING_APPROVAL")
+	ErrAccountRejected        = errors.New("ACCOUNT_REJECTED")
 	ErrAccountBlocked         = errors.New("ACCOUNT_BLOCKED")
 	ErrRefreshTokenReused     = errors.New("REFRESH_TOKEN_REUSED")
 )
@@ -384,6 +385,11 @@ func (s *authService) validateUserAccess(ctx context.Context, user *models.User)
 
 	approvalStatus := s.GetApprovalStatus(ctx, user.RoleID, user.UserID)
 	if user.RoleID != "role_admin" && user.RoleID != "role_dev" {
+		// HU-12 / HU-38: una cuenta rechazada recibe un aviso distinto de una pendiente.
+		if approvalStatus == approvalStatusRejected {
+			slog.Warn("security: login attempt on rejected account", slog.String("event", "account_rejected"), slog.String("user_id", user.UserID))
+			return "", ErrAccountRejected
+		}
 		if !isApprovedStatus(approvalStatus) {
 			slog.Warn("security: login attempt on unapproved account", slog.String("event", "account_pending_approval"), slog.String("user_id", user.UserID), slog.String("status", approvalStatus))
 			return "", ErrAccountPendingApproval

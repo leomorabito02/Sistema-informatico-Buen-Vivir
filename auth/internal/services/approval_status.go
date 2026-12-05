@@ -8,6 +8,10 @@ const approvalStatusApproved = "approved"
 // al leer, nunca se escribe.
 const approvalStatusLegacyAccepted = "accepted"
 
+// approvalStatusRejected es el valor que guarda el rechazo de una cuenta (PATCH
+// /users/{id}/approval).
+const approvalStatusRejected = "rejected"
+
 func isApprovedStatus(status string) bool {
 	return status == approvalStatusApproved || status == approvalStatusLegacyAccepted
 }
