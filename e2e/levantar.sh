@@ -14,7 +14,14 @@ if [ -z "$PY" ]; then echo "No encontré Python (python, python3 ni py)."; exit 
 
 # Nombrar los servicios es lo que evita levantar o reconstruir el stack
 # habitual: "--profile e2e up" sin nombres levantaría todo.
-docker compose --profile e2e up -d --build e2e-gateway e2e-frontend
+# Hasta 3 intentos: la descarga de dependencias (Go, npm) a veces se corta
+# por fallas de red ajenas al código.
+for intento in 1 2 3; do
+  if docker compose --profile e2e up -d --build e2e-gateway e2e-frontend; then break; fi
+  if [ "$intento" = 3 ]; then echo "El stack e2e no se pudo construir en 3 intentos."; exit 1; fi
+  echo "Falló el intento $intento de construir el stack e2e; reintento en 15 s."
+  sleep 15
+done
 
 "$PY" e2e/verificar_aislamiento.py
 
