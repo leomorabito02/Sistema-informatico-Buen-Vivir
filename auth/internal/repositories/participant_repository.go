@@ -50,7 +50,13 @@ func (r *participantRepository) FindByID(ctx context.Context, id string) (*model
 
 func (r *participantRepository) FindAll(ctx context.Context) ([]models.Participant, error) {
 	var participants []models.Participant
-	if err := r.db.WithContext(ctx).Find(&participants).Error; err != nil {
+	// Solo participantes cuyo usuario sigue activo: un usuario dado de baja no
+	// tiene nombre que mostrar.
+	err := r.db.WithContext(ctx).
+		Select("participants.*").
+		Joins("JOIN users ON users.user_id = participants.user_id AND "+queryUsersNotDeleted).
+		Find(&participants).Error
+	if err != nil {
 		return nil, err
 	}
 	for i := range participants {
