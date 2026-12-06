@@ -57,7 +57,7 @@ func TestParticipantRepository_FindAll(t *testing.T) {
 	repo := repositories.NewParticipantRepository(db)
 
 	t.Run("Success", func(t *testing.T) {
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "participants" WHERE "participants"."deleted_at" IS NULL`)).
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT participants.* FROM "participants" JOIN users ON users.user_id = participants.user_id AND users.deleted_at IS NULL WHERE "participants"."deleted_at" IS NULL`)).
 			WillReturnRows(sqlmock.NewRows([]string{"participant_id", "dni"}).
 				AddRow("part-1", "1111").
 				AddRow("part-2", "2222"))
@@ -68,7 +68,7 @@ func TestParticipantRepository_FindAll(t *testing.T) {
 	})
 
 	t.Run("DBError", func(t *testing.T) {
-		mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "participants" WHERE "participants"."deleted_at" IS NULL`)).
+		mock.ExpectQuery(regexp.QuoteMeta(`SELECT participants.* FROM "participants" JOIN users ON users.user_id = participants.user_id AND users.deleted_at IS NULL WHERE "participants"."deleted_at" IS NULL`)).
 			WillReturnError(errors.New("db error"))
 
 		parts, err := repo.FindAll(context.Background())
