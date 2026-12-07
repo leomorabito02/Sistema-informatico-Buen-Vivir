@@ -30,6 +30,7 @@ import {
   Submission,
   SubmissionFile,
   SubmissionStatusRow,
+  portadaUrl,
 } from "../../../core/models/education.model";
 import { RichTextComponent } from "../../../shared/components/rich-text.component";
 import {
@@ -110,6 +111,7 @@ const EXTENSIONES_PERMITIDAS = [
   styleUrls: ["./curso-detalle.component.css"],
 })
 export class CursoDetalleComponent implements OnInit {
+  readonly portadaUrl = portadaUrl;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);

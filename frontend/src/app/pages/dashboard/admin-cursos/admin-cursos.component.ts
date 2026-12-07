@@ -2,8 +2,8 @@ import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { Router, RouterLink } from "@angular/router";
-import { forkJoin, of } from "rxjs";
-import { catchError } from "rxjs/operators";
+import { Observable, forkJoin, of } from "rxjs";
+import { catchError, map, switchMap } from "rxjs/operators";
 
 import { ButtonModule } from "primeng/button";
 import { CardModule } from "primeng/card";
@@ -24,7 +24,9 @@ import { MessageService, ConfirmationService } from "primeng/api";
 import { EducationService } from "../../../services/education.service";
 import { UsersService } from "../../../services/users.service";
 import { LoadingStateComponent } from "../../../shared/components/loading-state.component";
+import { PortadaInputComponent } from "../../../shared/components/portada-input.component";
 import {
+  AssetRef,
   Course,
   Material,
   MaterialType,
@@ -55,6 +57,7 @@ function normalizarBusqueda(texto: string | undefined): string {
   standalone: true,
   imports: [
     LoadingStateComponent,
+    PortadaInputComponent,
     CommonModule,
     FormsModule,
     ButtonModule,
@@ -128,6 +131,10 @@ export class AdminCursosComponent implements OnInit {
   savingCourse = false;
   editingCourseId: string | null = null;
   courseForm = this.emptyCourseForm();
+  /** Portada elegida, todavía sin subir. */
+  portadaArchivo: File | null = null;
+  /** Portada que ya tiene el curso que se edita. */
+  portadaActual?: AssetRef;
 
   // ---- diálogo área ----
   areaDialog = false;
@@ -264,6 +271,8 @@ export class AdminCursosComponent implements OnInit {
   newCourse() {
     this.editingCourseId = null;
     this.courseForm = this.emptyCourseForm();
+    this.portadaArchivo = null;
+    this.portadaActual = undefined;
     this.courseDialog = true;
   }
 
@@ -284,6 +293,8 @@ export class AdminCursosComponent implements OnInit {
       responsibleTeacher: c.responsibleTeacher ?? null,
       publicar: true,
     };
+    this.portadaArchivo = null;
+    this.portadaActual = c.coverImage;
     this.courseDialog = true;
   }
 
@@ -295,6 +306,19 @@ export class AdminCursosComponent implements OnInit {
       f.duration.trim() &&
       f.trainingAreaId &&
       f.responsibleTeacher
+    );
+  }
+
+  /** Sube la portada elegida (si hay) y da el id de Asset con el que guardar el curso. */
+  private subirPortada(): Observable<string | undefined> {
+    if (!this.portadaArchivo) return of(this.portadaActual?.id);
+    return this.education.uploadCourseCover(this.portadaArchivo).pipe(
+      map(({ id }) => {
+        // Si después falla el guardado, reintentar no la vuelve a subir.
+        this.portadaActual = { id };
+        this.portadaArchivo = null;
+        return id;
+      }),
     );
   }
 
@@ -314,7 +338,15 @@ export class AdminCursosComponent implements OnInit {
 
     if (this.editingCourseId) {
       const editedId = this.editingCourseId;
-      this.education.updateCourse(editedId, payload).subscribe({
+      const guardar$ = this.subirPortada().pipe(
+        switchMap((coverImageAssetId) =>
+          this.education.updateCourse(editedId, {
+            ...payload,
+            coverImageAssetId,
+          }),
+        ),
+      );
+      guardar$.subscribe({
         next: () => {
           const area = this.areas.find((a) => a.id === payload.trainingAreaId);
           this.recentEdits.set(editedId, {
@@ -324,6 +356,7 @@ export class AdminCursosComponent implements OnInit {
               mode: payload.mode,
               duration: payload.duration,
               responsibleTeacher: payload.responsibleTeacher,
+              coverImage: this.portadaActual,
               ...(area ? { trainingArea: area } : {}),
             },
             at: Date.now(),
@@ -342,7 +375,12 @@ export class AdminCursosComponent implements OnInit {
       return;
     }
 
-    this.education.createCourse(payload).subscribe({
+    const crear$ = this.subirPortada().pipe(
+      switchMap((coverImageAssetId) =>
+        this.education.createCourse({ ...payload, coverImageAssetId }),
+      ),
+    );
+    crear$.subscribe({
       next: (created) => {
         if (f.publicar) {
           this.education.publishCourse(created.id).subscribe({

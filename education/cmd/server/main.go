@@ -136,7 +136,8 @@ func main() {
 	submissionService := services.NewSubmissionService(submissionRepo, activityRepo, enrollmentRepo, courseRepo, fileStorage, authServiceClient)
 
 	teacherNames := services.NewTeacherNames(authServiceClient.GetUserNames)
-	courseController := controllers.NewCourseController(courseService).WithTeacherNames(teacherNames)
+	courseController := controllers.NewCourseController(courseService).WithTeacherNames(teacherNames).
+		WithCovers(services.NewCourseCoverService(contentfulClient))
 	trainingAreaController := controllers.NewTrainingAreaController(trainingAreaService)
 	materialController := controllers.NewMaterialController(materialService).
 		WithCourseListers(courseService.ListCourses, courseService.ListAllDraftCourses)
