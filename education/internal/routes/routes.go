@@ -143,6 +143,7 @@ func RegisterRoutes(
 			r.Post("/api/materiales", ctrls.Material.Create)
 			r.Post("/api/materiales/upload", ctrls.Material.Upload)
 			r.Put("/api/materiales/{id}", ctrls.Material.Update)
+			r.Post("/api/cursos/portada", ctrls.Course.UploadCover)
 		})
 
 		// -- inscripción, actividades, asistencia por actividad (solo lectura) y asistencia

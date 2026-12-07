@@ -62,6 +62,12 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
 }
+.course-card__cover {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+}
 .course-card__head {
   display: flex;
   align-items: flex-start;

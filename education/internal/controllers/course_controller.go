@@ -12,6 +12,7 @@ import (
 type CourseController struct {
 	service services.CourseService
 	names   *services.TeacherNames
+	covers  services.CourseCoverService
 }
 
 func NewCourseController(service services.CourseService) *CourseController {

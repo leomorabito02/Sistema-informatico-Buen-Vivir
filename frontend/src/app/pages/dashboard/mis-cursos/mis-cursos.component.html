@@ -29,6 +29,13 @@
   <ng-container *ngIf="!loading && !error">
     <div class="course-grid" *ngIf="courses.length; else sinCursos">
       <article class="course-card" *ngFor="let course of courses">
+        <img
+          *ngIf="course.portada"
+          [src]="course.portada"
+          alt=""
+          loading="lazy"
+          class="course-card__cover"
+        />
         <header class="course-card__head">
           <h2 class="course-card__title">{{ course.title }}</h2>
           <p-tag
@@ -219,6 +226,11 @@
         [(ngModel)]="courseForm.description"
       ></textarea>
     </label>
+    <app-portada-input
+      [(archivo)]="portadaArchivo"
+      [(actual)]="portadaActual"
+    ></app-portada-input>
+
     <label>
       Área formativa *
       <p-select

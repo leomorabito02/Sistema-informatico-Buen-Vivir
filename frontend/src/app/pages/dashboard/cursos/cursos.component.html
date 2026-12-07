@@ -71,6 +71,15 @@
         [subheader]="curso.area"
         styleClass="p-card-shadow course-card"
       >
+        <ng-template pTemplate="header">
+          <img
+            *ngIf="curso.portada"
+            [src]="curso.portada"
+            alt=""
+            loading="lazy"
+            class="course-cover"
+          />
+        </ng-template>
         <div class="card-content">
           <p class="course-desc">
             {{ curso.descripcion || "Sin descripción." }}
@@ -132,6 +141,12 @@
   [header]="detail?.title || 'Curso'"
 >
   <div *ngIf="detail" class="detail">
+    <img
+      *ngIf="detail.portada"
+      [src]="detail.portada"
+      alt=""
+      class="detail-cover"
+    />
     <div class="detail-meta">
       <p-tag
         [value]="detail.mode"
