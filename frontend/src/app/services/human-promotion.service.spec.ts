@@ -108,6 +108,32 @@ describe("HumanPromotionService", () => {
     edicion.flush({});
   });
 
+  it("sube, baja y quita fotos de un avance", () => {
+    const fotos = `${base}/fichas/f1/hitos/h1/fotos`;
+    const archivo = new File(["x"], "a.jpg", { type: "image/jpeg" });
+    service.subirFoto("f1", "h1", archivo).subscribe();
+    const alta = http.expectOne(fotos);
+    expect(alta.request.method).toBe("POST");
+    expect((alta.request.body as FormData).get("file")).toEqual(archivo);
+    alta.flush({ id: "a1" });
+
+    service.verFoto("f1", "h1", "a1").subscribe();
+    const vista = http.expectOne(`${fotos}/a1`);
+    expect(vista.request.responseType).toBe("blob");
+    expect(vista.request.withCredentials).toBeTrue();
+    vista.flush(new Blob(["x"]));
+
+    service.quitarFoto("f1", "h1", "a1").subscribe();
+    const baja = http.expectOne(`${fotos}/a1`);
+    expect(baja.request.method).toBe("DELETE");
+    baja.flush(null);
+
+    service.verMiFoto("h1", "a1").subscribe();
+    http
+      .expectOne(`${base}/mi-linea-de-tiempo/hitos/h1/fotos/a1`)
+      .flush(new Blob(["x"]));
+  });
+
   it("lista la actividad en el centro de la ficha", () => {
     service
       .listarActividad("f1")

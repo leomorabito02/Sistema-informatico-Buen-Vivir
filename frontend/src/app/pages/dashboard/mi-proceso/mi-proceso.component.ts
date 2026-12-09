@@ -9,6 +9,7 @@ import { HitoParticipante } from "../../../core/models/human-promotion.model";
 import { LoadingStateComponent } from "../../../shared/components/loading-state.component";
 import { ErrorStateComponent } from "../../../shared/components/error-state.component";
 import { EmptyStateComponent } from "../../../shared/components/empty-state.component";
+import { FotoAvanceComponent } from "../../../shared/components/foto-avance.component";
 import { formatDMY } from "../../../shared/utils/date-ymd";
 import {
   ItemLineaTiempo,
@@ -32,6 +33,7 @@ import {
     EmptyStateComponent,
     CommonModule,
     CardModule,
+    FotoAvanceComponent,
   ],
   templateUrl: "./mi-proceso.component.html",
   styleUrls: ["./mi-proceso.component.css"],

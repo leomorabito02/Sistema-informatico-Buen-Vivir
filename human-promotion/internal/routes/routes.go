@@ -12,6 +12,7 @@ import (
 type Controllers struct {
 	Ficha        *controllers.FichaController
 	Hito         *controllers.HitoController
+	Foto         *controllers.FotoController
 	Participante *controllers.ParticipanteController
 	Indicadores  *controllers.IndicadoresController
 	Actividad    *controllers.ActividadController
@@ -47,6 +48,11 @@ func RegisterRoutes(r chi.Router, jwtService services.JWTService, ctrls Controll
 			r.Post("/fichas/{id}/hitos", ctrls.Hito.Create)
 			r.Get("/fichas/{id}/hitos", ctrls.Hito.List)
 			r.Put("/fichas/{id}/hitos/{hitoId}", ctrls.Hito.Update)
+			if ctrls.Foto != nil {
+				r.Post("/fichas/{id}/hitos/{hitoId}/fotos", ctrls.Foto.Subir)
+				r.Get("/fichas/{id}/hitos/{hitoId}/fotos/{fotoId}", ctrls.Foto.Ver)
+				r.Delete("/fichas/{id}/hitos/{hitoId}/fotos/{fotoId}", ctrls.Foto.Quitar)
+			}
 			r.Get("/fichas/{id}/actividad", ctrls.Actividad.List)
 		})
 
@@ -72,6 +78,9 @@ func RegisterRoutes(r chi.Router, jwtService services.JWTService, ctrls Controll
 			r.Use(middlewares.RequireRole("role_participant"))
 
 			r.Get("/mi-linea-de-tiempo", ctrls.Participante.MiLineaDeTiempo)
+			if ctrls.Foto != nil {
+				r.Get("/mi-linea-de-tiempo/hitos/{hitoId}/fotos/{fotoId}", ctrls.Foto.VerPropia)
+			}
 		})
 	})
 }

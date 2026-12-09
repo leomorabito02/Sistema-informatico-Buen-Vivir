@@ -114,9 +114,10 @@ lentas.
 | `01-registro` | 4 | Registro de voluntario y empresa, aprobación y rechazo por el admin; participante sin Gmail | HU-01, HU-12, HU-38 |
 | `02-educacion` | 9 | El docente crea y edita un curso, el admin lo publica e inscribe a la participante, ella entrega una actividad, el docente ve asistencia y seguimiento; búsqueda por nombre y área; baja de un borrador | HU-14 a 16, HU-18 a 20, HU-27, HU-28 |
 | `03-insercion-laboral` | 9 | La empresa publica una oferta, queda pendiente y la participante no la ve, el admin la aprueba, la participante la encuentra y se postula, la empresa ve a la postulante; CV en PDF; baja de la oferta | HU-38 a 43, HU-45, HU-46 |
-| `04-promocion-humana` | 7 | El voluntario crea y edita la ficha y registra avances; la participante ve solo los visibles; PDF de la ficha; auditoría | HU-29 a 37 |
+| `04-promocion-humana` | 10 | El voluntario crea y edita la ficha y registra avances, con y sin fotos; la participante ve solo los visibles; PDF de la ficha; auditoría | HU-29 a 37 |
 | `05-campanas` | 6 | Borrador que no se ve en público, edición, publicación, búsqueda sin sesión, baja | HU-47 a 51 |
 | `06-dashboard` | 4 | Indicadores de todos los módulos, gráficas, filtros y PDF con historial | HU-52 a 55 |
+| `07-calendario` | 13 | El docente crea un evento, los invitados reciben el aviso y lo ven, los demás no; recordatorio, avisos desactivados, edición y cancelación; celular y accesibilidad | HU-63 a 65 |
 
 Cada corrida crea sus propios datos con un nombre único (`[E2E] Curso …`),
 así se puede correr muchas veces seguidas. Dentro de cada archivo las

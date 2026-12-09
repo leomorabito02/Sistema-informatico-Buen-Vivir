@@ -163,6 +163,7 @@ services:
       - ./human-promotion/.env
     environment:
       - GRPC_PORT=50054
+      - ENTREGAS_BUCKET=ceibuenvivir-bucket
       - AUTH_SERVICE_GRPC_TARGET=auth-service:50051
       - EDUCATION_SERVICE_GRPC_TARGET=education-service:50053
       - GRPC_TLS_MODE=${GRPC_TLS_MODE:-insecure}
@@ -275,6 +276,7 @@ services:
       - PORT=8080
       - GRPC_PORT=50052
       - AUTH_GRPC_URL=auth-service:50051
+      - AUTH_SERVICE_URL=http://auth-service:8080
       - GRPC_TLS_MODE=${GRPC_TLS_MODE:-insecure}
       - INTERNAL_GRPC_JWT_SECRET=${INTERNAL_GRPC_JWT_SECRET:-dev-internal-grpc-jwt-secret}
       - ALLOW_PLAINTEXT_FALLBACK=${ALLOW_PLAINTEXT_FALLBACK:-true}
@@ -729,6 +731,7 @@ services:
       <<: *e2e-entorno
       PORT: "8085"
       GRPC_PORT: "50054"
+      ENTREGAS_BUCKET: e2e-entregas
       AUTH_SERVICE_GRPC_TARGET: auth-service:50051
       EDUCATION_SERVICE_GRPC_TARGET: education-service:50053
     depends_on:
@@ -813,6 +816,7 @@ services:
       PORT: "8080"
       GRPC_PORT: "50052"
       AUTH_GRPC_URL: auth-service:50051
+      AUTH_SERVICE_URL: http://auth-service:8080
       DATABASE_URL_NOTIFICATIONS: postgres://e2e:e2e@e2e-postgres:5432/notifications?sslmode=disable
       DELIVERY_WORKER_ENABLED: "true"
       # Sin proyecto de Firebase: el push queda apagado.

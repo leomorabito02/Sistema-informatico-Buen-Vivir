@@ -24,6 +24,12 @@
   <ng-container *ngIf="!loading && !error && curso">
     <!-- Datos del curso -->
     <section class="course-header">
+      <img
+        *ngIf="portadaUrl(curso.coverImage, 1280) as portada"
+        [src]="portada"
+        alt=""
+        class="course-cover"
+      />
       <div class="course-tags">
         <p-tag
           *ngIf="curso.trainingArea?.name"

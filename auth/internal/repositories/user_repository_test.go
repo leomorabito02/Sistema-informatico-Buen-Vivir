@@ -317,22 +317,41 @@ func TestUserRepository_Delete(t *testing.T) {
 	db, mock := setupTestDB(t)
 	repo := repositories.NewUserRepository(db)
 
-	t.Run("Success", func(t *testing.T) {
+	bajaDe := func(tabla, id string) *sqlmock.ExpectedExec {
+		return mock.ExpectExec(regexp.QuoteMeta(`UPDATE "` + tabla + `" SET "deleted_at"=$1 WHERE user_id = $2 AND "` + tabla + `"."deleted_at" IS NULL`)).
+			WithArgs(sqlmock.AnyArg(), id)
+	}
+
+	t.Run("Success: da de baja los perfiles y el usuario", func(t *testing.T) {
 		mock.ExpectBegin()
-		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "users" SET "deleted_at"=$1 WHERE user_id = $2 AND "users"."deleted_at" IS NULL`)).
-			WithArgs(sqlmock.AnyArg(), "usr-1").
-			WillReturnResult(sqlmock.NewResult(1, 1))
+		for _, tabla := range []string{"participants", "teachers", "volunteers", "companies"} {
+			bajaDe(tabla, "usr-1").WillReturnResult(sqlmock.NewResult(0, 0))
+		}
+		bajaDe("users", "usr-1").WillReturnResult(sqlmock.NewResult(1, 1))
 		mock.ExpectCommit()
 
 		err := repo.Delete(context.Background(), "usr-1")
 		assert.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("DBError", func(t *testing.T) {
+	t.Run("DBError en un perfil: no da de baja al usuario", func(t *testing.T) {
 		mock.ExpectBegin()
-		mock.ExpectExec(regexp.QuoteMeta(`UPDATE "users" SET "deleted_at"=$1 WHERE user_id = $2 AND "users"."deleted_at" IS NULL`)).
-			WithArgs(sqlmock.AnyArg(), "error").
-			WillReturnError(errors.New("db error"))
+		bajaDe("participants", "error").WillReturnError(errors.New("db error"))
+		mock.ExpectRollback()
+
+		err := repo.Delete(context.Background(), "error")
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "db error")
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("DBError en el usuario", func(t *testing.T) {
+		mock.ExpectBegin()
+		for _, tabla := range []string{"participants", "teachers", "volunteers", "companies"} {
+			bajaDe(tabla, "error").WillReturnResult(sqlmock.NewResult(0, 0))
+		}
+		bajaDe("users", "error").WillReturnError(errors.New("db error"))
 		mock.ExpectRollback()
 
 		err := repo.Delete(context.Background(), "error")

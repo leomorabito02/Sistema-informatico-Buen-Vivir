@@ -52,3 +52,30 @@ func TestNotificationEncryption_Roundtrip(t *testing.T) {
 		t.Fatalf("decrypted notification mismatch: %+v", enc)
 	}
 }
+
+func TestCalendarEventEncryption_Roundtrip(t *testing.T) {
+	kr, err := crypto.NewKeyRingFromSingleKey("k1", make([]byte, crypto.KeySize), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	orig := &models.CalendarEvent{
+		ID: "evt-1", Title: "Entrevista", CreatorName: "Ana",
+		Recipients: []models.CalendarEventRecipient{{EventID: "evt-1", UserID: "u-1", Name: "Paula"}},
+	}
+
+	enc, err := EncryptEvent(kr, orig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if enc.Title == "Entrevista" || enc.Recipients[0].Name == "Paula" || orig.Recipients[0].Name != "Paula" {
+		t.Fatalf("expected an encrypted copy, got %+v (orig %+v)", enc, orig)
+	}
+
+	evs := []models.CalendarEvent{*enc}
+	if err := DecryptEvents(kr, evs); err != nil {
+		t.Fatal(err)
+	}
+	if evs[0].Title != "Entrevista" || evs[0].CreatorName != "Ana" || evs[0].Recipients[0].Name != "Paula" || evs[0].Location != "" {
+		t.Fatalf("unexpected decrypted event %+v", evs[0])
+	}
+}

@@ -48,7 +48,7 @@ func (s *authService) RefreshToken(ctx context.Context, refreshToken string) (*d
 
 	_ = s.refreshTokenRepo.Revoke(ctx, rt.RefreshTokenID)
 
-	accessToken, newRefreshToken, err := s.jwtService.GenerateTokenPair(user.UserID, user.RoleID, false)
+	accessToken, newRefreshToken, err := s.jwtService.GenerateTokenPair(user.UserID, user.RoleID, s.esDocenteExterno(ctx, user))
 	if err != nil {
 		return nil, err
 	}

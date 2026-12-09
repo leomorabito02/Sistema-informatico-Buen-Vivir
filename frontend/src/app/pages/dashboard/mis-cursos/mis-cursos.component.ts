@@ -9,18 +9,22 @@ import { SelectModule } from "primeng/select";
 import { InputTextModule } from "primeng/inputtext";
 import { ToastModule } from "primeng/toast";
 import { MessageService } from "primeng/api";
-import { forkJoin } from "rxjs";
+import { Observable, forkJoin, of } from "rxjs";
+import { map, switchMap } from "rxjs/operators";
 import { EducationService } from "../../../services/education.service";
 import {
+  AssetRef,
   Course,
   CourseInput,
   Material,
   MaterialType,
   materialHref,
   plainToRichText,
+  portadaUrl,
   richTextToPlain,
 } from "../../../core/models/education.model";
 import { LoadingStateComponent } from "../../../shared/components/loading-state.component";
+import { PortadaInputComponent } from "../../../shared/components/portada-input.component";
 import { ErrorStateComponent } from "../../../shared/components/error-state.component";
 
 interface CourseVM {
@@ -31,6 +35,7 @@ interface CourseVM {
   duration: string;
   materialsCount: number;
   publicado: boolean;
+  portada: string | null;
   raw: Course;
 }
 
@@ -39,6 +44,7 @@ interface CourseVM {
   standalone: true,
   imports: [
     LoadingStateComponent,
+    PortadaInputComponent,
     ErrorStateComponent,
     CommonModule,
     FormsModule,
@@ -96,6 +102,10 @@ export class MisCursosComponent implements OnInit {
     mode: "Presencial",
     duration: "",
   };
+  /** Portada elegida, todavía sin subir. */
+  portadaArchivo: File | null = null;
+  /** Portada que ya tiene el curso que se edita. */
+  portadaActual?: AssetRef;
   areaOptions: { label: string; value: string }[] = [];
   readonly modeOptions = [
     { label: "Presencial", value: "Presencial" },
@@ -145,6 +155,7 @@ export class MisCursosComponent implements OnInit {
       duration: c.duration || "—",
       materialsCount: c.material?.length ?? 0,
       publicado,
+      portada: portadaUrl(c.coverImage, 640),
       raw: c,
     };
   }
@@ -238,6 +249,8 @@ export class MisCursosComponent implements OnInit {
       mode: c.mode,
       duration: c.duration,
       trainingAreaId: c.trainingArea?.id ?? "",
+      // El PUT reemplaza el curso entero: sin esto se perdería la portada.
+      coverImageAssetId: c.coverImage?.id,
       materialIds: [...(c.material ?? []).map((m) => m.id), material.id],
     };
     this.education.updateMyCourse(c.id, input).subscribe({
@@ -252,7 +265,8 @@ export class MisCursosComponent implements OnInit {
         // refrescar la fila
         const vm = this.courses.find((x) => x.id === c.id);
         if (vm) {
-          vm.raw = updated;
+          // La respuesta trae la portada solo con su id.
+          vm.raw = { ...updated, coverImage: c.coverImage };
           vm.materialsCount = updated.material?.length ?? vm.materialsCount + 1;
         }
       },
@@ -278,6 +292,8 @@ export class MisCursosComponent implements OnInit {
       mode: raw?.mode || "Presencial",
       duration: raw?.duration ?? "",
     };
+    this.portadaArchivo = null;
+    this.portadaActual = raw?.coverImage;
     this.courseDialog = true;
   }
 
@@ -289,6 +305,19 @@ export class MisCursosComponent implements OnInit {
       !!f.trainingAreaId &&
       !!f.mode &&
       !!f.duration.trim()
+    );
+  }
+
+  /** Sube la portada elegida (si hay) y da el id de Asset con el que guardar el curso. */
+  private subirPortada(): Observable<string | undefined> {
+    if (!this.portadaArchivo) return of(this.portadaActual?.id);
+    return this.education.uploadCourseCover(this.portadaArchivo).pipe(
+      map(({ id }) => {
+        // Si después falla el guardado, reintentar no la vuelve a subir.
+        this.portadaActual = { id };
+        this.portadaArchivo = null;
+        return id;
+      }),
     );
   }
 
@@ -306,9 +335,14 @@ export class MisCursosComponent implements OnInit {
     };
     const editing = this.editingCourse;
     this.savingCourse = true;
-    const req$ = editing
-      ? this.education.updateMyCourse(editing.id, input)
-      : this.education.createMyCourse(input);
+    const req$ = this.subirPortada().pipe(
+      switchMap((coverImageAssetId) => {
+        const datos = { ...input, coverImageAssetId };
+        return editing
+          ? this.education.updateMyCourse(editing.id, datos)
+          : this.education.createMyCourse(datos);
+      }),
+    );
     req$.subscribe({
       next: () => {
         this.savingCourse = false;

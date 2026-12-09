@@ -157,6 +157,17 @@ export class EducationService {
       .pipe(catchError(this.handleError));
   }
 
+  /** Sube una portada; el id va como coverImageAssetId al guardar el curso. */
+  uploadCourseCover(file: File): Observable<{ id: string }> {
+    const form = new FormData();
+    form.append("file", file);
+    return this.http
+      .post<{ id: string }>(`${this.base}/api/cursos/portada`, form, {
+        withCredentials: true,
+      })
+      .pipe(catchError(this.handleError));
+  }
+
   updateCourse(id: string, input: CourseInput): Observable<Course> {
     return this.http
       .put<Course>(`${this.base}/api/cursos/${id}`, input, {

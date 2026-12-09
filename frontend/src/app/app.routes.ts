@@ -1,4 +1,5 @@
 import { Routes } from "@angular/router";
+import { calendarGuard } from "./core/guards/calendar.guard";
 import { authGuard } from "./core/guards/auth.guard";
 import { guestGuard } from "./core/guards/guest.guard";
 import { adminGuard } from "./core/guards/admin.guard";
@@ -311,6 +312,14 @@ export const routes: Routes = [
         loadComponent: () =>
           import("./pages/dashboard/campanas/campanas.component").then(
             (m) => m.CampanasComponent,
+          ),
+      },
+      {
+        path: "calendario",
+        canActivate: [calendarGuard],
+        loadComponent: () =>
+          import("./pages/dashboard/calendario/calendario.component").then(
+            (m) => m.CalendarioComponent,
           ),
       },
       {

@@ -245,6 +245,8 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
         return "warn";
       case "human_promotion":
         return "info";
+      case "calendar":
+        return "success";
       default:
         return "secondary";
     }
@@ -262,6 +264,8 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
         return "Campañas";
       case "human_promotion":
         return "Promoción humana";
+      case "calendar":
+        return "Calendario";
       default:
         return "Sistema";
     }
@@ -443,6 +447,8 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
         return "Iniciativas comunitarias, voluntariados, colectas y eventos de la fundación.";
       case "human_promotion":
         return "Actualizaciones de acompañamiento, fichas de seguimiento y nuevos hitos en tu línea de tiempo.";
+      case "calendar":
+        return "Invitaciones a eventos, cambios, cancelaciones y recordatorios.";
       default:
         return "Avisos generales del sistema, novedades y mantenimiento de la plataforma.";
     }
@@ -460,6 +466,8 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
         return "pi pi-heart";
       case "human_promotion":
         return "pi pi-users";
+      case "calendar":
+        return "pi pi-calendar";
       default:
         return "pi pi-cog";
     }

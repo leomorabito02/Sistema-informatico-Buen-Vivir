@@ -242,6 +242,21 @@
               ></p-tag>
             </div>
             <p class="texto-libre">{{ item.hito.descripcion }}</p>
+            @if (item.hito.fotos?.length) {
+              <div class="timeline-fotos">
+                @for (foto of item.hito.fotos; track foto) {
+                  @defer (on viewport) {
+                    <app-foto-avance
+                      [fichaId]="item.hito.ficha_id"
+                      [hitoId]="item.hito.id"
+                      [fotoId]="foto"
+                    ></app-foto-avance>
+                  } @placeholder {
+                    <span class="timeline-foto-espera"></span>
+                  }
+                }
+              </div>
+            }
             <div class="timeline-foot">
               <span class="meta"
                 >Responsable:
@@ -340,6 +355,15 @@
         Visible para el participante en su línea de tiempo
       </label>
     </div>
+
+    <app-fotos-input
+      *ngIf="dialogoHito"
+      [fichaId]="ficha?.id ?? ''"
+      [hitoId]="hitoEditandoId ?? ''"
+      [disabled]="guardandoHito"
+      [(actuales)]="fotosActuales"
+      [(nuevas)]="fotosNuevas"
+    ></app-fotos-input>
 
     <div class="form-actions">
       <p-button

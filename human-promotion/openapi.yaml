@@ -207,6 +207,76 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /fichas/{id}/hitos/{hitoId}/fotos:
+    parameters:
+      - $ref: "#/components/parameters/FichaID"
+      - { name: hitoId, in: path, required: true, schema: { type: string } }
+    post:
+      summary: Subir una foto al avance
+      description: JPG, PNG o WEBP de hasta 5 MB; hasta 5 por avance. Se guarda cifrada. Solo admin y voluntario.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "201":
+          description: Foto guardada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /fichas/{id}/hitos/{hitoId}/fotos/{fotoId}:
+    parameters:
+      - $ref: "#/components/parameters/FichaID"
+      - { name: hitoId, in: path, required: true, schema: { type: string } }
+      - { name: fotoId, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Ver una foto del avance
+      responses:
+        "200":
+          description: La imagen
+          content:
+            image/*:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      summary: Quitar una foto del avance
+      responses:
+        "204": { description: Foto quitada }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /mi-linea-de-tiempo/hitos/{hitoId}/fotos/{fotoId}:
+    parameters:
+      - { name: hitoId, in: path, required: true, schema: { type: string } }
+      - { name: fotoId, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Foto de un avance visible del participante logueado (HU-34)
+      responses:
+        "200":
+          description: La imagen
+          content:
+            image/*:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /fichas/{id}/actividad:
     parameters:
       - $ref: "#/components/parameters/FichaID"

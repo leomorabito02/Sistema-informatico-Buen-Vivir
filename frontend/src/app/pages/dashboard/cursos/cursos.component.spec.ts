@@ -80,6 +80,23 @@ describe("CursosComponent", () => {
     expect(component.loading).toBeFalse();
   });
 
+  it("muestra la portada solo en los cursos que la tienen", () => {
+    const base: any = { mode: "Virtual", description: null };
+    educationServiceSpy.listCourses.and.returnValue(
+      of([
+        { ...base, id: "1", title: "A", coverImage: { url: "data:," } },
+        { ...base, id: "2", title: "B" },
+      ]),
+    );
+    component.ngOnInit();
+    fixture.detectChanges();
+    const cards = fixture.nativeElement.querySelectorAll("p-card");
+    expect(cards[0].querySelector("img.course-cover")).not.toBeNull();
+    expect(cards[1].querySelector("img")).toBeNull();
+    const header = cards[1].querySelector(".p-card-header");
+    expect(header?.offsetHeight ?? 0).toBe(0);
+  });
+
   it("should handle error when loading courses", () => {
     educationServiceSpy.listCourses.and.returnValue(
       throwError(() => new Error("Load error")),

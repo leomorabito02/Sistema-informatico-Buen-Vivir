@@ -47,6 +47,17 @@ function sqlAuthE2E(userId: string, sentencia: string): void {
   if (!/^usr-[A-Za-z0-9]+$/.test(userId)) {
     throw new Error(`user_id inesperado: ${userId}`);
   }
+  execFileSync(
+    "docker",
+    [
+      "exec", contenedorPostgresE2E(),
+      "psql", "-U", "e2e", "-d", "auth", "-v", "ON_ERROR_STOP=1", "-q", "-c", sentencia,
+    ],
+    { cwd: RAIZ_REPO, stdio: "pipe" },
+  );
+}
+
+function contenedorPostgresE2E(): string {
   // Se busca el contenedor por su etiqueta de servicio y no con "docker compose
   // exec": compose lee todo el archivo y exige los .env del stack habitual,
   // que en CI no existen.
@@ -58,11 +69,20 @@ function sqlAuthE2E(userId: string, sentencia: string): void {
   if (contenedores.length !== 1) {
     throw new Error(`se esperaba un solo contenedor e2e-postgres y hay ${contenedores.length}`);
   }
+  return contenedores[0];
+}
+
+/**
+ * Hace lo que en GCP hace la tarea programada: pedir los recordatorios del
+ * calendario. El gateway no publica esa ruta, así que se llama desde la red
+ * interna del stack e2e.
+ */
+export function dispararRecordatorios(): void {
   execFileSync(
     "docker",
     [
-      "exec", contenedores[0],
-      "psql", "-U", "e2e", "-d", "auth", "-v", "ON_ERROR_STOP=1", "-q", "-c", sentencia,
+      "exec", contenedorPostgresE2E(),
+      "wget", "-qO-", "--post-data=", "http://notifications-service:8080/internal/calendar/reminders",
     ],
     { cwd: RAIZ_REPO, stdio: "pipe" },
   );

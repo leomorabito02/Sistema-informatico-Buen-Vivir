@@ -1397,6 +1397,40 @@ paths:
               type: boolean
             Access-Control-Max-Age:
               type: integer
+  /api/cursos/portada:
+    post:
+      summary: POST /api/cursos/portada
+      operationId: post__api_cursos_portada
+      x-google-backend:
+        address: ${EDUCATION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${EDUCATION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    options:
+      summary: CORS preflight for /api/cursos/portada
+      operationId: options__api_cursos_portada
+      x-google-backend:
+        address: ${EDUCATION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${EDUCATION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+          headers:
+            Access-Control-Allow-Origin:
+              type: string
+            Access-Control-Allow-Methods:
+              type: string
+            Access-Control-Allow-Headers:
+              type: string
+            Access-Control-Expose-Headers:
+              type: string
+            Access-Control-Allow-Credentials:
+              type: boolean
+            Access-Control-Max-Age:
+              type: integer
   /api/cursos/{id}:
     get:
       summary: GET /api/cursos/{id}
@@ -3830,6 +3864,149 @@ paths:
               type: boolean
             Access-Control-Max-Age:
               type: integer
+  /api/v1/human-promotion/fichas/{id}/hitos/{hitoId}/fotos:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      type: string
+    - name: hitoId
+      in: path
+      required: true
+      type: string
+    post:
+      summary: POST /api/v1/human-promotion/fichas/{id}/hitos/{hitoId}/fotos
+      operationId: post__api_v1_human_promotion_fichas_id_hitos_hitoId_fotos
+      x-google-backend:
+        address: ${HUMAN_PROMOTION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${HUMAN_PROMOTION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    options:
+      summary: CORS preflight for /api/v1/human-promotion/fichas/{id}/hitos/{hitoId}/fotos
+      operationId: options__api_v1_human_promotion_fichas_id_hitos_hitoId_fotos
+      x-google-backend:
+        address: ${HUMAN_PROMOTION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${HUMAN_PROMOTION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+          headers:
+            Access-Control-Allow-Origin:
+              type: string
+            Access-Control-Allow-Methods:
+              type: string
+            Access-Control-Allow-Headers:
+              type: string
+            Access-Control-Expose-Headers:
+              type: string
+            Access-Control-Allow-Credentials:
+              type: boolean
+            Access-Control-Max-Age:
+              type: integer
+  /api/v1/human-promotion/fichas/{id}/hitos/{hitoId}/fotos/{fotoId}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      type: string
+    - name: hitoId
+      in: path
+      required: true
+      type: string
+    - name: fotoId
+      in: path
+      required: true
+      type: string
+    get:
+      summary: GET /api/v1/human-promotion/fichas/{id}/hitos/{hitoId}/fotos/{fotoId}
+      operationId: get__api_v1_human_promotion_fichas_id_hitos_hitoId_fotos_fotoId
+      x-google-backend:
+        address: ${HUMAN_PROMOTION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${HUMAN_PROMOTION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    delete:
+      summary: DELETE /api/v1/human-promotion/fichas/{id}/hitos/{hitoId}/fotos/{fotoId}
+      operationId: delete__api_v1_human_promotion_fichas_id_hitos_hitoId_fotos_fotoId
+      x-google-backend:
+        address: ${HUMAN_PROMOTION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${HUMAN_PROMOTION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    options:
+      summary: CORS preflight for /api/v1/human-promotion/fichas/{id}/hitos/{hitoId}/fotos/{fotoId}
+      operationId: options__api_v1_human_promotion_fichas_id_hitos_hitoId_fotos_fotoId
+      x-google-backend:
+        address: ${HUMAN_PROMOTION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${HUMAN_PROMOTION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+          headers:
+            Access-Control-Allow-Origin:
+              type: string
+            Access-Control-Allow-Methods:
+              type: string
+            Access-Control-Allow-Headers:
+              type: string
+            Access-Control-Expose-Headers:
+              type: string
+            Access-Control-Allow-Credentials:
+              type: boolean
+            Access-Control-Max-Age:
+              type: integer
+  /api/v1/human-promotion/mi-linea-de-tiempo/hitos/{hitoId}/fotos/{fotoId}:
+    parameters:
+    - name: hitoId
+      in: path
+      required: true
+      type: string
+    - name: fotoId
+      in: path
+      required: true
+      type: string
+    get:
+      summary: GET /api/v1/human-promotion/mi-linea-de-tiempo/hitos/{hitoId}/fotos/{fotoId}
+      operationId: get__api_v1_human_promotion_mi_linea_de_tiempo_hitos_hitoId_fotos_fotoId
+      x-google-backend:
+        address: ${HUMAN_PROMOTION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${HUMAN_PROMOTION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    options:
+      summary: CORS preflight for /api/v1/human-promotion/mi-linea-de-tiempo/hitos/{hitoId}/fotos/{fotoId}
+      operationId: options__api_v1_human_promotion_mi_linea_de_tiempo_hitos_hitoId_fotos_fotoId
+      x-google-backend:
+        address: ${HUMAN_PROMOTION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${HUMAN_PROMOTION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+          headers:
+            Access-Control-Allow-Origin:
+              type: string
+            Access-Control-Allow-Methods:
+              type: string
+            Access-Control-Allow-Headers:
+              type: string
+            Access-Control-Expose-Headers:
+              type: string
+            Access-Control-Allow-Credentials:
+              type: boolean
+            Access-Control-Max-Age:
+              type: integer
   /api/v1/human-promotion/fichas/{id}/actividad:
     parameters:
     - name: id
@@ -5003,6 +5180,133 @@ paths:
         address: ${AUTH_SERVICE_URL}
         path_translation: APPEND_PATH_TO_ADDRESS
         jwt_audience: ${AUTH_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+          headers:
+            Access-Control-Allow-Origin:
+              type: string
+            Access-Control-Allow-Methods:
+              type: string
+            Access-Control-Allow-Headers:
+              type: string
+            Access-Control-Expose-Headers:
+              type: string
+            Access-Control-Allow-Credentials:
+              type: boolean
+            Access-Control-Max-Age:
+              type: integer
+  /api/v1/users/invitables:
+    get:
+      summary: GET /api/v1/users/invitables
+      operationId: get__api_v1_users_invitables
+      x-google-backend:
+        address: ${AUTH_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${AUTH_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    options:
+      summary: CORS preflight for /api/v1/users/invitables
+      operationId: options__api_v1_users_invitables
+      x-google-backend:
+        address: ${AUTH_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${AUTH_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+          headers:
+            Access-Control-Allow-Origin:
+              type: string
+            Access-Control-Allow-Methods:
+              type: string
+            Access-Control-Allow-Headers:
+              type: string
+            Access-Control-Expose-Headers:
+              type: string
+            Access-Control-Allow-Credentials:
+              type: boolean
+            Access-Control-Max-Age:
+              type: integer
+  /api/v1/calendar/events:
+    get:
+      summary: GET /api/v1/calendar/events
+      operationId: get__api_v1_calendar_events
+      x-google-backend:
+        address: ${NOTIFICATIONS_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${NOTIFICATIONS_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    post:
+      summary: POST /api/v1/calendar/events
+      operationId: post__api_v1_calendar_events
+      x-google-backend:
+        address: ${NOTIFICATIONS_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${NOTIFICATIONS_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    options:
+      summary: CORS preflight for /api/v1/calendar/events
+      operationId: options__api_v1_calendar_events
+      x-google-backend:
+        address: ${NOTIFICATIONS_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${NOTIFICATIONS_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+          headers:
+            Access-Control-Allow-Origin:
+              type: string
+            Access-Control-Allow-Methods:
+              type: string
+            Access-Control-Allow-Headers:
+              type: string
+            Access-Control-Expose-Headers:
+              type: string
+            Access-Control-Allow-Credentials:
+              type: boolean
+            Access-Control-Max-Age:
+              type: integer
+  /api/v1/calendar/events/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      type: string
+    put:
+      summary: PUT /api/v1/calendar/events/{id}
+      operationId: put__api_v1_calendar_events_id
+      x-google-backend:
+        address: ${NOTIFICATIONS_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${NOTIFICATIONS_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    delete:
+      summary: DELETE /api/v1/calendar/events/{id}
+      operationId: delete__api_v1_calendar_events_id
+      x-google-backend:
+        address: ${NOTIFICATIONS_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${NOTIFICATIONS_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    options:
+      summary: CORS preflight for /api/v1/calendar/events/{id}
+      operationId: options__api_v1_calendar_events_id
+      x-google-backend:
+        address: ${NOTIFICATIONS_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${NOTIFICATIONS_SERVICE_URL}
       responses:
         '200':
           description: OK

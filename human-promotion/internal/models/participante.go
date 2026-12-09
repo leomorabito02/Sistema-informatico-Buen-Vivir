@@ -42,9 +42,10 @@ type HitoDetalle struct {
 // HitoParticipante es lo único que ve el participante de un hito
 // (HU-34): nunca el responsable, la ficha ni datos confidenciales.
 type HitoParticipante struct {
-	ID          string `json:"id"`
-	Fecha       string `json:"fecha"`
-	Descripcion string `json:"descripcion"`
+	ID          string   `json:"id"`
+	Fecha       string   `json:"fecha"`
+	Descripcion string   `json:"descripcion"`
+	Fotos       []string `json:"fotos,omitempty"`
 }
 
 // ResultadoBusqueda es un participante encontrado por nombre (HU-36),

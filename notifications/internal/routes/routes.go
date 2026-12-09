@@ -64,3 +64,13 @@ func RegisterContactRoute(mux *http.ServeMux, ctrl *controllers.ContactControlle
 		mux.HandleFunc("POST /api/v1/notifications/contacto", ctrl.Enviar)
 	}
 }
+
+// RegisterCalendarRoutes registra el calendario (HU-63 a HU-65) y el disparador interno
+// de los recordatorios.
+func RegisterCalendarRoutes(mux *http.ServeMux, ctrl *controllers.CalendarController, reminders http.Handler) {
+	mux.Handle("GET /api/v1/calendar/events", ctrl.Access(false, ctrl.List))
+	mux.Handle("POST /api/v1/calendar/events", ctrl.Access(true, ctrl.Create))
+	mux.Handle("PUT /api/v1/calendar/events/{id}", ctrl.Access(true, ctrl.Update))
+	mux.Handle("DELETE /api/v1/calendar/events/{id}", ctrl.Access(true, ctrl.Delete))
+	mux.Handle("POST /internal/calendar/reminders", reminders)
+}

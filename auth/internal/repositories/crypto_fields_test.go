@@ -249,7 +249,7 @@ func TestUserRepository_EncryptedBlindIndexLookup(t *testing.T) {
 		ParticipantID: "p-9", UserID: "usr-1", DNI: "33444555", Address: "Mitre 200",
 	}))
 	encDNI, _ := c.Encrypt("33444555", "participants:p-9:dni")
-	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "participants" WHERE "participants"."deleted_at" IS NULL`)).
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT participants.* FROM "participants" JOIN users ON users.user_id = participants.user_id AND users.deleted_at IS NULL WHERE "participants"."deleted_at" IS NULL`)).
 		WillReturnRows(sqlmock.NewRows([]string{"participant_id", "user_id", "dni"}).AddRow("p-9", "usr-1", encDNI))
 	parts, err := partRepo.FindAll(context.Background())
 	require.NoError(t, err)

@@ -14,6 +14,7 @@ export interface RichTextNode {
 export type RichTextDocument = RichTextNode;
 
 export interface AssetRef {
+  id?: string;
   url?: string;
   title?: string;
   contentType?: string;
@@ -47,6 +48,20 @@ export interface MaterialInput {
   fileAssetId?: string;
   /** Enlace externo (debe empezar con http:// o https://). */
   url?: string;
+}
+
+/**
+ * URL de la portada achicada a `ancho` píxeles, o null si no hay imagen. Solo el CDN
+ * de imágenes de Contentful sabe achicar; otra URL se devuelve como está.
+ */
+export function portadaUrl(
+  img: AssetRef | undefined,
+  ancho: number,
+): string | null {
+  if (!img?.url) return null;
+  return img.url.startsWith("https://images.ctfassets.net/")
+    ? `${img.url}?w=${ancho}&fm=webp`
+    : img.url;
 }
 
 /** Devuelve el enlace efectivo de un material: el archivo subido o la URL externa. */

@@ -22,6 +22,7 @@ describe("MisCursosComponent", () => {
       "createMaterial",
       "uploadMaterial",
       "updateMyCourse",
+      "uploadCourseCover",
       "listTrainingAreas",
       "createMyCourse",
       "deleteMyCourse",
@@ -201,6 +202,70 @@ describe("MisCursosComponent", () => {
 
       expect(educationServiceSpy.deleteMyCourse).toHaveBeenCalledWith("c1");
       expect(component.courses.length).toBe(0);
+    });
+  });
+
+  describe("portada", () => {
+    const foto = new File(["x"], "foto.png", { type: "image/png" });
+    const curso: any = {
+      id: "c1",
+      title: "Huerta",
+      description: null,
+      mode: "Virtual",
+      duration: "4 semanas",
+      trainingArea: { id: "a1", name: "Huerta" },
+      responsibleTeacher: "t1",
+      coverImage: { id: "vieja", url: "http://x/f.jpg" },
+    };
+    beforeEach(() => {
+      educationServiceSpy.updateMyCourse.and.returnValue(of(curso));
+      component.openCourseForm({ id: "c1", raw: curso } as any);
+      component.courseForm.description = "Curso";
+    });
+    const idGuardado = () =>
+      educationServiceSpy.updateMyCourse.calls.mostRecent().args[1]
+        .coverImageAssetId;
+
+    it("al editar sin tocarla, la conserva", () => {
+      component.saveCourse();
+      expect(educationServiceSpy.uploadCourseCover).not.toHaveBeenCalled();
+      expect(idGuardado()).toBe("vieja");
+    });
+
+    it("sube la nueva y guarda el curso con ella", () => {
+      educationServiceSpy.uploadCourseCover.and.returnValue(
+        of({ id: "nueva" }),
+      );
+      component.portadaArchivo = foto;
+      component.saveCourse();
+      expect(idGuardado()).toBe("nueva");
+    });
+
+    it("si se quita, el curso queda sin portada", () => {
+      component.portadaActual = undefined;
+      component.saveCourse();
+      expect(idGuardado()).toBeUndefined();
+    });
+
+    it("si falla la subida, no guarda el curso y deja el formulario abierto", () => {
+      educationServiceSpy.uploadCourseCover.and.returnValue(
+        throwError(() => new Error("caído")),
+      );
+      component.portadaArchivo = foto;
+      component.saveCourse();
+      expect(educationServiceSpy.updateMyCourse).not.toHaveBeenCalled();
+      expect(component.courseDialog).toBeTrue();
+      expect(component.savingCourse).toBeFalse();
+    });
+
+    it("agregar un material conserva la portada", () => {
+      educationServiceSpy.createMaterial.and.returnValue(
+        of({ id: "m1", title: "Guía" } as any),
+      );
+      component.openMaterials({ id: "c1", raw: curso } as any);
+      component.matForm.title = "Guía";
+      component.addMaterial();
+      expect(idGuardado()).toBe("vieja");
     });
   });
 });

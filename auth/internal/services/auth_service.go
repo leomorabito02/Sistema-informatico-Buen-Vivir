@@ -398,6 +398,14 @@ func (s *authService) validateUserAccess(ctx context.Context, user *models.User)
 	return approvalStatus, nil
 }
 
+func (s *authService) esDocenteExterno(ctx context.Context, user *models.User) bool {
+	if user.RoleID != "role_teacher" {
+		return false
+	}
+	externo, err := s.querier.GetIsExternal(ctx, user.UserID)
+	return err == nil && externo
+}
+
 // Login is step 2: given a user_id, role_id and a valid login nonce, issue the JWT token.
 func (s *authService) Login(ctx context.Context, req *dto.LoginRequest) (*dto.LoginResponse, error) {
 	if req.UserID == "" || req.RoleID == "" {
@@ -437,15 +445,7 @@ func (s *authService) Login(ctx context.Context, req *dto.LoginRequest) (*dto.Lo
 		return nil, err
 	}
 
-	isExternal := false
-	if user.RoleID == "role_teacher" {
-		isExt, err := s.querier.GetIsExternal(ctx, user.UserID)
-		if err == nil {
-			isExternal = isExt
-		}
-	}
-
-	accessToken, refreshToken, err := s.jwtService.GenerateTokenPair(user.UserID, user.RoleID, isExternal)
+	accessToken, refreshToken, err := s.jwtService.GenerateTokenPair(user.UserID, user.RoleID, s.esDocenteExterno(ctx, user))
 	if err != nil {
 		return nil, errors.New("error generando token")
 	}

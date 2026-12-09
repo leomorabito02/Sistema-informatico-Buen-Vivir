@@ -3,6 +3,7 @@ import { CanActivateFn, Router, UrlTree } from "@angular/router";
 import { Observable, firstValueFrom, of, throwError } from "rxjs";
 import { adminOrVolunteerGuard } from "./admin-volunteer.guard";
 import { anyTeacherGuard, teacherGuard } from "./teacher.guard";
+import { calendarGuard } from "./calendar.guard";
 import { rolesGuard } from "./roles.guard";
 import { AuthService } from "../../services/auth.service";
 import { MeResponse } from "../models/auth.model";
@@ -75,6 +76,18 @@ describe("adminOrVolunteerGuard / teacherGuard", () => {
       ["role_admin", "role_volunteer", "role_participant"],
     ],
     [
+      "calendarGuard (HU-63)",
+      calendarGuard,
+      [
+        "role_admin",
+        "role_volunteer",
+        "role_teacher",
+        "role_participant",
+        "role_company",
+      ],
+      [],
+    ],
+    [
       "anyTeacherGuard",
       anyTeacherGuard,
       ["role_teacher", "role_dev"],
@@ -82,12 +95,13 @@ describe("adminOrVolunteerGuard / teacherGuard", () => {
     ],
   ];
 
-  it("sends the external teacher to Mis contenidos instead of the course pages (HU-23)", async () => {
+  it("sends the external teacher to Mis contenidos instead of the course pages or the calendar (HU-23)", async () => {
     withRole({ role_id: "role_teacher", is_external: true });
     await run(teacherGuard);
     expect(router.createUrlTree).toHaveBeenCalledWith([
       "/dashboard/mis-contenidos",
     ]);
+    expect(await run(calendarGuard)).toBe(dashboardTree);
   });
 
   it("lets the external teacher into Mis contenidos", async () => {

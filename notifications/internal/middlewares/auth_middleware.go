@@ -18,6 +18,8 @@ type contextKey string
 const (
 	UserIDKey contextKey = "userID"
 	RoleIDKey contextKey = "roleID"
+
+	isExternalKey contextKey = "isExternal"
 )
 
 var ErrUnauthorized = errors.New("unauthorized: missing user context")
@@ -45,6 +47,7 @@ func AuthHeaders(next http.Handler) http.Handler {
 		if roleID != "" {
 			ctx = context.WithValue(ctx, RoleIDKey, roleID)
 		}
+		ctx = context.WithValue(ctx, isExternalKey, tokenIsExternal(rawToken))
 
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
@@ -118,6 +121,29 @@ func parseHS256AccessToken(token, secret string) (string, string, bool) {
 		return "", "", false
 	}
 	return claims.Sub, claims.Role, true
+}
+
+// tokenIsExternal lee si el token es de un docente externo. No verifica la firma: ya la
+// verificó resolveIdentity o el gateway, y el dato solo quita permisos.
+func tokenIsExternal(token string) bool {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return false
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return false
+	}
+	var claims struct {
+		IsExternal bool `json:"is_external"`
+	}
+	return json.Unmarshal(payload, &claims) == nil && claims.IsExternal
+}
+
+// IsExternal indica si quien hace el pedido es un docente externo.
+func IsExternal(ctx context.Context) bool {
+	externo, _ := ctx.Value(isExternalKey).(bool)
+	return externo
 }
 
 // GetUserID retrieves the authenticated user ID from context.

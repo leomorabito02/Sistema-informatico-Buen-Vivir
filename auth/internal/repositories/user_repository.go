@@ -324,6 +324,15 @@ func (r *userRepository) Delete(ctx context.Context, id string) error {
 				tx.Rollback()
 			}
 		}()
+		// La baja alcanza también a los perfiles del usuario: si no, su ficha de
+		// participante (o de docente, voluntario o empresa) sigue apareciendo en
+		// las listas sin nombre.
+		perfiles := []interface{}{&models.Participant{}, &models.Teacher{}, &models.Volunteer{}, &models.Company{}}
+		for _, perfil := range perfiles {
+			if err := tx.Where(queryUserID, id).Delete(perfil).Error; err != nil {
+				return err
+			}
+		}
 		return tx.Where(queryUserID, id).Delete(&models.User{}).Error
 	})
 	if err == nil {

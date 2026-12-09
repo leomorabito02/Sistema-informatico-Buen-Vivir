@@ -17,7 +17,7 @@ en `INFORME_AUDITORIA_BUEN_VIVIR.pdf` (secciones 9 a 11).
 | labor-integration | 50 | 7/7 OK | 59,3 % |
 | rxresume | 7 | 2/2 OK | 38,4 % |
 | frontend (Karma) | 694 specs | 694/694 OK | 71,45 % sentencias |
-| E2E (Playwright) | 53 pruebas | 53/53 OK | 7 módulos (ver abajo) |
+| E2E (Playwright) | 69 pruebas | 69/69 OK | 8 módulos (ver abajo) |
 
 ## Cómo correrlos
 
@@ -57,7 +57,7 @@ ese job termina en verde.
 
 ```bash
 bash e2e/levantar.sh          # stack e2e + control de aislamiento + usuarios de prueba
-cd e2e/playwright && npm test # corre las 53 pruebas
+cd e2e/playwright && npm test # corre las 69 pruebas
 npm run reporte               # abre el reporte HTML
 ```
 
@@ -67,9 +67,10 @@ npm run reporte               # abre el reporte HTML
 | `01-registro` | 4 | HU-01, HU-12, HU-38 |
 | `02-educacion` | 9 | HU-14 a 16, HU-18 a 20, HU-27, HU-28 |
 | `03-insercion-laboral` | 9 | HU-38 a 43, HU-45, HU-46 |
-| `04-promocion-humana` | 7 | HU-29 a 37 |
+| `04-promocion-humana` | 10 | HU-29 a 37 |
 | `05-campanas` | 6 | HU-47 a 51 |
 | `06-dashboard` | 4 | HU-52 a 55 |
+| `07-calendario` | 13 | HU-63 a 65 |
 
 ## Pruebas no funcionales
 

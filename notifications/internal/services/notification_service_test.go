@@ -155,7 +155,7 @@ func TestNotificationService_Preferences_Defaults(t *testing.T) {
 	ctx := context.Background()
 
 	prefs, err := svc.GetPreferences(ctx, "usr-pref-1")
-	if err != nil || len(prefs) != 6 {
+	if err != nil || len(prefs) != 7 {
 		t.Fatalf("expected 6 default preferences, got %d (err: %v)", len(prefs), err)
 	}
 	for _, p := range prefs {
@@ -165,7 +165,7 @@ func TestNotificationService_Preferences_Defaults(t *testing.T) {
 	}
 
 	persisted, err := repo.GetPreferencesByUserID(ctx, "usr-pref-1")
-	if err != nil || len(persisted) != 6 {
+	if err != nil || len(persisted) != 7 {
 		t.Fatalf("expected 6 preferences persisted in repo, got %d", len(persisted))
 	}
 }
@@ -179,7 +179,7 @@ func TestNotificationService_Preferences_InitDirectly(t *testing.T) {
 		t.Fatalf("unexpected error initializing preferences: %v", err)
 	}
 	persisted, err := repo.GetPreferencesByUserID(ctx, "usr-new-user")
-	if err != nil || len(persisted) != 6 {
+	if err != nil || len(persisted) != 7 {
 		t.Fatalf("expected 6 persisted rows for new user, got %d", len(persisted))
 	}
 }
@@ -635,7 +635,7 @@ func TestNotificationService_Preferences_ResetPreferences(t *testing.T) {
 	}
 
 	prefs, err := svc.GetPreferences(ctx, "usr-reset-test")
-	if err != nil || len(prefs) != 6 {
+	if err != nil || len(prefs) != 7 {
 		t.Fatalf("expected 6 preferences, got %d", len(prefs))
 	}
 	for _, p := range prefs {

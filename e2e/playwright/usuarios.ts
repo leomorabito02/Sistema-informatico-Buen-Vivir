@@ -16,17 +16,18 @@ export const USUARIOS: Record<Rol, { email: string; menu: string[] }> = {
       "Promoción humana",
       "Inserción laboral",
       "Campañas",
+      "Calendario",
       "Auditoría",
       "Roles y permisos",
     ],
   },
   voluntario: {
     email: "e2e.voluntario@example.com",
-    menu: ["Usuarios", "Asistencia", "Cursos", "Promoción humana", "Inserción laboral", "Campañas"],
+    menu: ["Usuarios", "Asistencia", "Cursos", "Promoción humana", "Inserción laboral", "Campañas", "Calendario"],
   },
   docente: {
     email: "e2e.docente@example.com",
-    menu: ["Mis cursos", "Asistencia", "Seguimiento educativo"],
+    menu: ["Mis cursos", "Asistencia", "Seguimiento educativo", "Calendario"],
   },
   docente_externo: {
     email: "e2e.docente.externo@example.com",
@@ -34,11 +35,11 @@ export const USUARIOS: Record<Rol, { email: string; menu: string[] }> = {
   },
   participante: {
     email: "bv.e2e.participante@gmail.com",
-    menu: ["Mi proceso", "Mis cursos", "Ofertas laborales", "Mi CV"],
+    menu: ["Mi proceso", "Mis cursos", "Ofertas laborales", "Mi CV", "Calendario"],
   },
   empresa: {
     email: "e2e.empresa@example.com",
-    menu: ["Ofertas laborales", "Contacto con el centro"],
+    menu: ["Ofertas laborales", "Calendario", "Contacto con el centro"],
   },
 };
 

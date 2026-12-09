@@ -26,6 +26,7 @@ import {
   Course,
   ParticipanteResumen,
   materialHref,
+  portadaUrl,
   richTextToPlain,
 } from "../../../core/models/education.model";
 import { RichTextComponent } from "../../../shared/components/rich-text.component";
@@ -53,6 +54,7 @@ interface CursoVM {
   /** Nombre del docente (Educación lo resuelve); vacío si no se pudo. */
   teacherName: string;
   materialsCount: number;
+  portada: string | null;
   raw: Course;
 }
 
@@ -244,6 +246,7 @@ export class CursosComponent implements OnInit {
       teacherId: c.responsibleTeacher ?? "",
       teacherName: c.responsibleTeacherName?.trim() ?? "",
       materialsCount: c.material?.length ?? 0,
+      portada: portadaUrl(c.coverImage, 640),
       raw: c,
     };
   }
