@@ -1,10 +1,12 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, type Page } from "@playwright/test";
 import { soloStackE2E } from "./red";
 import { sesion, type Rol } from "./usuarios";
 
+export type ComoRol = (rol: Rol) => Promise<Page>;
+
 // test con el bloqueo de red aplicado a todas las páginas, y un helper para
 // abrir una página ya logueada con un rol.
-export const test = base.extend<{ comoRol: (rol: Rol) => Promise<Page> }>({
+export const test = base.extend<{ comoRol: ComoRol }>({
   context: async ({ context }, use) => {
     await soloStackE2E(context);
     await use(context);
@@ -17,11 +19,11 @@ export const test = base.extend<{ comoRol: (rol: Rol) => Promise<Page> }>({
       abiertos.push(() => ctx.close());
       return ctx.newPage();
     });
-    for (const cerrar of abiertos) await cerrar();
+    await Promise.all(abiertos.map((cerrar) => cerrar()));
   },
 });
 
-export { expect };
+export { expect } from "@playwright/test";
 
 /** Etiquetas de primer nivel de la barra lateral. */
 export function menuLateral(page: Page) {

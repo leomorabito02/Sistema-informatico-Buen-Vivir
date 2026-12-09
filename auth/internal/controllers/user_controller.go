@@ -1,8 +1,9 @@
 package controllers
 
 import (
-	"errors"
 	"encoding/json"
+	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -18,6 +19,8 @@ type UserController struct {
 	userService services.UserService
 }
 
+const errInvalidRequestFormat = "Formato de solicitud inválido"
+
 func NewUserController(userService services.UserService) *UserController {
 	return &UserController{userService: userService}
 }
@@ -25,7 +28,7 @@ func NewUserController(userService services.UserService) *UserController {
 func (c *UserController) CreateUser(w http.ResponseWriter, r *http.Request) {
 	var req dto.CreateUserRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		utils.JSONResponse(w, http.StatusBadRequest, false, nil, "Formato de solicitud inválido")
+		utils.JSONResponse(w, http.StatusBadRequest, false, nil, errInvalidRequestFormat)
 		return
 	}
 
@@ -57,7 +60,7 @@ func (c *UserController) CreateUser(w http.ResponseWriter, r *http.Request) {
 func (c *UserController) GetUser(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	if id == "" {
-		utils.JSONResponse(w, http.StatusBadRequest, false, nil, "ID es requerido")
+		utils.JSONResponse(w, http.StatusBadRequest, false, nil, errIDRequired)
 		return
 	}
 
@@ -91,13 +94,13 @@ func (c *UserController) GetAllUsers(w http.ResponseWriter, r *http.Request) {
 func (c *UserController) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	if id == "" {
-		utils.JSONResponse(w, http.StatusBadRequest, false, nil, "ID es requerido")
+		utils.JSONResponse(w, http.StatusBadRequest, false, nil, errIDRequired)
 		return
 	}
 
 	var req dto.UpdateUserRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		utils.JSONResponse(w, http.StatusBadRequest, false, nil, "Formato de solicitud inválido")
+		utils.JSONResponse(w, http.StatusBadRequest, false, nil, errInvalidRequestFormat)
 		return
 	}
 
@@ -117,7 +120,7 @@ func (c *UserController) UpdateUser(w http.ResponseWriter, r *http.Request) {
 func (c *UserController) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	if id == "" {
-		utils.JSONResponse(w, http.StatusBadRequest, false, nil, "ID es requerido")
+		utils.JSONResponse(w, http.StatusBadRequest, false, nil, errIDRequired)
 		return
 	}
 
@@ -155,19 +158,27 @@ func (c *UserController) GetActiveStaffCounts(w http.ResponseWriter, r *http.Req
 func (c *UserController) ApproveUser(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	if id == "" {
-		utils.JSONResponse(w, http.StatusBadRequest, false, nil, "ID es requerido")
+		utils.JSONResponse(w, http.StatusBadRequest, false, nil, errIDRequired)
 		return
 	}
 
-	// PATCH /users/{id}/approval acepta {"approval_status":"approved"|"rejected"};
-	// POST /users/{id}/approve sin cuerpo aprueba (compatibilidad).
+	// PATCH /users/{id}/approval requires {"approval_status":"approved"|"rejected"};
+	// POST /users/{id}/approve allows an empty body for backwards compatibility.
 	var req dto.ApproveUserRequest
 	if r.Body != nil {
-		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req)
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+			utils.JSONResponse(w, http.StatusBadRequest, false, nil, errInvalidRequestFormat)
+			return
+		}
+	}
+	approvalStatus := strings.TrimSpace(req.ApprovalStatus)
+	if r.Method == http.MethodPatch && approvalStatus == "" {
+		utils.JSONResponse(w, http.StatusBadRequest, false, nil, "approval_status debe ser approved o rejected")
+		return
 	}
 	var user *dto.UserResponse
 	var err error
-	switch req.ApprovalStatus {
+	switch approvalStatus {
 	case "", "approved":
 		user, err = c.userService.ApproveUser(r.Context(), id)
 	case "rejected":

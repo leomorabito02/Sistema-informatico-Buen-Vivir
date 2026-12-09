@@ -14,16 +14,21 @@ import (
 
 const queryUsersNotDeleted = "users.deleted_at IS NULL"
 
+// ErrUserNotPending indicates an attempt to reject an account that is not pending approval.
+var ErrUserNotPending = errors.New("solo se pueden rechazar cuentas pendientes de aprobación")
+
 type UserRepository interface {
 	FindByEmail(ctx context.Context, email string) (*models.User, error)
 	FindAllByEmail(ctx context.Context, email string) ([]models.User, error)
 	FindAllByGoogleID(ctx context.Context, googleID string) ([]models.User, error)
 	FindByID(ctx context.Context, id string) (*models.User, error)
+	FindRejectedByID(ctx context.Context, id string) (*models.User, error)
 	FindAll(ctx context.Context) ([]models.User, error)
 	Create(ctx context.Context, user *models.User) error
 	CreateWithRoleProfile(ctx context.Context, user *models.User, roleID string, approvedBy string) error
 	Update(ctx context.Context, user *models.User) error
 	Delete(ctx context.Context, id string) error
+	RejectAndDelete(ctx context.Context, id, roleTable string, approvalUpdate map[string]any) error
 	CountActiveParticipants(ctx context.Context) (int64, error)
 	CountVolunteers(ctx context.Context) (int64, error)
 	// CountActiveStaff cuenta las cuentas activas y aprobadas de empresas,
@@ -135,6 +140,33 @@ func (r *userRepository) FindAllByGoogleID(ctx context.Context, googleID string)
 func (r *userRepository) FindByID(ctx context.Context, id string) (*models.User, error) {
 	var user models.User
 	if err := r.db.WithContext(ctx).First(&user, queryUserID, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errors.New("usuario no encontrado")
+		}
+		return nil, err
+	}
+	if err := DecryptUserInPlace(r.cipher, &user); err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+// FindRejectedByID resolves a soft-deleted user whose role profile was rejected,
+// allowing internal notification delivery of the rejection email without exposing other deleted accounts.
+func (r *userRepository) FindRejectedByID(ctx context.Context, id string) (*models.User, error) {
+	var user models.User
+	err := r.db.WithContext(ctx).
+		Unscoped().
+		Table("users").
+		Select("users.*, COALESCE(p.approval_status, c.approval_status, t.approval_status, v.approval_status) AS role_approval_status").
+		Joins("LEFT JOIN participants p ON users.user_id = p.user_id").
+		Joins("LEFT JOIN companies c ON users.user_id = c.user_id").
+		Joins("LEFT JOIN teachers t ON users.user_id = t.user_id").
+		Joins("LEFT JOIN volunteers v ON users.user_id = v.user_id").
+		Where("users.user_id = ? AND users.deleted_at IS NOT NULL", id).
+		Where("COALESCE(p.approval_status, c.approval_status, t.approval_status, v.approval_status) = ?", "rejected").
+		First(&user).Error
+	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errors.New("usuario no encontrado")
 		}
@@ -330,6 +362,49 @@ func (r *userRepository) Delete(ctx context.Context, id string) error {
 		perfiles := []interface{}{&models.Participant{}, &models.Teacher{}, &models.Volunteer{}, &models.Company{}}
 		for _, perfil := range perfiles {
 			if err := tx.Where(queryUserID, id).Delete(perfil).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Where(queryUserID, id).Delete(&models.User{}).Error
+	})
+	if err == nil {
+		r.notifyMutate()
+	}
+	return err
+}
+
+func isAllowedRoleTable(table string) bool {
+	switch table {
+	case "participants", "companies", "teachers", "volunteers":
+		return true
+	default:
+		return false
+	}
+}
+
+// RejectAndDelete atomically marks a pending role profile as rejected and soft-deletes the user and all role profiles.
+func (r *userRepository) RejectAndDelete(ctx context.Context, id, roleTable string, approvalUpdate map[string]any) error {
+	if !isAllowedRoleTable(roleTable) {
+		return errors.New("rol no compatible para aprobación")
+	}
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		defer func() {
+			if rec := recover(); rec != nil {
+				tx.Rollback()
+			}
+		}()
+		res := tx.Table(roleTable).
+			Where("user_id = ? AND LOWER(approval_status) = ? AND deleted_at IS NULL", id, "pending").
+			Updates(approvalUpdate)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return ErrUserNotPending
+		}
+		profiles := []interface{}{&models.Participant{}, &models.Teacher{}, &models.Volunteer{}, &models.Company{}}
+		for _, profile := range profiles {
+			if err := tx.Where(queryUserID, id).Delete(profile).Error; err != nil {
 				return err
 			}
 		}

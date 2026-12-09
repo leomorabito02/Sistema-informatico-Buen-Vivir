@@ -580,7 +580,7 @@ export class UsuariosComponent implements OnInit {
       header: aprobar ? "Aprobar cuenta" : "Rechazar cuenta",
       message: aprobar
         ? `¿Aprobar la cuenta de ${user.name} (${user.role})? Va a poder iniciar sesión y recibe un email de aviso.`
-        : `¿Rechazar la cuenta de ${user.name} (${user.role})? No va a poder iniciar sesión y recibe un email de aviso.`,
+        : `¿Rechazar y eliminar la cuenta de ${user.name} (${user.role})? Se eliminará del sistema y recibe un email de aviso.`,
       icon: aprobar ? "pi pi-check-circle" : "pi pi-exclamation-triangle",
       acceptLabel: aprobar ? "Aprobar" : "Rechazar",
       rejectLabel: "Cancelar",
@@ -593,7 +593,9 @@ export class UsuariosComponent implements OnInit {
             this.messages.add({
               severity: "success",
               summary: aprobar ? "Cuenta aprobada" : "Cuenta rechazada",
-              detail: `${user.name} recibe un email con la novedad.`,
+              detail: aprobar
+                ? `${user.name} recibe un email con la novedad.`
+                : `La cuenta de ${user.name} fue eliminada y recibe un email de aviso.`,
             });
             this.loadUsers();
           },
@@ -760,6 +762,40 @@ export class UsuariosComponent implements OnInit {
 
     const userId = this.selectedUser.originalUser.user_id;
     const roleId = this.selectedUser.originalUser.role_id;
+
+    if (this.approvalDecision() === "rejected") {
+      const target = this.selectedUser;
+      this.confirmation.confirm({
+        header: "Rechazar cuenta",
+        message: `¿Rechazar y eliminar la cuenta de ${target.name} (${target.role})? Se eliminará del sistema y recibe un email de aviso.`,
+        icon: "pi pi-exclamation-triangle",
+        acceptLabel: "Rechazar",
+        rejectLabel: "Cancelar",
+        acceptButtonStyleClass: "p-button-danger",
+        rejectButtonStyleClass: "p-button-text",
+        defaultFocus: "reject",
+        accept: () => {
+          this.usersService.setApproval(userId, "rejected").subscribe({
+            next: () => {
+              this.messages.add({
+                severity: "success",
+                summary: "Cuenta rechazada",
+                detail: `La cuenta de ${target.name} fue eliminada y recibe un email de aviso.`,
+              });
+              this.showEditModal = false;
+              this.loadUsers();
+            },
+            error: (err: Error) =>
+              this.messages.add({
+                severity: "error",
+                summary: "No se pudo rechazar la cuenta",
+                detail: err.message,
+              }),
+          });
+        },
+      });
+      return;
+    }
 
     // 1. Actualizar usuario general
     const userPayload = {

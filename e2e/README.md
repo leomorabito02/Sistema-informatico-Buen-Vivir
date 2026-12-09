@@ -111,7 +111,7 @@ lentas.
 | `acceso` | 9 | Cada rol entra y ve solo su menú; entrar por URL a una pantalla de otro rol no se puede | HU-02, HU-06 |
 | `publico` | 3 | Landing, campañas sin sesión y login | HU-50 |
 | `accesibilidad` | 2 | axe-core (WCAG 2.1 AA) sobre login y landing | — |
-| `01-registro` | 4 | Registro de voluntario y empresa, aprobación y rechazo por el admin; participante sin Gmail | HU-01, HU-12, HU-38 |
+| `01-registro` | 5 | Registro de voluntario y empresa, aprobación, rechazo con eliminación (desde lista y modal de edición) y re-registro; participante sin Gmail | HU-01, HU-12, HU-38 |
 | `02-educacion` | 9 | El docente crea y edita un curso, el admin lo publica e inscribe a la participante, ella entrega una actividad, el docente ve asistencia y seguimiento; búsqueda por nombre y área; baja de un borrador | HU-14 a 16, HU-18 a 20, HU-27, HU-28 |
 | `03-insercion-laboral` | 9 | La empresa publica una oferta, queda pendiente y la participante no la ve, el admin la aprueba, la participante la encuentra y se postula, la empresa ve a la postulante; CV en PDF; baja de la oferta | HU-38 a 43, HU-45, HU-46 |
 | `04-promocion-humana` | 10 | El voluntario crea y edita la ficha y registra avances, con y sin fotos; la participante ve solo los visibles; PDF de la ficha; auditoría | HU-29 a 37 |
@@ -144,8 +144,10 @@ separado funcionaba:
 - Una cuenta **pendiente de aprobación** que intentaba entrar volvía al
   login sin ningún aviso (la pantalla de aviso pedía una sesión que la
   cuenta no tiene). Corregido en el frontend.
-- Una cuenta **rechazada** recibía el mensaje "pendiente". Auth ahora
-  responde `ACCOUNT_REJECTED` y el frontend muestra "Acceso no disponible".
+- Una cuenta **rechazada** al registrarse se elimina (baja lógica del
+  usuario y su perfil): desaparece del listado, no puede iniciar sesión y
+  permite volver a registrarse con el mismo correo. (Para cuentas históricas
+  ya marcadas como rechazadas sin baja lógica se conserva `ACCOUNT_REJECTED`.)
 - El límite de pedidos por IP de auth también contaba la **validación del
   token** que el gateway hace en cada pedido: una sola persona navegando
   rápido llegaba al límite y veía errores 500. En e2e el límite se sube con

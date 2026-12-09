@@ -360,6 +360,126 @@ func TestUserRepository_Delete(t *testing.T) {
 	})
 }
 
+func TestUserRepository_RejectAndDelete(t *testing.T) {
+	db, mock := setupTestDB(t)
+	repo := repositories.NewUserRepository(db)
+
+	softDeleteOf := func(table, id string) *sqlmock.ExpectedExec {
+		return mock.ExpectExec(regexp.QuoteMeta(`UPDATE "` + table + `" SET "deleted_at"=$1 WHERE user_id = $2 AND "` + table + `"."deleted_at" IS NULL`)).
+			WithArgs(sqlmock.AnyArg(), id)
+	}
+
+	t.Run("Success marks pending role as rejected and soft-deletes profiles and user", func(t *testing.T) {
+		// Arrange
+		now := time.Now()
+		mock.ExpectBegin()
+		mock.ExpectExec(`UPDATE "volunteers" SET`).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+		for _, table := range []string{"participants", "teachers", "volunteers", "companies"} {
+			softDeleteOf(table, "usr-1").WillReturnResult(sqlmock.NewResult(0, 0))
+		}
+		softDeleteOf("users", "usr-1").WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectCommit()
+
+		// Act
+		err := repo.RejectAndDelete(context.Background(), "usr-1", "volunteers", map[string]any{
+			"approval_status": "rejected",
+			"approval_date":   &now,
+			"approved_by":     "admin-1",
+		})
+
+		// Assert
+		assert.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("NotPending rolls back without deleting user", func(t *testing.T) {
+		// Arrange
+		mock.ExpectBegin()
+		mock.ExpectExec(`UPDATE "volunteers" SET`).
+			WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectRollback()
+
+		// Act
+		err := repo.RejectAndDelete(context.Background(), "usr-approved", "volunteers", map[string]any{
+			"approval_status": "rejected",
+		})
+
+		// Assert
+		assert.ErrorIs(t, err, repositories.ErrUserNotPending)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("InvalidRoleTable returns error before hitting DB", func(t *testing.T) {
+		// Act
+		err := repo.RejectAndDelete(context.Background(), "usr-1", "users; DROP TABLE users", map[string]any{
+			"approval_status": "rejected",
+		})
+
+		// Assert
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "rol no compatible")
+	})
+
+	t.Run("DBError rolls back transaction", func(t *testing.T) {
+		// Arrange
+		mock.ExpectBegin()
+		mock.ExpectExec(`UPDATE "companies" SET`).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+		softDeleteOf("participants", "usr-err").WillReturnError(errors.New("db error"))
+		mock.ExpectRollback()
+
+		// Act
+		err := repo.RejectAndDelete(context.Background(), "usr-err", "companies", map[string]any{
+			"approval_status": "rejected",
+		})
+
+		// Assert
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "db error")
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+func TestUserRepository_FindRejectedByID(t *testing.T) {
+	db, mock := setupTestDB(t)
+	repo := repositories.NewUserRepository(db)
+	expectedQuery := regexp.QuoteMeta(`SELECT users.*, COALESCE(p.approval_status, c.approval_status, t.approval_status, v.approval_status) AS role_approval_status FROM "users" LEFT JOIN participants p ON users.user_id = p.user_id LEFT JOIN companies c ON users.user_id = c.user_id LEFT JOIN teachers t ON users.user_id = t.user_id LEFT JOIN volunteers v ON users.user_id = v.user_id WHERE (users.user_id = $1 AND users.deleted_at IS NOT NULL) AND COALESCE(p.approval_status, c.approval_status, t.approval_status, v.approval_status) = $2 ORDER BY "users"."user_id" LIMIT $3`)
+
+	t.Run("Success returns soft-deleted rejected user", func(t *testing.T) {
+		// Arrange
+		mock.ExpectQuery(expectedQuery).
+			WithArgs("usr-rej", "rejected", 1).
+			WillReturnRows(sqlmock.NewRows([]string{"user_id", "email", "first_name", "role_approval_status"}).
+				AddRow("usr-rej", "rej@test.com", "Ana", "rejected"))
+
+		// Act
+		user, err := repo.FindRejectedByID(context.Background(), "usr-rej")
+
+		// Assert
+		assert.NoError(t, err)
+		require.NotNil(t, user)
+		assert.Equal(t, "usr-rej", user.UserID)
+		assert.Equal(t, "rej@test.com", user.Email)
+		assert.Equal(t, "rejected", user.RoleApprovalStatus)
+	})
+
+	t.Run("NotFound returns user not found error", func(t *testing.T) {
+		// Arrange
+		mock.ExpectQuery(expectedQuery).
+			WithArgs("usr-404", "rejected", 1).
+			WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
+
+		// Act
+		user, err := repo.FindRejectedByID(context.Background(), "usr-404")
+
+		// Assert
+		assert.Error(t, err)
+		assert.Nil(t, user)
+		assert.Contains(t, err.Error(), "usuario no encontrado")
+	})
+}
+
 func TestUserRepository_FindParticipantsHistory(t *testing.T) {
 	db, mock := setupTestDB(t)
 	repo := repositories.NewUserRepository(db)
