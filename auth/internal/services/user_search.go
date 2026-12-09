@@ -15,6 +15,11 @@ func normalizar(s string) string {
 	return sinTildes.Replace(strings.ToLower(strings.TrimSpace(s)))
 }
 
+// CoincideNombre indica si el nombre contiene q, sin distinguir mayúsculas ni tildes.
+func CoincideNombre(nombre, q string) bool {
+	return strings.Contains(normalizar(nombre), normalizar(q))
+}
+
 // FiltrarUsuarios deja los usuarios del rol pedido (vacío = todos) cuyo nombre, apellido,
 // email o teléfono contienen q, sin distinguir mayúsculas ni tildes.
 func FiltrarUsuarios(users []dto.UserResponse, q, role string) []dto.UserResponse {

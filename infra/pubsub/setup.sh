@@ -232,6 +232,8 @@ ensure_job() { # $1=nombre $2=url base $3=path (opcional) $4=schedule (opcional)
 
 log "Cloud Scheduler"
 ensure_job reminders-education "$EDUCATION_URL" "/internal/reminders/trigger" "0 8 * * *"
+# Recordatorio de los eventos del calendario, 24 horas antes (HU-65).
+ensure_job reminders-calendar "$NOTIFICATIONS_URL" "/internal/calendar/reminders" "0 * * * *"
 if [[ "$ENABLE_FLUSH_JOBS" == "true" ]]; then
   # Máximo 2 jobs de rescate horarios + reminders-education = 3 jobs totales gratis
   # (60 min > 15 min de ventana idle de Cloud Run -> preserva scale-to-zero).

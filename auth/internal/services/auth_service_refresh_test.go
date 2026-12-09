@@ -59,6 +59,24 @@ func TestAuthService_RefreshToken_Success(t *testing.T) {
 	f.tokens.AssertCalled(t, "Revoke", mock.Anything, "rt-1") // rotación: el viejo queda revocado
 }
 
+func TestAuthService_RefreshToken_DocenteExternoSigueExterno(t *testing.T) {
+	f := newRefreshFixture()
+	f.givenToken(&models.RefreshToken{RefreshTokenID: "rt-1", UserID: "usr-1", ExpiresAt: time.Now().Add(time.Hour)})
+	user := &models.User{UserID: "usr-1", RoleID: "role_teacher", Status: "active", IsEmailVerified: true}
+	f.users.On("FindByID", mock.Anything, "usr-1").Return(user, nil)
+	f.querier.On("GetApprovalStatus", mock.Anything, "teachers", "usr-1").Return("approved", nil).Maybe()
+	f.querier.On("GetIsExternal", mock.Anything, "usr-1").Return(true, nil)
+	f.tokens.On("Revoke", mock.Anything, "rt-1").Return(nil)
+	f.jwt.On("GenerateTokenPair", "usr-1", "role_teacher", true).Return("new-access", "new-refresh", nil)
+	f.tokens.On("Create", mock.Anything, mock.AnythingOfType("*models.RefreshToken")).Return(nil)
+	f.tokens.On("RevokeAllForUser", mock.Anything, "usr-1").Return(nil)
+	f.tokens.On("DeleteExpired", mock.Anything).Return(nil).Maybe()
+
+	_, err := f.svc.RefreshToken(context.Background(), "old-refresh")
+
+	require.NoError(t, err)
+}
+
 func TestAuthService_RefreshToken_NotFound(t *testing.T) {
 	f := newRefreshFixture()
 	f.tokens.On("FindByTokenHash", mock.Anything, mock.Anything).Return(nil, errors.New("record not found"))

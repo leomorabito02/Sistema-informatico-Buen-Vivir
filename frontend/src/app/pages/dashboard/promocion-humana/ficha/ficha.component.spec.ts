@@ -75,6 +75,9 @@ describe("FichaComponent", () => {
         "crearHito",
         "editarHito",
         "descargarPdf",
+        "subirFoto",
+        "quitarFoto",
+        "verFoto",
       ],
     );
     service.getFichaPorParticipante.and.returnValue(of(ficha));
@@ -257,5 +260,65 @@ describe("FichaComponent", () => {
       "h1",
       jasmine.objectContaining({ fecha: "2026-09-20" }),
     );
+  });
+
+  const jpg = () => new File(["x"], "a.jpg", { type: "image/jpeg" });
+
+  it("guarda el avance y después sube sus fotos", () => {
+    service.crearHito.and.returnValue(of(hito));
+    service.subirFoto.and.returnValue(of({ id: "a1" }));
+    crear();
+    component.nuevoHito();
+    component.hitoForm.descripcion = "Taller";
+    const fotos = [jpg(), jpg()];
+    component.fotosNuevas = fotos;
+    component.guardarHito();
+    expect(service.subirFoto.calls.allArgs()).toEqual([
+      ["f1", "h1", fotos[0]],
+      ["f1", "h1", fotos[1]],
+    ]);
+    expect(component.dialogoHito).toBeFalse();
+  });
+
+  it("al editar quita solo las fotos descartadas", () => {
+    service.editarHito.and.returnValue(of(hito));
+    service.quitarFoto.and.returnValue(of(undefined));
+    crear();
+    component.editarHito({ ...hito, fotos: ["a1", "a2"] });
+    component.fotosActuales = ["a2"];
+    component.guardarHito();
+    expect(service.quitarFoto).toHaveBeenCalledOnceWith("f1", "h1", "a1");
+    expect(service.subirFoto).not.toHaveBeenCalled();
+  });
+
+  it("si falla una foto, el reintento no duplica el avance ni las ya subidas", () => {
+    service.crearHito.and.returnValue(of(hito));
+    service.editarHito.and.returnValue(of(hito));
+    service.subirFoto.and.returnValues(
+      of({ id: "a1" }),
+      throwError(() => new Error("caído")),
+      of({ id: "a2" }),
+    );
+    crear();
+    component.nuevoHito();
+    component.hitoForm.descripcion = "Taller";
+    const fotos = [jpg(), jpg()];
+    component.fotosNuevas = fotos;
+    component.guardarHito();
+    expect(component.dialogoHito).toBeTrue();
+    expect(component.fotosNuevas).toEqual([fotos[1]]);
+
+    component.guardarHito();
+    expect(service.crearHito).toHaveBeenCalledTimes(1);
+    expect(service.editarHito).toHaveBeenCalledTimes(1);
+    expect(service.subirFoto).toHaveBeenCalledTimes(3);
+    expect(component.dialogoHito).toBeFalse();
+  });
+
+  it("reserva un lugar por cada foto en la línea de tiempo", () => {
+    service.verFoto.and.returnValue(of(new Blob(["x"])));
+    service.listarHitos.and.returnValue(of([{ ...hito, fotos: ["a1", "a2"] }]));
+    const el = crear();
+    expect(el.querySelector(".timeline-fotos")?.children.length).toBe(2);
   });
 });

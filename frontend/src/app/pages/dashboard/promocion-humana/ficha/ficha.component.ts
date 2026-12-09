@@ -13,8 +13,8 @@ import { TagModule } from "primeng/tag";
 import { TextareaModule } from "primeng/textarea";
 import { ToastModule } from "primeng/toast";
 import { MessageService } from "primeng/api";
-import { forkJoin, of } from "rxjs";
-import { catchError } from "rxjs/operators";
+import { concat, forkJoin, Observable, of } from "rxjs";
+import { catchError, last, map, switchMap, tap } from "rxjs/operators";
 
 import {
   HumanPromotionError,
@@ -41,6 +41,8 @@ import {
 import { LoadingStateComponent } from "../../../../shared/components/loading-state.component";
 import { ErrorStateComponent } from "../../../../shared/components/error-state.component";
 import { EmptyStateComponent } from "../../../../shared/components/empty-state.component";
+import { FotoAvanceComponent } from "../../../../shared/components/foto-avance.component";
+import { FotosInputComponent } from "../../../../shared/components/fotos-input.component";
 import { BackLinkComponent } from "../../../../shared/components/back-link.component";
 import {
   ItemLineaTiempo,
@@ -88,6 +90,8 @@ interface HitoForm {
     TextareaModule,
     ToastModule,
     BackLinkComponent,
+    FotoAvanceComponent,
+    FotosInputComponent,
   ],
   providers: [MessageService],
   templateUrl: "./ficha.component.html",
@@ -130,6 +134,12 @@ export class FichaComponent implements OnInit {
   guardandoHito = false;
   intentoGuardarHito = false;
   hitoForm: HitoForm = this.hitoFormVacio();
+  /** Fotos que tiene el avance y se conservan al guardar. */
+  fotosActuales: string[] = [];
+  /** Fotos elegidas, todavía sin subir. */
+  fotosNuevas: File[] = [];
+  /** Fotos que el avance tiene guardadas en el servidor. */
+  private fotosGuardadas: string[] = [];
   responsables: Opcion[] = [];
 
   // ---- actividad en el centro (solo lectura) ----
@@ -353,6 +363,7 @@ export class FichaComponent implements OnInit {
   nuevoHito() {
     this.hitoEditandoId = null;
     this.hitoForm = this.hitoFormVacio();
+    this.cargarFotos([]);
     this.intentoGuardarHito = false;
     this.dialogoHito = true;
   }
@@ -366,6 +377,7 @@ export class FichaComponent implements OnInit {
       responsableId: h.responsable_id,
       visibleParticipante: h.visible_participante,
     };
+    this.cargarFotos(h.fotos ?? []);
     this.intentoGuardarHito = false;
     this.dialogoHito = true;
   }
@@ -376,7 +388,7 @@ export class FichaComponent implements OnInit {
 
   guardarHito() {
     this.intentoGuardarHito = true;
-    if (!this.ficha || this.faltanCamposHito) return;
+    if (!this.ficha || this.faltanCamposHito || this.guardandoHito) return;
 
     const input: HitoInput = {
       fecha: formatYMD(this.hitoForm.fecha!),
@@ -385,19 +397,29 @@ export class FichaComponent implements OnInit {
       visible_participante: this.hitoForm.visibleParticipante,
     };
     this.guardandoHito = true;
+    const fichaId = this.ficha.id;
+    const esNuevo = !this.hitoEditandoId;
+    let avanceGuardado = false;
     const req$ = this.hitoEditandoId
       ? this.service.editarHito(this.ficha.id, this.hitoEditandoId, input)
       : this.service.crearHito(this.ficha.id, input);
 
-    req$.subscribe({
+    const guardado$ = req$.pipe(
+      tap((hito) => {
+        avanceGuardado = true;
+        // Si falla una foto, reintentar edita este avance en vez de crear otro.
+        this.hitoEditandoId = hito.id;
+      }),
+      switchMap((hito) => this.sincronizarFotos(fichaId, hito.id)),
+    );
+
+    guardado$.subscribe({
       next: () => {
         this.guardandoHito = false;
         this.dialogoHito = false;
         this.toast.add({
           severity: "success",
-          summary: this.hitoEditandoId
-            ? "Avance modificado"
-            : "Avance registrado",
+          summary: esNuevo ? "Avance registrado" : "Avance modificado",
           detail: "La línea de tiempo quedó actualizada.",
         });
         this.cargarHitos();
@@ -406,11 +428,49 @@ export class FichaComponent implements OnInit {
         this.guardandoHito = false;
         this.toast.add({
           severity: "error",
-          summary: "No se pudo guardar el avance",
+          summary: avanceGuardado
+            ? "El avance se guardó, pero falló una foto"
+            : "No se pudo guardar el avance",
           detail: err.message,
         });
+        if (avanceGuardado) this.cargarHitos();
       },
     });
+  }
+
+  private cargarFotos(guardadas: string[]) {
+    this.fotosGuardadas = [...guardadas];
+    this.fotosActuales = [...guardadas];
+    this.fotosNuevas = [];
+  }
+
+  /**
+   * Borra las fotos quitadas y sube las nuevas, de a una. Cada paso terminado sale de
+   * la lista de pendientes, así un reintento sigue desde donde falló.
+   */
+  private sincronizarFotos(fichaId: string, hitoId: string): Observable<void> {
+    const quitar = this.fotosGuardadas
+      .filter((id) => !this.fotosActuales.includes(id))
+      .map((id) =>
+        this.service.quitarFoto(fichaId, hitoId, id).pipe(
+          tap(() => {
+            this.fotosGuardadas = this.fotosGuardadas.filter((f) => f !== id);
+          }),
+        ),
+      );
+    const subir = this.fotosNuevas.map((archivo) =>
+      this.service.subirFoto(fichaId, hitoId, archivo).pipe(
+        tap(({ id }) => {
+          this.fotosNuevas = this.fotosNuevas.filter((f) => f !== archivo);
+          this.fotosGuardadas = [...this.fotosGuardadas, id];
+          this.fotosActuales = [...this.fotosActuales, id];
+        }),
+      ),
+    );
+    return concat(of(null), ...quitar, ...subir).pipe(
+      last(),
+      map(() => undefined),
+    );
   }
 
   private hitoFormVacio(): HitoForm {

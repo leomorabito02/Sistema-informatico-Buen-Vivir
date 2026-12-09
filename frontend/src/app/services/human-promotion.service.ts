@@ -160,6 +160,62 @@ export class HumanPromotionService {
       .pipe(catchError(this.handleError));
   }
 
+  // ---- Fotos de los avances ----------------------------------------------
+  subirFoto(
+    fichaId: string,
+    hitoId: string,
+    archivo: File,
+  ): Observable<{ id: string }> {
+    const body = new FormData();
+    body.append("file", archivo);
+    return this.http
+      .post<{ id: string }>(this.urlFotos(fichaId, hitoId), body, {
+        withCredentials: true,
+      })
+      .pipe(catchError(this.handleError));
+  }
+
+  quitarFoto(
+    fichaId: string,
+    hitoId: string,
+    fotoId: string,
+  ): Observable<void> {
+    return this.http
+      .delete<void>(
+        `${this.urlFotos(fichaId, hitoId)}/${encodeURIComponent(fotoId)}`,
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  verFoto(fichaId: string, hitoId: string, fotoId: string): Observable<Blob> {
+    return this.bajarFoto(
+      `${this.urlFotos(fichaId, hitoId)}/${encodeURIComponent(fotoId)}`,
+    );
+  }
+
+  /** Foto de un avance visible del participante logueado (HU-34). */
+  verMiFoto(hitoId: string, fotoId: string): Observable<Blob> {
+    return this.bajarFoto(
+      `${this.base}/mi-linea-de-tiempo/hitos/${encodeURIComponent(hitoId)}/fotos/${encodeURIComponent(fotoId)}`,
+    );
+  }
+
+  private urlFotos(fichaId: string, hitoId: string): string {
+    return `${this.base}/fichas/${encodeURIComponent(fichaId)}/hitos/${encodeURIComponent(hitoId)}/fotos`;
+  }
+
+  /** Si falla, la miniatura muestra el error: no hace falta el aviso global. */
+  private bajarFoto(url: string): Observable<Blob> {
+    return this.http
+      .get(url, {
+        responseType: "blob",
+        withCredentials: true,
+        headers: { [SKIP_GLOBAL_ERROR_HEADER]: "true" },
+      })
+      .pipe(catchError(this.handleError));
+  }
+
   /** Actividad en el centro del participante de la ficha (HU-33). */
   listarActividad(fichaId: string): Observable<EntradaActividad[]> {
     return this.http

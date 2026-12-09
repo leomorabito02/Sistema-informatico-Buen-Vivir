@@ -131,6 +131,7 @@ func (s *hitoService) Update(ctx context.Context, fichaID, hitoID string, input 
 		Descripcion:         encDescripcion,
 		ResponsableID:       responsable,
 		VisibleParticipante: visible,
+		Fotos:               current.Fotos,
 	}); err != nil {
 		return nil, err
 	}
@@ -142,6 +143,7 @@ func (s *hitoService) Update(ctx context.Context, fichaID, hitoID string, input 
 		Descripcion:         descripcion,
 		ResponsableID:       responsable,
 		VisibleParticipante: visible,
+		Fotos:               current.Fotos,
 	}, nil
 }
 
@@ -168,6 +170,7 @@ func (s *hitoService) ListByFicha(ctx context.Context, fichaID string) ([]models
 			Descripcion:         descripcion,
 			ResponsableID:       doc.ResponsableID,
 			VisibleParticipante: doc.VisibleParticipante,
+			Fotos:               doc.Fotos,
 		})
 	}
 

@@ -1865,6 +1865,7 @@ jobs:
             FIRESTORE_DATABASE=${{ secrets.FIRESTORE_DATABASE || vars.FIRESTORE_DATABASE || '(default)' }}
             CORS_ALLOWED_ORIGINS=${{ env.CORS_ALLOWED_ORIGINS_ESCAPED }}
             ENCRYPTION_KEY_SECRET=${{ vars.HUMAN_PROMOTION_ENCRYPTION_KEY_SECRET }}
+            ENTREGAS_BUCKET=${{ secrets.ENTREGAS_BUCKET || vars.ENTREGAS_BUCKET || 'ceibuenvivir-bucket' }}
             AUTH_SERVICE_URL=${{ needs.cd-auth.outputs.service_url }}
             AUTH_SERVICE_GRPC_TARGET=${{ needs.cd-auth.outputs.service_url }}
             EDUCATION_SERVICE_URL=${{ needs.cd-education.outputs.service_url }}

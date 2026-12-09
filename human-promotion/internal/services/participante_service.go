@@ -143,7 +143,7 @@ func (s *participanteService) hitosVisibles(ctx context.Context, participanteID 
 		if err != nil {
 			return nil, fmt.Errorf("error descifrando el hito %s: %w", id, err)
 		}
-		out = append(out, models.HitoParticipante{ID: id, Fecha: doc.Fecha, Descripcion: descripcion})
+		out = append(out, models.HitoParticipante{ID: id, Fecha: doc.Fecha, Descripcion: descripcion, Fotos: doc.Fotos})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Fecha != out[j].Fecha {

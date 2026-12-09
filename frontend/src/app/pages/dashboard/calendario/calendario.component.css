@@ -1,0 +1,278 @@
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.grupo {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.periodo {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+
+.vista {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.vista.activa {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.cabecera-mes,
+.mes {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.cabecera-mes span {
+  padding: 0.25rem;
+  text-align: center;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.dia {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.35rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.mes .dia {
+  min-height: 6.5rem;
+}
+
+.dia.fuera {
+  background: transparent;
+}
+
+.dia.hoy {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft-strong);
+}
+
+.numero,
+.mas,
+.evento {
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.numero {
+  align-self: flex-start;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border-radius: 999px;
+  text-align: center;
+}
+
+.fuera .numero {
+  color: var(--color-text-muted);
+}
+
+.hoy .numero {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+}
+
+.mas {
+  padding: 0 0.35rem;
+  color: var(--color-link);
+}
+
+.evento {
+  display: flex;
+  gap: 0.35rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.2rem 0.4rem;
+  border-left: 3px solid var(--color-primary);
+  border-radius: 0.25rem;
+  background: var(--color-primary-soft);
+}
+
+.evento:hover {
+  background: var(--color-primary-soft-strong);
+}
+
+.dia.hoy .evento {
+  background: var(--color-surface);
+}
+
+.hora {
+  font-weight: 600;
+}
+
+.mes .nombre {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lista {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.lista.semana {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.lista .dia {
+  min-height: 12rem;
+  padding: 0.75rem;
+}
+
+.lista h3 {
+  margin: 0 0 0.25rem;
+  font-size: var(--font-size-sm);
+}
+
+.semana .evento {
+  flex-direction: column;
+  gap: 0;
+  overflow-wrap: anywhere;
+}
+
+.vacio {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.detalle {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+
+.detalle dt {
+  font-weight: 600;
+}
+
+.detalle dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.detalle ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.descripcion {
+  white-space: pre-line;
+}
+
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding-top: 0.75rem;
+}
+
+.campo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.campo label {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+}
+
+.fila .campo {
+  flex-basis: 13rem;
+}
+
+.err {
+  color: var(--color-danger);
+}
+
+.rol {
+  margin-left: 0.35rem;
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 768px) {
+  .periodo {
+    order: -1;
+    width: 100%;
+  }
+
+  .lista.semana {
+    grid-template-columns: 1fr;
+  }
+
+  .lista .dia {
+    min-height: 0;
+  }
+
+  .mes .dia {
+    min-height: 4rem;
+    padding: 0.15rem;
+  }
+
+  .mes .hora {
+    display: none;
+  }
+
+  .mes .evento {
+    padding: 0.1rem 0.2rem;
+    font-size: var(--font-size-xs, 0.75rem);
+  }
+
+  .mes .mas {
+    padding: 0;
+    font-size: var(--font-size-xs, 0.75rem);
+  }
+}

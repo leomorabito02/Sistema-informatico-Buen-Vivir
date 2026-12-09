@@ -237,3 +237,16 @@
     grid-column: auto;
   }
 }
+
+.timeline-fotos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+/* Reserva el lugar de la miniatura hasta que entra en pantalla. */
+.timeline-foto-espera {
+  width: 96px;
+  height: 96px;
+}
