@@ -35,6 +35,14 @@ func TestUserController_Approval_Rejected(t *testing.T) {
 	w = httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest("PATCH", "/users/usr-1/approval", strings.NewReader(`{"approval_status":"quizas"}`)))
 	assert.Equal(t, http.StatusBadRequest, w.Code)
+
+	// Fail-closed: PATCH without valid explicit approval_status must never default to ApproveUser.
+	for _, body := range []string{"", "{}", "{invalid json"} {
+		w = httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("PATCH", "/users/usr-1/approval", strings.NewReader(body)))
+		assert.Equal(t, http.StatusBadRequest, w.Code, "body=%q", body)
+	}
+	mockSvc.AssertNotCalled(t, "ApproveUser", mock.Anything, mock.Anything)
 }
 
 // HU-02: la cuenta bloqueada responde 423 con code ACCOUNT_LOCKED.

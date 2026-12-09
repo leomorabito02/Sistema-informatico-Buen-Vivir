@@ -21,20 +21,23 @@ type MockUserService struct {
 	mock.Mock
 }
 
-func (m *MockUserService) CreateUser(ctx context.Context, req *dto.CreateUserRequest) (*dto.UserResponse, error) {
-	args := m.Called(ctx, req)
+func (m *MockUserService) userResponseResult(args mock.Arguments) (*dto.UserResponse, error) {
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
 	return args.Get(0).(*dto.UserResponse), args.Error(1)
 }
 
+func (m *MockUserService) CreateUser(ctx context.Context, req *dto.CreateUserRequest) (*dto.UserResponse, error) {
+	return m.userResponseResult(m.Called(ctx, req))
+}
+
 func (m *MockUserService) GetUserByID(ctx context.Context, id string) (*dto.UserResponse, error) {
-	args := m.Called(ctx, id)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).(*dto.UserResponse), args.Error(1)
+	return m.userResponseResult(m.Called(ctx, id))
+}
+
+func (m *MockUserService) GetUserContactByID(ctx context.Context, id string) (*dto.UserResponse, error) {
+	return m.userResponseResult(m.Called(ctx, id))
 }
 
 func (m *MockUserService) GetParticipantsHistory(ctx context.Context) ([]dto.ParticipantHistoryResponse, error) {
@@ -62,11 +65,7 @@ func (m *MockUserService) GetAllUsers(ctx context.Context) ([]dto.UserResponse, 
 }
 
 func (m *MockUserService) UpdateUser(ctx context.Context, id string, req *dto.UpdateUserRequest) (*dto.UserResponse, error) {
-	args := m.Called(ctx, id, req)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).(*dto.UserResponse), args.Error(1)
+	return m.userResponseResult(m.Called(ctx, id, req))
 }
 
 func (m *MockUserService) DeleteUser(ctx context.Context, id string) error {
@@ -75,17 +74,11 @@ func (m *MockUserService) DeleteUser(ctx context.Context, id string) error {
 }
 
 func (m *MockUserService) RejectUser(ctx context.Context, id string) (*dto.UserResponse, error) {
-	args := m.Called(ctx, id)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).(*dto.UserResponse), args.Error(1)
+	return m.userResponseResult(m.Called(ctx, id))
 }
 
 func (m *MockUserService) ApproveUser(ctx context.Context, id string) (*dto.UserResponse, error) {
-	args := m.Called(ctx, id)
-	resp, _ := args.Get(0).(*dto.UserResponse)
-	return resp, args.Error(1)
+	return m.userResponseResult(m.Called(ctx, id))
 }
 
 func (m *MockUserService) GetCampaignEligibleUsers(ctx context.Context) ([]repositories.CampaignEligibleUser, error) {

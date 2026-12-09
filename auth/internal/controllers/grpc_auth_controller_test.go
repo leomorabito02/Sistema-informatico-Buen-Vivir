@@ -157,7 +157,7 @@ func TestGrpcGetUserContact_Success(t *testing.T) {
 	userSvc := new(MockUserService)
 	ctrl := controllers.NewGrpcAuthController(nil, nil, userSvc, nil)
 
-	userSvc.On("GetUserByID", mock.MatchedBy(func(ctx context.Context) bool {
+	userSvc.On("GetUserContactByID", mock.MatchedBy(func(ctx context.Context) bool {
 		role, _ := ctx.Value(middlewares.RoleIDKey).(string)
 		return role == "role_dev"
 	}), "usr-123").Return(&dto.UserResponse{
@@ -182,7 +182,7 @@ func TestGrpcGetUserContact_NotFound(t *testing.T) {
 	userSvc := new(MockUserService)
 	ctrl := controllers.NewGrpcAuthController(nil, nil, userSvc, nil)
 
-	userSvc.On("GetUserByID", mock.Anything, "usr-404").Return(nil, errors.New("user not found"))
+	userSvc.On("GetUserContactByID", mock.Anything, "usr-404").Return(nil, errors.New("user not found"))
 
 	_, err := ctrl.GetUserContact(context.Background(), &authpb.GetUserContactRequest{UserId: "usr-404"})
 	assert.Error(t, err)

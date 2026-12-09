@@ -275,19 +275,20 @@ func buildRoleCases(cfg probeConfig) []caso {
 	addIfConfigured(&casos, cfg.gw, caso{Grupo: "roles", Nombre: "voluntario -> dashboard (solo admin)", Metodo: "GET", URL: "/api/v1/dashboard/resumen", Espera: []int{401, 403}, token: tok("role_volunteer")})
 	addIfConfigured(&casos, cfg.rx, caso{Grupo: "roles", Nombre: "participante -> listado global rxresume (solo admin/voluntario)", Metodo: "GET", URL: "/api/v1/rxresume/participants", Espera: []int{403}, token: tok("role_participant")})
 	addIfConfigured(&casos, cfg.auth, caso{Grupo: "roles", Nombre: "participante -> listado de usuarios auth (solo admin)", Metodo: "GET", URL: pathAuthUsers, Espera: []int{403}, token: tok("role_participant")})
+	addIfConfigured(&casos, cfg.auth, caso{Grupo: "roles", Nombre: "participante -> aprobar cuenta auth (solo admin/voluntario)", Metodo: "PATCH", URL: pathAuthUsers + "/audit-inexistente/approval", Espera: []int{403}, token: tok("role_participant"), body: `{"approval_status":"approved"}`})
+	addIfConfigured(&casos, cfg.auth, caso{Grupo: "entradas", Nombre: "admin -> PATCH /approval sin approval_status (fail-closed)", Metodo: "PATCH", URL: pathAuthUsers + "/audit-inexistente/approval", Espera: []int{400}, token: tok("role_admin"), body: "{}"})
 
 	return casos
 }
 
-func runCase(cli *http.Client, c *caso) {
+func buildProbeRequest(c *caso) (*http.Request, error) {
 	var body io.Reader
 	if c.body != "" {
 		body = strings.NewReader(c.body)
 	}
 	req, err := http.NewRequest(c.Metodo, c.URL, body)
 	if err != nil {
-		c.Resultado, c.Nota = "ERROR", err.Error()
-		return
+		return nil, err
 	}
 	if c.body != "" {
 		req.Header.Set("Content-Type", "application/json")
@@ -301,33 +302,34 @@ func runCase(cli *http.Client, c *caso) {
 	for k, v := range c.headers {
 		req.Header.Set(k, v)
 	}
-	res, err := cli.Do(req)
-	if err != nil {
-		c.Resultado, c.Nota = "ERROR", err.Error()
-		return
-	}
-	_, _ = io.Copy(io.Discard, res.Body)
-	_ = res.Body.Close()
+	return req, nil
+}
 
+func checkExpectedHeaders(c *caso, res *http.Response) {
+	for k, expected := range c.expectHeader {
+		actual := res.Header.Get(k)
+		if actual == "" {
+			actual = res.Trailer.Get(k)
+		}
+		if actual != expected {
+			c.Resultado = "FALLA"
+			c.Nota = fmt.Sprintf("cabecera %s esperaba %q, obtuvo %q", k, expected, actual)
+			return
+		}
+	}
+}
+
+func evaluateProbeResponse(c *caso, res *http.Response) {
 	c.Obtuvo = res.StatusCode
 	c.Resultado = "FALLA"
 	for _, e := range c.Espera {
 		if e == res.StatusCode {
 			c.Resultado = "OK"
+			break
 		}
 	}
 	if c.Resultado == "OK" {
-		for k, expected := range c.expectHeader {
-			actual := res.Header.Get(k)
-			if actual == "" {
-				actual = res.Trailer.Get(k)
-			}
-			if actual != expected {
-				c.Resultado = "FALLA"
-				c.Nota = fmt.Sprintf("cabecera %s esperaba %q, obtuvo %q", k, expected, actual)
-				break
-			}
-		}
+		checkExpectedHeaders(c, res)
 	}
 	if c.checkCORS {
 		acao := res.Header.Get("Access-Control-Allow-Origin")
@@ -337,6 +339,23 @@ func runCase(cli *http.Client, c *caso) {
 			c.Nota = "sin Access-Control-Allow-Origin para el origen no permitido"
 		}
 	}
+}
+
+func runCase(cli *http.Client, c *caso) {
+	req, err := buildProbeRequest(c)
+	if err != nil {
+		c.Resultado, c.Nota = "ERROR", err.Error()
+		return
+	}
+	res, err := cli.Do(req)
+	if err != nil {
+		c.Resultado, c.Nota = "ERROR", err.Error()
+		return
+	}
+	_, _ = io.Copy(io.Discard, res.Body)
+	_ = res.Body.Close()
+
+	evaluateProbeResponse(c, res)
 	if len(c.URL) > 140 {
 		c.URL = c.URL[:140] + "…"
 	}

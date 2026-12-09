@@ -98,7 +98,7 @@ func TestGrpcHTTPBridge_Routes(t *testing.T) {
 		r.ServeHTTP(wVer, reqVer)
 		assert.Equal(t, http.StatusOK, wVer.Code)
 
-		userSvc.On("GetUserByID", mock.Anything, "u-1").Return(&dto.UserResponse{
+		userSvc.On("GetUserContactByID", mock.Anything, "u-1").Return(&dto.UserResponse{
 			UserID: "u-1", Email: "a@b.c", FirstName: "A", LastName: "B", IsEmailVerified: true,
 		}, nil).Once()
 		reqContact := httptest.NewRequest(http.MethodGet, "/users/u-1/contact", nil)

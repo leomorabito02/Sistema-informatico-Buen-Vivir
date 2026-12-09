@@ -20,6 +20,7 @@ import (
 type UserService interface {
 	CreateUser(ctx context.Context, req *dto.CreateUserRequest) (*dto.UserResponse, error)
 	GetUserByID(ctx context.Context, id string) (*dto.UserResponse, error)
+	GetUserContactByID(ctx context.Context, id string) (*dto.UserResponse, error)
 	GetAllUsers(ctx context.Context) ([]dto.UserResponse, error)
 	UpdateUser(ctx context.Context, id string, req *dto.UpdateUserRequest) (*dto.UserResponse, error)
 	DeleteUser(ctx context.Context, id string) error
@@ -158,6 +159,23 @@ func (s *userService) GetUserByID(ctx context.Context, id string) (*dto.UserResp
 	}
 
 	return dto.ToUserResponse(user), nil
+}
+
+// GetUserContactByID resolves contact details for internal notification delivery,
+// falling back to soft-deleted rejected accounts so rejection emails can be delivered.
+func (s *userService) GetUserContactByID(ctx context.Context, id string) (*dto.UserResponse, error) {
+	if !isAdminRequest(ctx) {
+		return nil, errors.New("forbidden: access denied to user contact")
+	}
+	user, err := s.userRepo.FindByID(ctx, id)
+	if err == nil {
+		return dto.ToUserResponse(user), nil
+	}
+	rejected, rejErr := s.userRepo.FindRejectedByID(ctx, id)
+	if rejErr != nil {
+		return nil, err
+	}
+	return dto.ToUserResponse(rejected), nil
 }
 
 func (s *userService) GetAllUsers(ctx context.Context) ([]dto.UserResponse, error) {
@@ -317,11 +335,58 @@ func (s *userService) GetActiveStaffCounts(ctx context.Context) (*dto.ActiveStaf
 }
 
 func (s *userService) ApproveUser(ctx context.Context, id string) (*dto.UserResponse, error) {
-	return s.setApproval(ctx, id, "approved", "cuenta_aprobada")
+	return s.setApproval(ctx, id, approvalStatusApproved, "cuenta_aprobada")
 }
 
+// RejectUser atomically rejects a pending account, soft-deletes the user and its role profiles, and enqueues the rejection email.
 func (s *userService) RejectUser(ctx context.Context, id string) (*dto.UserResponse, error) {
-	return s.setApproval(ctx, id, "rejected", "cuenta_rechazada")
+	user, err := s.userRepo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	if !canApprove(ctx, user.RoleID) {
+		return nil, errors.New("forbidden: access denied to approve accounts with this role")
+	}
+
+	table := roleTableFromID(user.RoleID)
+	if table == "" {
+		return nil, errors.New("rol no compatible para aprobación")
+	}
+
+	approverID, _ := ctx.Value(middlewares.UserIDKey).(string)
+	now := time.Now()
+	updateData := map[string]any{
+		"approval_status": approvalStatusRejected,
+		"approval_date":   &now,
+	}
+	if approverID != "" {
+		updateData["approved_by"] = approverID
+	}
+
+	if err := s.userRepo.RejectAndDelete(ctx, user.UserID, table, updateData); err != nil {
+		if errors.Is(err, repositories.ErrUserNotPending) {
+			return nil, fmt.Errorf("%w: %s", ErrValidacion, err.Error())
+		}
+		return nil, fmt.Errorf("error al rechazar y eliminar el usuario: %w", err)
+	}
+
+	user.RoleApprovalStatus = approvalStatusRejected
+
+	if s.producer != nil {
+		if err := s.producer.EmailSolicitado(ctx, "rej-"+user.UserID, user.UserID, "cuenta_rechazada"); err != nil {
+			slog.Error("user_service: failed to enqueue rejection email", "user_id", user.UserID, "error", err)
+		}
+		if user.RoleID == "role_participant" {
+			if err := s.producer.ParticipanteEliminado(ctx, user.UserID, user.UserID); err != nil {
+				slog.Error("user_service: failed to enqueue participant deleted event", "user_id", user.UserID, "error", err)
+			}
+		}
+	}
+
+	NewKVSyncService(s.userRepo).SyncImpactStatsAsync()
+
+	return dto.ToUserResponse(user), nil
 }
 
 // setApproval cambia approval_status en la tabla del rol y pide el email

@@ -49,6 +49,10 @@ func (m *MockUserRepository) FindByID(ctx context.Context, id string) (*models.U
 	return m.mockUserReturn(m.Called(ctx, id))
 }
 
+func (m *MockUserRepository) FindRejectedByID(ctx context.Context, id string) (*models.User, error) {
+	return m.mockUserReturn(m.Called(ctx, id))
+}
+
 func (m *MockUserRepository) FindByEmail(ctx context.Context, email string) (*models.User, error) {
 	return m.mockUserReturn(m.Called(ctx, email))
 }
@@ -75,6 +79,10 @@ func (m *MockUserRepository) Update(ctx context.Context, user *models.User) erro
 
 func (m *MockUserRepository) Delete(ctx context.Context, id string) error {
 	return m.Called(ctx, id).Error(0)
+}
+
+func (m *MockUserRepository) RejectAndDelete(ctx context.Context, id, roleTable string, approvalUpdate map[string]any) error {
+	return m.Called(ctx, id, roleTable, approvalUpdate).Error(0)
 }
 
 func (m *MockUserRepository) LinkGoogleAccountByEmail(ctx context.Context, email, googleAuthID string) error {
@@ -726,4 +734,180 @@ func TestUserService_CreateUser_ParticipantRequiredFields(t *testing.T) {
 
 func (m *MockUserRepository) CountActiveStaff(ctx context.Context) (int64, int64, int64, error) {
 	return 0, 0, 0, nil
+}
+
+func TestUserService_RejectUser(t *testing.T) {
+	ctxAdmin := context.WithValue(context.WithValue(context.Background(), middlewares.RoleIDKey, "role_admin"), middlewares.UserIDKey, "admin-1")
+	ctxVol := context.WithValue(context.WithValue(context.Background(), middlewares.RoleIDKey, "role_volunteer"), middlewares.UserIDKey, "vol-1")
+
+	t.Run("Admin rejects pending volunteer and soft-deletes account", func(t *testing.T) {
+		// Arrange
+		mockRepo := new(MockUserRepository)
+		producer := &mockUsuariosProducer{}
+		svc := services.NewUserService(mockRepo, producer)
+		pendingVol := &models.User{UserID: "usr-vol-1", RoleID: "role_volunteer", Email: "vol@test.com"}
+
+		mockRepo.On("FindByID", ctxAdmin, "usr-vol-1").Return(pendingVol, nil)
+		mockRepo.On("RejectAndDelete", ctxAdmin, "usr-vol-1", "volunteers", mock.MatchedBy(func(data map[string]any) bool {
+			return data["approval_status"] == "rejected" && data["approved_by"] == "admin-1"
+		})).Return(nil)
+		mockRepo.On("CountActiveParticipants", mock.Anything).Maybe().Return(int64(0), nil)
+		mockRepo.On("CountVolunteers", mock.Anything).Maybe().Return(int64(0), nil)
+
+		// Act
+		res, err := svc.RejectUser(ctxAdmin, "usr-vol-1")
+
+		// Assert
+		require.NoError(t, err)
+		require.NotNil(t, res)
+		assert.Equal(t, "rejected", res.RoleApprovalStatus)
+		require.Len(t, producer.emailSolicitadoCalls, 1)
+		assert.Equal(t, "cuenta_rechazada", producer.emailSolicitadoCalls[0].Tipo)
+		assert.Equal(t, "rej-usr-vol-1", producer.emailSolicitadoCalls[0].RequestID)
+		assert.Empty(t, producer.participanteEliminadoCalls)
+		mockRepo.AssertExpectations(t)
+	})
+
+	t.Run("Volunteer rejects pending participant and emits ParticipanteEliminado", func(t *testing.T) {
+		// Arrange
+		mockRepo := new(MockUserRepository)
+		producer := &mockUsuariosProducer{}
+		svc := services.NewUserService(mockRepo, producer)
+		pendingPart := &models.User{UserID: "usr-part-1", RoleID: "role_participant", Email: "part@gmail.com"}
+
+		mockRepo.On("FindByID", ctxVol, "usr-part-1").Return(pendingPart, nil)
+		mockRepo.On("RejectAndDelete", ctxVol, "usr-part-1", "participants", mock.MatchedBy(func(data map[string]any) bool {
+			return data["approval_status"] == "rejected" && data["approved_by"] == "vol-1"
+		})).Return(nil)
+		mockRepo.On("CountActiveParticipants", mock.Anything).Maybe().Return(int64(0), nil)
+		mockRepo.On("CountVolunteers", mock.Anything).Maybe().Return(int64(0), nil)
+
+		// Act
+		res, err := svc.RejectUser(ctxVol, "usr-part-1")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, "rejected", res.RoleApprovalStatus)
+		require.Len(t, producer.emailSolicitadoCalls, 1)
+		assert.Equal(t, "cuenta_rechazada", producer.emailSolicitadoCalls[0].Tipo)
+		assert.Equal(t, []string{"usr-part-1"}, producer.participanteEliminadoCalls)
+		mockRepo.AssertExpectations(t)
+	})
+
+	t.Run("Rejecting non-pending account returns validation error and sends no email", func(t *testing.T) {
+		// Arrange
+		mockRepo := new(MockUserRepository)
+		producer := &mockUsuariosProducer{}
+		svc := services.NewUserService(mockRepo, producer)
+		approvedUser := &models.User{UserID: "usr-ok", RoleID: "role_company"}
+
+		mockRepo.On("FindByID", ctxAdmin, "usr-ok").Return(approvedUser, nil)
+		mockRepo.On("RejectAndDelete", ctxAdmin, "usr-ok", "companies", mock.Anything).Return(repositories.ErrUserNotPending)
+
+		// Act
+		res, err := svc.RejectUser(ctxAdmin, "usr-ok")
+
+		// Assert
+		assert.Nil(t, res)
+		assert.ErrorIs(t, err, services.ErrValidacion)
+		assert.Empty(t, producer.emailSolicitadoCalls)
+	})
+
+	t.Run("Volunteer cannot reject non-participant", func(t *testing.T) {
+		// Arrange
+		mockRepo := new(MockUserRepository)
+		svc := services.NewUserService(mockRepo)
+		teacher := &models.User{UserID: "usr-teach", RoleID: "role_teacher"}
+		mockRepo.On("FindByID", ctxVol, "usr-teach").Return(teacher, nil)
+
+		// Act
+		res, err := svc.RejectUser(ctxVol, "usr-teach")
+
+		// Assert
+		assert.Nil(t, res)
+		assert.ErrorContains(t, err, "forbidden")
+		mockRepo.AssertNotCalled(t, "RejectAndDelete", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+	})
+
+	t.Run("Admin account role is not compatible for rejection", func(t *testing.T) {
+		// Arrange
+		mockRepo := new(MockUserRepository)
+		svc := services.NewUserService(mockRepo)
+		adminUser := &models.User{UserID: "usr-adm", RoleID: "role_admin"}
+		mockRepo.On("FindByID", ctxAdmin, "usr-adm").Return(adminUser, nil)
+
+		// Act
+		res, err := svc.RejectUser(ctxAdmin, "usr-adm")
+
+		// Assert
+		assert.Nil(t, res)
+		assert.ErrorContains(t, err, "rol no compatible")
+		mockRepo.AssertNotCalled(t, "RejectAndDelete", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+	})
+}
+
+func TestUserService_GetUserContactByID(t *testing.T) {
+	ctxDev := context.WithValue(context.Background(), middlewares.RoleIDKey, "role_dev")
+
+	t.Run("Returns active user directly", func(t *testing.T) {
+		// Arrange
+		mockRepo := new(MockUserRepository)
+		svc := services.NewUserService(mockRepo)
+		mockRepo.On("FindByID", ctxDev, "usr-1").Return(&models.User{UserID: "usr-1", Email: "active@test.com"}, nil)
+
+		// Act
+		res, err := svc.GetUserContactByID(ctxDev, "usr-1")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, "active@test.com", res.Email)
+		mockRepo.AssertNotCalled(t, "FindRejectedByID", mock.Anything, mock.Anything)
+	})
+
+	t.Run("Falls back to soft-deleted rejected user", func(t *testing.T) {
+		// Arrange
+		mockRepo := new(MockUserRepository)
+		svc := services.NewUserService(mockRepo)
+		mockRepo.On("FindByID", ctxDev, "usr-rej").Return(nil, errors.New("usuario no encontrado"))
+		mockRepo.On("FindRejectedByID", ctxDev, "usr-rej").Return(&models.User{UserID: "usr-rej", Email: "rej@test.com", FirstName: "Ana"}, nil)
+
+		// Act
+		res, err := svc.GetUserContactByID(ctxDev, "usr-rej")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, "rej@test.com", res.Email)
+		assert.Equal(t, "Ana", res.FirstName)
+		mockRepo.AssertExpectations(t)
+	})
+
+	t.Run("Returns error when neither active nor rejected user exists", func(t *testing.T) {
+		// Arrange
+		mockRepo := new(MockUserRepository)
+		svc := services.NewUserService(mockRepo)
+		mockRepo.On("FindByID", ctxDev, "usr-del").Return(nil, errors.New("usuario no encontrado"))
+		mockRepo.On("FindRejectedByID", ctxDev, "usr-del").Return(nil, errors.New("usuario no encontrado"))
+
+		// Act
+		res, err := svc.GetUserContactByID(ctxDev, "usr-del")
+
+		// Assert
+		assert.Nil(t, res)
+		assert.Error(t, err)
+	})
+
+	t.Run("Forbids non-admin caller", func(t *testing.T) {
+		// Arrange
+		mockRepo := new(MockUserRepository)
+		svc := services.NewUserService(mockRepo)
+		ctxPart := context.WithValue(context.Background(), middlewares.RoleIDKey, "role_participant")
+
+		// Act
+		res, err := svc.GetUserContactByID(ctxPart, "usr-1")
+
+		// Assert
+		assert.Nil(t, res)
+		assert.ErrorContains(t, err, "forbidden")
+		mockRepo.AssertNotCalled(t, "FindByID", mock.Anything, mock.Anything)
+	})
 }
