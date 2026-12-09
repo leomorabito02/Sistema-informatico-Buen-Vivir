@@ -31,6 +31,8 @@ func main() {
 		&models.NotificationRecipient{},
 		&models.NotificationPreference{},
 		&models.ProcessedEvent{},
+		&models.CalendarEvent{},
+		&models.CalendarEventRecipient{},
 	)
 	if err != nil {
 		slog.Error("AutoMigrate failed", "error", err)

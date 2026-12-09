@@ -52,6 +52,8 @@ func InitDatabase(dsn string) (*gorm.DB, error) {
 		&models.NotificationRecipient{},
 		&models.NotificationPreference{},
 		&models.ProcessedEvent{},
+		&models.CalendarEvent{},
+		&models.CalendarEventRecipient{},
 	); err != nil {
 		slog.Warn("Failed to auto-migrate notifications models", "error", err)
 	}

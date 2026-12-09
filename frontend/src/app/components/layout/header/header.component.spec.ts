@@ -134,9 +134,13 @@ describe("HeaderComponent", () => {
       }
     });
 
-    it("la empresa solo ve opciones laborales y de contacto, no cursos", () => {
+    it("la empresa solo ve opciones laborales, calendario y contacto, no cursos", () => {
       const rutas = routesOf(NAV_BY_ROLE["role_company"]);
-      expect(rutas).toEqual(["/dashboard/ofertas", "/contacto"]);
+      expect(rutas).toEqual([
+        "/dashboard/ofertas",
+        "/dashboard/calendario",
+        "/contacto",
+      ]);
     });
 
     it("el docente no tiene ofertas laborales ni campañas", () => {
@@ -151,6 +155,14 @@ describe("HeaderComponent", () => {
     it("el docente externo solo ve Mis contenidos (HU-23)", () => {
       create({ role_id: "role_teacher", is_external: true });
       expect(routesOf(component.items)).toEqual(["/dashboard/mis-contenidos"]);
+    });
+
+    it("todos los roles tienen el calendario (HU-63)", () => {
+      for (const [role, items] of Object.entries(NAV_BY_ROLE)) {
+        expect(routesOf(items))
+          .withContext(role)
+          .toContain("/dashboard/calendario");
+      }
     });
 
     it("el docente interno sigue viendo sus cursos", () => {

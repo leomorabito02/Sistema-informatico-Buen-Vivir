@@ -146,6 +146,7 @@ func main() {
 	tokenValidatorController := controllers.NewTokenValidatorController(jwtService)
 	auditController := controllers.NewAuditController(auditRepo)
 	participantDirectoryService := services.NewParticipantDirectoryService(participantDirectoryRepo)
+	invitadoController := controllers.NewInvitadoController(repositories.NewInvitadoRepository(db, cipher))
 	directoryController := controllers.NewDirectoryController(participantDirectoryService)
 	grpcAuthController := controllers.NewGrpcAuthController(participantService, companyService, userService, participantDirectoryService, deviceRepo)
 	grpcAuthController.SetLinkIssuers(verificationService, passwordRecoveryService, twofaService)
@@ -221,6 +222,9 @@ func main() {
 					Get("/participants/history", userController.GetParticipantsHistory)
 				r.With(middlewares.RequireRole("role_admin", "role_dev")).
 					Get("/active-counts", userController.GetActiveStaffCounts)
+				// Calendario (HU-64): buscador de invitados.
+				r.With(middlewares.RequireRole("role_admin", "role_dev", "role_volunteer", "role_teacher")).
+					Get("/invitables", invitadoController.Buscar)
 				r.Post("/me/devices", deviceController.RegisterDevice)
 				r.With(middlewares.RequireRole("role_admin", "role_dev", "role_volunteer")).
 					Post("/{id}/approve", userController.ApproveUser)

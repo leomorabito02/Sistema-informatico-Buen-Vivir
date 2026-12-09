@@ -47,6 +47,8 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		writeErrorJSON(w, http.StatusNotFound, "recurso no encontrado")
 	case errors.Is(err, repositories.ErrAlreadyExists):
 		writeErrorJSON(w, http.StatusConflict, "El participante ya tiene una ficha de proceso personal")
+	case errors.Is(err, services.ErrFotosNoDisponibles):
+		writeErrorJSON(w, http.StatusServiceUnavailable, err.Error())
 	default:
 		slog.Error("error interno",
 			slog.String("method", r.Method),

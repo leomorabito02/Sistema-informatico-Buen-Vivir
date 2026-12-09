@@ -463,6 +463,7 @@ var standardCategories = []models.NotificationCategory{
 	models.CategoryLabor,
 	models.CategoryCampaigns,
 	models.CategoryHumanPromotion,
+	models.CategoryCalendar,
 	models.CategorySystem,
 }
 
@@ -689,7 +690,7 @@ func (s *notificationService) PatchPreference(ctx context.Context, userID string
 func parseCategory(category string) (models.NotificationCategory, error) {
 	cat := models.NotificationCategory(strings.TrimSpace(category))
 	switch cat {
-	case models.CategorySecurity, models.CategoryEducation, models.CategoryLabor, models.CategoryCampaigns, models.CategoryHumanPromotion, models.CategorySystem:
+	case models.CategorySecurity, models.CategoryEducation, models.CategoryLabor, models.CategoryCampaigns, models.CategoryHumanPromotion, models.CategoryCalendar, models.CategorySystem:
 		return cat, nil
 	default:
 		return "", fmt.Errorf("invalid notification category: %s", category)

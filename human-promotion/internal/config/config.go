@@ -36,6 +36,10 @@ type Config struct {
 	EducationServiceURL        string
 	EducationServiceGRPCTarget string
 
+	// FotosBucket es el bucket privado de las fotos de los avances (ENTREGAS_BUCKET, el
+	// mismo de Educación). Opcional: vacío, el servicio funciona sin fotos.
+	FotosBucket string
+
 	// Events es la mensajería asíncrona con Pub/Sub (ver
 	// docs/eventos/README.md). Desactivada si falta PUBSUB_PROJECT_ID.
 	Events EventsConfig
@@ -102,6 +106,7 @@ func LoadConfig() *Config {
 		EducationServiceURL:        strings.TrimSpace(os.Getenv("EDUCATION_SERVICE_URL")),
 		EducationServiceGRPCTarget: strings.TrimSpace(os.Getenv("EDUCATION_SERVICE_GRPC_TARGET")),
 		UpstreamIDToken:            strings.EqualFold(strings.TrimSpace(os.Getenv("UPSTREAM_ID_TOKEN")), "true"),
+		FotosBucket:                strings.TrimSpace(os.Getenv("ENTREGAS_BUCKET")),
 		Events:                     loadEventsConfig(),
 	}
 }

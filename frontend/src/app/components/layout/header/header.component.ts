@@ -26,6 +26,7 @@ import {
   BookOpen,
   Briefcase,
   CalendarCheck,
+  CalendarDays,
   ChevronDown,
   Circle,
   CircleQuestionMark,
@@ -97,6 +98,12 @@ const PROMOCION_HUMANA: MenuItem = {
   ],
 };
 
+/** HU-63: todos los roles menos el docente externo. */
+const CALENDARIO: MenuItem = {
+  label: "Calendario",
+  routerLink: "/dashboard/calendario",
+};
+
 export const NAV_BY_ROLE: Record<string, MenuItem[]> = {
   role_admin: [
     { label: "Dashboard", routerLink: "/dashboard/indicadores" },
@@ -111,6 +118,7 @@ export const NAV_BY_ROLE: Record<string, MenuItem[]> = {
     PROMOCION_HUMANA,
     { label: "Inserción laboral", routerLink: "/dashboard/ofertas" },
     { label: "Campañas", routerLink: "/dashboard/campanas" },
+    CALENDARIO,
     // HU-35: el log de auditoría lo consulta solo administración.
     { label: "Auditoría", routerLink: "/dashboard/auditoria" },
     // HU-06: matriz de permisos por rol (solo lectura).
@@ -138,20 +146,24 @@ export const NAV_BY_ROLE: Record<string, MenuItem[]> = {
     { label: "Inserción laboral", routerLink: "/dashboard/ofertas" },
     // HU-06: el voluntariado crea, edita y publica campañas.
     { label: "Campañas", routerLink: "/dashboard/campanas" },
+    CALENDARIO,
   ],
   role_participant: [
     { label: "Mi proceso", routerLink: "/dashboard/mi-proceso" },
     { label: "Mis cursos", routerLink: "/dashboard/cursos" },
     { label: "Ofertas laborales", routerLink: "/dashboard/ofertas" },
     { label: "Mi CV", routerLink: "/dashboard/cv" },
+    CALENDARIO,
   ],
   role_teacher: [
     { label: "Mis cursos", routerLink: "/dashboard/mis-cursos" },
     { label: "Asistencia", routerLink: "/dashboard/asistencia" },
     { label: "Seguimiento educativo", routerLink: "/dashboard/seguimiento" },
+    CALENDARIO,
   ],
   role_company: [
     { label: "Ofertas laborales", routerLink: "/dashboard/ofertas" },
+    CALENDARIO,
     { label: "Contacto con el centro", routerLink: "/contacto" },
   ],
 };
@@ -168,6 +180,7 @@ const NAV_ICONS: Record<string, LucideIconData> = {
   Cursos: BookOpen,
   "Mis cursos": BookOpen,
   Asistencia: CalendarCheck,
+  Calendario: CalendarDays,
   Usuarios: Users,
   "Promoción humana": Sprout,
   Campañas: Megaphone,

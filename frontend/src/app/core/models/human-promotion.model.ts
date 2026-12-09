@@ -59,6 +59,8 @@ export interface Hito {
   descripcion: string;
   responsable_id: string;
   visible_participante: boolean;
+  /** Ids de las fotos del avance. */
+  fotos?: string[];
 }
 
 /** Hito de la línea de tiempo profesional (HU-33). */
@@ -78,6 +80,7 @@ export interface HitoParticipante {
   id: string;
   fecha: string;
   descripcion: string;
+  fotos?: string[];
 }
 
 /**
@@ -106,3 +109,4 @@ export const MSG_CAMPOS_OBLIGATORIOS =
 /** Límites de texto, iguales a los del backend. */
 export const MAX_TEXTO_FICHA = 5000;
 export const MAX_DESCRIPCION_HITO = 2000;
+export const MAX_FOTOS_HITO = 5;

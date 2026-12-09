@@ -1,0 +1,288 @@
+<p-toast></p-toast>
+<p-confirmDialog></p-confirmDialog>
+
+<div class="page-container">
+  <div class="header-section">
+    <h1 class="page-title">Calendario</h1>
+    @if (puedeGestionar) {
+      <p-button
+        label="Nuevo evento"
+        icon="pi pi-plus"
+        (onClick)="nuevo()"
+      ></p-button>
+    }
+  </div>
+
+  <div class="barra">
+    <div class="grupo">
+      <p-button
+        icon="pi pi-chevron-left"
+        ariaLabel="Período anterior"
+        [text]="true"
+        (onClick)="mover(-1)"
+      ></p-button>
+      <p-button
+        label="Hoy"
+        size="small"
+        [outlined]="true"
+        (onClick)="irAHoy()"
+      ></p-button>
+      <p-button
+        icon="pi pi-chevron-right"
+        ariaLabel="Período siguiente"
+        [text]="true"
+        (onClick)="mover(1)"
+      ></p-button>
+    </div>
+    <h2 class="periodo" aria-live="polite">{{ titulo }}</h2>
+    <div class="grupo" role="group" aria-label="Vista del calendario">
+      @for (v of vistas; track v.valor) {
+        <button
+          type="button"
+          class="vista"
+          [class.activa]="vista === v.valor"
+          [attr.aria-pressed]="vista === v.valor"
+          (click)="cambiarVista(v.valor)"
+        >
+          {{ v.label }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (error) {
+    <app-error-state
+      title="No se pudo cargar el calendario"
+      [message]="error"
+      (retry)="cargar()"
+    ></app-error-state>
+  } @else if (vista === "mes") {
+    <div class="cabecera-mes" aria-hidden="true">
+      @for (d of diasSemana; track d) {
+        <span>{{ d }}</span>
+      }
+    </div>
+    <div class="mes" [attr.aria-busy]="cargando">
+      @for (d of dias; track d.fecha.getTime()) {
+        <div class="dia" [class.hoy]="d.hoy" [class.fuera]="d.fuera">
+          <button
+            type="button"
+            class="numero"
+            [attr.aria-current]="d.hoy ? 'date' : null"
+            [attr.aria-label]="'Ver el día ' + (d.fecha | date: 'dd/MM/yyyy')"
+            (click)="verDia(d.fecha)"
+          >
+            {{ d.fecha.getDate() }}
+          </button>
+          @for (e of d.eventos.slice(0, maxPorDia); track e.id) {
+            <ng-container
+              *ngTemplateOutlet="chip; context: { e: e, dia: d.fecha }"
+            ></ng-container>
+          }
+          @if (d.eventos.length > maxPorDia) {
+            <button type="button" class="mas" (click)="verDia(d.fecha)">
+              +{{ d.eventos.length - maxPorDia }} más
+            </button>
+          }
+        </div>
+      }
+    </div>
+  } @else {
+    <div
+      class="lista"
+      [class.semana]="vista === 'semana'"
+      [attr.aria-busy]="cargando"
+    >
+      @for (d of dias; track d.fecha.getTime()) {
+        <section class="dia" [class.hoy]="d.hoy">
+          <h3 [attr.aria-current]="d.hoy ? 'date' : null">
+            {{ nombreDia(d.fecha) }} {{ d.fecha | date: "dd/MM" }}
+            @if (d.hoy) {
+              <small>(hoy)</small>
+            }
+          </h3>
+          @for (e of d.eventos; track e.id) {
+            <ng-container
+              *ngTemplateOutlet="chip; context: { e: e, dia: d.fecha }"
+            ></ng-container>
+          } @empty {
+            @if (!cargando) {
+              <p class="vacio">Sin eventos</p>
+            }
+          }
+        </section>
+      }
+    </div>
+  }
+</div>
+
+<ng-template #chip let-e="e" let-dia="dia">
+  <button type="button" class="evento" (click)="verDetalle(e)">
+    @if (hora(e, dia); as h) {
+      <span class="hora">{{ h }}</span>
+    }
+    <span class="nombre">{{ e.title }}</span>
+  </button>
+</ng-template>
+
+<p-dialog
+  [(visible)]="detalleVisible"
+  [modal]="true"
+  [header]="detalle?.title ?? ''"
+  [draggable]="false"
+  [style]="{ width: '30rem', maxWidth: '95vw' }"
+>
+  @if (detalle; as e) {
+    <dl class="detalle">
+      <dt>Inicio</dt>
+      <dd>{{ e.starts_at | date: "dd/MM/yyyy HH:mm" }}</dd>
+      <dt>Fin</dt>
+      <dd>{{ e.ends_at | date: "dd/MM/yyyy HH:mm" }}</dd>
+      @if (e.location) {
+        <dt>Ubicación</dt>
+        <dd>{{ e.location }}</dd>
+      }
+      @if (e.description) {
+        <dt>Descripción</dt>
+        <dd class="descripcion">{{ e.description }}</dd>
+      }
+      <dt>Creado por</dt>
+      <dd>{{ e.creator_name }}</dd>
+      @if (e.recipients?.length) {
+        <dt>Invitados</dt>
+        <dd>
+          <ul>
+            @for (r of e.recipients; track r.user_id) {
+              <li>{{ r.name }}</li>
+            }
+          </ul>
+        </dd>
+      }
+    </dl>
+    @if (e.can_edit) {
+      <div class="acciones">
+        <p-button
+          label="Eliminar"
+          icon="pi pi-trash"
+          severity="danger"
+          [outlined]="true"
+          (onClick)="eliminar(e)"
+        ></p-button>
+        <p-button
+          label="Editar"
+          icon="pi pi-pencil"
+          (onClick)="editar(e)"
+        ></p-button>
+      </div>
+    }
+  }
+</p-dialog>
+
+<p-dialog
+  [(visible)]="dialogo"
+  [modal]="true"
+  [header]="editandoId ? 'Editar evento' : 'Nuevo evento'"
+  [draggable]="false"
+  [style]="{ width: '36rem', maxWidth: '95vw' }"
+>
+  <form class="formulario" (ngSubmit)="guardar()" novalidate>
+    <div class="campo">
+      <label for="ev-titulo">Título *</label>
+      <input
+        pInputText
+        id="ev-titulo"
+        name="titulo"
+        maxlength="120"
+        [(ngModel)]="form.titulo"
+      />
+      @if (intentado && !form.titulo.trim()) {
+        <small class="err">Escribí un título.</small>
+      }
+    </div>
+    <div class="fila">
+      <div class="campo">
+        <label for="ev-inicio">Inicio *</label>
+        <input
+          pInputText
+          id="ev-inicio"
+          name="inicio"
+          type="datetime-local"
+          [(ngModel)]="form.inicio"
+        />
+      </div>
+      <div class="campo">
+        <label for="ev-fin">Fin *</label>
+        <input
+          pInputText
+          id="ev-fin"
+          name="fin"
+          type="datetime-local"
+          [(ngModel)]="form.fin"
+        />
+      </div>
+    </div>
+    @if (intentado && errorFechas) {
+      <small class="err">{{ errorFechas }}</small>
+    }
+    <div class="campo">
+      <label for="ev-invitados">Invitados *</label>
+      <p-autocomplete
+        inputId="ev-invitados"
+        name="invitados"
+        appendTo="body"
+        optionLabel="nombre"
+        dataKey="user_id"
+        placeholder="Buscar por nombre"
+        emptyMessage="No se encontraron usuarios"
+        [multiple]="true"
+        [fluid]="true"
+        [minLength]="2"
+        [suggestions]="sugerencias"
+        [(ngModel)]="form.invitados"
+        (completeMethod)="buscarInvitados($event.query)"
+      >
+        <ng-template #item let-u>
+          {{ u.nombre }} <small class="rol">{{ rol(u.role_id) }}</small>
+        </ng-template>
+      </p-autocomplete>
+      @if (intentado && !form.invitados.length) {
+        <small class="err">Elegí al menos un invitado.</small>
+      }
+    </div>
+    <div class="campo">
+      <label for="ev-ubicacion">Ubicación</label>
+      <input
+        pInputText
+        id="ev-ubicacion"
+        name="ubicacion"
+        maxlength="200"
+        [(ngModel)]="form.ubicacion"
+      />
+    </div>
+    <div class="campo">
+      <label for="ev-descripcion">Descripción</label>
+      <textarea
+        pTextarea
+        id="ev-descripcion"
+        name="descripcion"
+        rows="3"
+        maxlength="1000"
+        [(ngModel)]="form.descripcion"
+      ></textarea>
+    </div>
+    <div class="acciones">
+      <p-button
+        type="button"
+        label="Cancelar"
+        [text]="true"
+        [disabled]="guardando"
+        (onClick)="dialogo = false"
+      ></p-button>
+      <p-button
+        type="submit"
+        label="Guardar evento"
+        [loading]="guardando"
+      ></p-button>
+    </div>
+  </form>
+</p-dialog>

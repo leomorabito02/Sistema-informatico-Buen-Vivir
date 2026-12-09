@@ -28,6 +28,8 @@ const (
 const (
 	RecursoFicha = "ficha"
 	RecursoHito  = "hito"
+	// RecursoFotoHito usa como id "<hito>/<foto>".
+	RecursoFotoHito = "foto_avance"
 )
 
 // Entry es un registro de auditoría. No guarda el contenido de la ficha

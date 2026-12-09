@@ -9,6 +9,7 @@ const (
 	CategoryLabor          NotificationCategory = "labor"
 	CategoryCampaigns      NotificationCategory = "campaigns"
 	CategoryHumanPromotion NotificationCategory = "human_promotion"
+	CategoryCalendar       NotificationCategory = "calendar"
 	CategorySystem         NotificationCategory = "system"
 )
 

@@ -254,7 +254,7 @@ func testGetPreferencesDefaults(t *testing.T, mux http.Handler) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &prefs); err != nil {
 		t.Fatalf("failed to decode response: %v", err)
 	}
-	if len(prefs) != 6 {
+	if len(prefs) != 7 {
 		t.Fatalf("expected 6 default preferences, got %d", len(prefs))
 	}
 }
@@ -356,7 +356,7 @@ func testInitDefaultPreferencesPOST(t *testing.T, mux http.Handler) {
 	}
 	var list []dto.NotificationPreferenceDTO
 	_ = json.Unmarshal(rec.Body.Bytes(), &list)
-	if len(list) != 6 {
+	if len(list) != 7 {
 		t.Fatalf("expected 6 initialized preferences, got %d", len(list))
 	}
 }
@@ -374,7 +374,7 @@ func testInitDefaultPreferencesWithReset(t *testing.T, mux http.Handler) {
 	}
 	var list []dto.NotificationPreferenceDTO
 	_ = json.Unmarshal(rec.Body.Bytes(), &list)
-	if len(list) != 6 {
+	if len(list) != 7 {
 		t.Fatalf("expected 6 reset preferences, got %d", len(list))
 	}
 	for _, p := range list {
@@ -392,12 +392,12 @@ func TestGrpcNotificationController_InitPreferences(t *testing.T) {
 	res, err := grpcCtrl.InitDefaultPreferences(ctx, &notificationpb.InitDefaultPreferencesRequest{
 		UserId: "usr-grpc-pref",
 	})
-	if err != nil || !res.Success || res.Count != 6 {
+	if err != nil || !res.Success || res.Count != 7 {
 		t.Fatalf("failed to init preferences via gRPC: %v", err)
 	}
 
 	prefs, err := svc.GetPreferences(ctx, "usr-grpc-pref")
-	if err != nil || len(prefs) != 6 {
+	if err != nil || len(prefs) != 7 {
 		t.Fatalf("expected 6 preferences in service, got %d", len(prefs))
 	}
 }

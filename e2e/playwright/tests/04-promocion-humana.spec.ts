@@ -14,6 +14,12 @@ const SITUACION_EDITADA = `[E2E] Situación actualizada ${id}: se anotó en el p
 const AVANCE_VISIBLE = `[E2E] Avance visible ${id}: aprobó el primer módulo.`;
 const AVANCE_INTERNO = `[E2E] Nota interna ${id}: hablar con la familia.`;
 
+const AVANCE_FOTOS = `[E2E] Avance con fotos ${id}: terminó el taller.`;
+const FOTO = {
+  mimeType: "image/png",
+  buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"),
+};
+
 let persona: Persona;
 let fichaId = "";
 
@@ -95,6 +101,52 @@ test.describe("Promoción Humana: de la ficha nueva a la línea de tiempo", () =
     await expect(page.getByRole("heading", { level: 1, name: "Mi proceso" })).toBeVisible();
     await expect(page.getByText(AVANCE_VISIBLE)).toBeVisible();
     await expect(page.getByText(AVANCE_INTERNO)).toHaveCount(0);
+  });
+
+  test("HU-32: el voluntario suma fotos a un avance; no se acepta otro tipo de archivo", async ({ comoRol }) => {
+    const page = await comoRol("voluntario");
+    await abrirFicha(page);
+    await page.getByRole("button", { name: "Registrar avance" }).click();
+    const dialogo = page.getByRole("dialog", { name: "Registrar avance" });
+    await escribirFecha(page, dialogo.locator("#hito-fecha"), hoyDMY());
+    await dialogo.locator("#hito-descripcion").fill(AVANCE_FOTOS);
+    await dialogo.getByText("Visible para el participante en su línea de tiempo").click();
+
+    const entrada = dialogo.locator('input[type="file"]');
+    await entrada.setInputFiles({ name: "nota.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+    await expect(dialogo.getByText("Las fotos tienen que ser JPG, PNG o WEBP.")).toBeVisible();
+    await entrada.setInputFiles([1, 2, 3, 4, 5, 6].map((n) => ({ ...FOTO, name: `foto${n}.png` })));
+    await expect(dialogo.getByText("Cada avance admite hasta 5 fotos.")).toBeVisible();
+    await entrada.setInputFiles([1, 2].map((n) => ({ ...FOTO, name: `foto${n}.png` })));
+    await expect(dialogo.getByRole("img", { name: /^Foto nueva/ })).toHaveCount(2);
+
+    await dialogo.getByRole("button", { name: "Guardar avance" }).click();
+    await expect(page.getByText("Avance registrado", { exact: true })).toBeVisible();
+    const item = page.locator("li.timeline-item", { hasText: AVANCE_FOTOS });
+    await item.scrollIntoViewIfNeeded();
+    await expect(item.locator("app-foto-avance img")).toHaveCount(2);
+  });
+
+  test("HU-32: el voluntario quita una de las fotos", async ({ comoRol }) => {
+    const page = await comoRol("voluntario");
+    await abrirFicha(page);
+    const item = page.locator("li.timeline-item", { hasText: AVANCE_FOTOS });
+    await item.getByRole("button", { name: /^Editar avance/ }).click();
+    const dialogo = page.getByRole("dialog", { name: "Editar avance" });
+    await dialogo.getByRole("button", { name: "Quitar" }).first().click();
+    await dialogo.getByRole("button", { name: "Guardar avance" }).click();
+    await expect(page.getByText("Avance modificado", { exact: true })).toBeVisible();
+    await item.scrollIntoViewIfNeeded();
+    await expect(item.locator("app-foto-avance img")).toHaveCount(1);
+  });
+
+  test("HU-34: la participante ve la foto en Mi proceso", async ({ page }) => {
+    await iniciarSesion(page, persona.email, persona.password);
+    await page.goto("/dashboard/mi-proceso");
+    await page.getByText(AVANCE_FOTOS).scrollIntoViewIfNeeded();
+    const foto = page.locator("app-foto-avance img");
+    await expect(foto).toHaveCount(1);
+    expect(await foto.evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth))).toBe(1);
   });
 
   test("HU-37: el voluntario exporta la ficha en PDF", async ({ comoRol }, testInfo) => {

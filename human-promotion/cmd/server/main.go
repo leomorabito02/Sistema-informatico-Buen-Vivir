@@ -91,6 +91,15 @@ func main() {
 	eduTarget, eduIDToken := resolveServiceEndpoint(ctx, cfg.EducationServiceURL, cfg.EducationServiceGRPCTarget, cfg.UpstreamIDToken)
 	fichaService := services.NewFichaService(fichaRepo, fieldCipher, authDirectory, repositories.NewEducationClient(eduTarget, eduIDToken))
 	hitoService := services.NewHitoService(hitoRepo, fichaRepo, fieldCipher, authDirectory)
+	// Interfaz en nil si no hay bucket: el servicio arranca igual, sin fotos.
+	var fotoStorage repositories.FotoStorage
+	if cfg.FotosBucket != "" {
+		fotoStorage, err = repositories.NewGCSFotoStorage(ctx, cfg.FotosBucket, googleCredentials, fieldCipher)
+		if err != nil {
+			fatal("no se pudo inicializar el almacenamiento de fotos", err)
+		}
+	}
+	fotoService := services.NewFotoService(repositories.NewFotoRepository(firestoreClient), hitoRepo, fichaRepo, authDirectory, fotoStorage)
 	actividadService := services.NewActividadService(repositories.NewLineaTiempoRepository(firestoreClient, fieldCipher), fichaRepo)
 	participanteService := services.NewParticipanteService(authDirectory, fichaRepo, hitoRepo, fieldCipher, actividadService)
 	pdfService := services.NewPDFService(fichaService, hitoService, actividadService)
@@ -105,6 +114,7 @@ func main() {
 	routes.RegisterRoutes(r, jwtService, routes.Controllers{
 		Ficha:        controllers.NewFichaController(fichaService, pdfService),
 		Hito:         controllers.NewHitoController(hitoService),
+		Foto:         controllers.NewFotoController(fotoService),
 		Participante: controllers.NewParticipanteController(participanteService),
 		Indicadores:  controllers.NewIndicadoresController(indicadoresRepo),
 		Actividad:    controllers.NewActividadController(actividadService),

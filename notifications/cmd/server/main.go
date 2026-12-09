@@ -125,6 +125,15 @@ func main() {
 		DeliveryFlush:    deliveryWorker.FlushHandler(pushVerifier),
 	})
 
+	calendarController := controllers.NewCalendarController(services.NewCalendarService(
+		repositories.NewCalendarRepository(db, cipher),
+		initInvitadoDirectory(cfg),
+		func(ctx context.Context, plans []rules.NotificationPlan) error {
+			return consumers.PersistPlans(ctx, plans, audienceResolver, repo, deliveryWorker)
+		},
+	))
+	routes.RegisterCalendarRoutes(mux, calendarController, calendarController.Reminders(pushVerifier))
+
 	// Formulario público de contacto: la consulta va por email al centro.
 	routes.RegisterContactRoute(mux, controllers.NewContactController(emailSvc, os.Getenv("CONTACT_EMAIL")))
 
@@ -194,6 +203,20 @@ func initAuthClient(cfg *config.Config, opts *[]services.NotificationServiceOpti
 	log.Printf("Auth client connected to %s", authTarget)
 	*opts = append(*opts, services.WithAuthClient(authCl))
 	return authCl
+}
+
+// initInvitadoDirectory arma la consulta de invitados a auth, que es siempre por HTTP.
+// Devuelve nil sin AUTH_SERVICE_URL: el calendario se puede ver pero no editar.
+func initInvitadoDirectory(cfg *config.Config) clients.InvitadoDirectory {
+	if cfg.AuthServiceURL == "" {
+		log.Println("Notice: AUTH_SERVICE_URL is not set; calendar events cannot be created.")
+		return nil
+	}
+	opts := []clients.AuthClientOption{clients.WithJWTSecret(cfg.JWTSecret)}
+	if cfg.UpstreamIDToken && strings.HasPrefix(cfg.AuthServiceURL, "https://") {
+		opts = append(opts, clients.WithIDToken(idTokenPara(context.Background(), cfg.AuthServiceURL)))
+	}
+	return clients.NewInvitadoDirectory(cfg.AuthServiceURL, opts...)
 }
 
 func initTemplateEngine(opts *[]services.NotificationServiceOption) templates.TemplateEngine {
