@@ -333,14 +333,62 @@ func (r *notificationRepository) HardDeleteRecipient(ctx context.Context, recipi
 	})
 }
 
+func decryptRecipientErrorBestEffort(c crypto.Cipher, rec *models.NotificationRecipient) {
+	if rec.ErrorMessage == nil || *rec.ErrorMessage == "" {
+		return
+	}
+	if dec, err := c.DecryptOrPlaintext(*rec.ErrorMessage, recipientErrorAAD(rec.RecipientID)); err == nil {
+		rec.ErrorMessage = &dec
+		return
+	}
+	rec.ErrorMessage = nil
+}
+
+// DecryptPendingRecipients decrypts a batch of pending recipients in place without
+// letting a single undecryptable record or a shared GORM Preload pointer abort the batch.
+func DecryptPendingRecipients(c crypto.Cipher, pending []models.NotificationRecipient) {
+	if c == nil || len(pending) == 0 {
+		return
+	}
+	type notifDecryptResult struct {
+		notif models.Notification
+		err   error
+	}
+	cache := make(map[*models.Notification]notifDecryptResult, len(pending))
+
+	for i := range pending {
+		rec := &pending[i]
+		decryptRecipientErrorBestEffort(c, rec)
+		if rec.Notification == nil {
+			continue
+		}
+		origPtr := rec.Notification
+		res, seen := cache[origPtr]
+		if !seen {
+			cp := *origPtr
+			err := DecryptNotificationInPlace(c, &cp)
+			res = notifDecryptResult{notif: cp, err: err}
+			cache[origPtr] = res
+		}
+		if res.err != nil {
+			rec.DecryptError = res.err.Error()
+			rec.Notification = nil
+			continue
+		}
+		notifCopy := res.notif
+		rec.Notification = &notifCopy
+	}
+}
+
 func (r *notificationRepository) FindPendingRecipients(ctx context.Context, limit int) ([]models.NotificationRecipient, error) {
 	var pending []models.NotificationRecipient
 	now := time.Now().UTC()
 	query := r.db.WithContext(ctx).
+		Joins("LEFT JOIN notifications ON notifications.id = notification_recipients.notification_id").
 		Preload("Notification").
-		Where("(email_status = ? OR push_status = ?) AND (next_attempt_at IS NULL OR next_attempt_at <= ?)",
+		Where("(notification_recipients.email_status = ? OR notification_recipients.push_status = ?) AND (notification_recipients.next_attempt_at IS NULL OR notification_recipients.next_attempt_at <= ?)",
 			models.DeliveryStatusPending, models.DeliveryStatusPending, now).
-		Order("created_at ASC")
+		Order("COALESCE(notifications.is_critical, false) DESC, notification_recipients.created_at ASC")
 	if limit > 0 {
 		query = query.Limit(limit)
 	}
@@ -348,11 +396,7 @@ func (r *notificationRepository) FindPendingRecipients(ctx context.Context, limi
 	if err != nil {
 		return nil, err
 	}
-	for i := range pending {
-		if err := decryptRecipientInPlace(r.cipher, &pending[i]); err != nil {
-			return nil, err
-		}
-	}
+	DecryptPendingRecipients(r.cipher, pending)
 	return pending, nil
 }
 
@@ -698,17 +742,25 @@ func (m *memoryNotificationRepository) FindPendingRecipients(_ context.Context, 
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	now := time.Now().UTC()
-	var pending []models.NotificationRecipient
+	var critical, normal []models.NotificationRecipient
 	for _, rec := range m.recipients {
 		if (rec.EmailStatus == models.DeliveryStatusPending || rec.PushStatus == models.DeliveryStatusPending) &&
 			(rec.NextAttemptAt == nil || rec.NextAttemptAt.Before(now) || rec.NextAttemptAt.Equal(now)) {
 			recCopy := rec
-			recCopy.Notification = m.notifications[rec.NotificationID]
-			pending = append(pending, recCopy)
-			if limit > 0 && len(pending) >= limit {
-				break
+			if n := m.notifications[rec.NotificationID]; n != nil {
+				nCopy := *n
+				recCopy.Notification = &nCopy
+			}
+			if recCopy.Notification != nil && recCopy.Notification.IsCritical {
+				critical = append(critical, recCopy)
+			} else {
+				normal = append(normal, recCopy)
 			}
 		}
+	}
+	pending := append(critical, normal...)
+	if limit > 0 && len(pending) > limit {
+		pending = pending[:limit]
 	}
 	return pending, nil
 }

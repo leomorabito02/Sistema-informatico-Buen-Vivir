@@ -26,6 +26,7 @@ type NotificationRecipient struct {
 	DedupeKey      string         `gorm:"size:128;index" json:"dedupe_key,omitempty"`
 
 	Notification *Notification `gorm:"foreignKey:NotificationID" json:"notification,omitempty"`
+	DecryptError string        `gorm:"-" json:"-"`
 
 	CreatedAt time.Time      `json:"created_at" gorm:"autoCreateTime"`
 	UpdatedAt time.Time      `json:"updated_at" gorm:"autoUpdateTime"`

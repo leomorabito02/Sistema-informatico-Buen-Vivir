@@ -196,7 +196,8 @@ func (w *Worker) Flush(ctx context.Context) (int, error) {
 			if ctx.Err() != nil {
 				return totalProcessed, ctx.Err()
 			}
-			if rec.EmailStatus == models.DeliveryStatusPending && !lastEmailSentAt.IsZero() && w.EmailInterval > 0 {
+			willAttemptEmail := rec.EmailStatus == models.DeliveryStatusPending && rec.DecryptError == "" && rec.Notification != nil
+			if willAttemptEmail && !lastEmailSentAt.IsZero() && w.EmailInterval > 0 {
 				if wait := w.EmailInterval - time.Since(lastEmailSentAt); wait > 0 {
 					timer := time.NewTimer(wait)
 					select {
@@ -214,7 +215,7 @@ func (w *Worker) Flush(ctx context.Context) (int, error) {
 					slog.String("error", err.Error()),
 				)
 			}
-			if rec.EmailStatus == models.DeliveryStatusPending {
+			if willAttemptEmail {
 				lastEmailSentAt = time.Now()
 			}
 			totalProcessed++
@@ -229,6 +230,14 @@ func (w *Worker) Flush(ctx context.Context) (int, error) {
 }
 
 func (w *Worker) processRecipient(ctx context.Context, rec models.NotificationRecipient) error {
+	if rec.DecryptError != "" {
+		w.logger.Error("delivery worker: recipient notification decryption failed, marking dead",
+			slog.String("recipient_id", rec.RecipientID),
+			slog.String("user_id", rec.UserID),
+			slog.String("error", rec.DecryptError),
+		)
+		return w.repo.UpdateRecipientDead(ctx, rec.RecipientID, "decryption failed: "+rec.DecryptError)
+	}
 	notif := rec.Notification
 	if notif == nil {
 		// If notification relation is missing, mark dead
