@@ -7,6 +7,15 @@ import (
 	"testing"
 )
 
+func findCaseByName(cases []caso, name string) (caso, bool) {
+	for _, c := range cases {
+		if c.Nombre == name {
+			return c, true
+		}
+	}
+	return caso{}, false
+}
+
 func TestBuildDirectServiceCases_CVRendererModes(t *testing.T) {
 	// Arrange
 	cfgRemote := probeConfig{
@@ -23,29 +32,21 @@ func TestBuildDirectServiceCases_CVRendererModes(t *testing.T) {
 	localCases := buildDirectServiceCases(cfgLocal, "fake-none", "fake-wrong-key")
 
 	// Assert
-	var foundRender, foundGrpc bool
-	for _, c := range remoteCases {
-		if c.Nombre == "cv-renderer POST /render rechazado" {
-			foundRender = true
-			if !slices.Equal(c.Espera, []int{404}) {
-				t.Fatalf("expected remote /render to expect [404], got %v", c.Espera)
-			}
-		}
-		if c.Nombre == "cv-renderer gRPC RenderPDF sin Service JWT" {
-			foundGrpc = true
-			if c.expectHeader["grpc-status"] != "16" {
-				t.Fatalf("expected grpc-status=16 expectation, got %v", c.expectHeader)
-			}
-		}
-	}
+	renderCase, foundRender := findCaseByName(remoteCases, "cv-renderer POST /render rechazado")
+	grpcCase, foundGrpc := findCaseByName(remoteCases, "cv-renderer gRPC RenderPDF sin Service JWT")
 	if !foundRender || !foundGrpc {
 		t.Fatalf("missing remote cv-renderer cases: render=%v grpc=%v", foundRender, foundGrpc)
 	}
+	if !slices.Equal(renderCase.Espera, []int{404}) {
+		t.Fatalf("expected remote /render to expect [404], got %v", renderCase.Espera)
+	}
+	if grpcCase.expectHeader["grpc-status"] != "16" {
+		t.Fatalf("expected grpc-status=16 expectation, got %v", grpcCase.expectHeader)
+	}
 
-	for _, c := range localCases {
-		if c.Nombre == "cv-renderer POST /render rechazado" && !slices.Equal(c.Espera, []int{400, 404}) {
-			t.Fatalf("expected local /render to allow [400 404], got %v", c.Espera)
-		}
+	localRender, foundLocal := findCaseByName(localCases, "cv-renderer POST /render rechazado")
+	if !foundLocal || !slices.Equal(localRender.Espera, []int{400, 404}) {
+		t.Fatalf("expected local /render to allow [400 404], got %v", localRender.Espera)
 	}
 }
 
@@ -92,5 +93,30 @@ func TestRunCase_ExpectHeaderHTTP2GrpcStatus(t *testing.T) {
 	}
 	if failCase.Resultado != "FALLA" {
 		t.Fatalf("expected FALLA on mismatched grpc-status header, got %s", failCase.Resultado)
+	}
+}
+
+func TestBuildRoleCases_AuthApprovalFailClosed(t *testing.T) {
+	// Arrange
+	cfg := probeConfig{
+		secret: "test-secret",
+		auth:   target{name: "auth", baseURL: "http://localhost:8081", healthPath: pathHealth},
+	}
+
+	// Act
+	cases := buildRoleCases(cfg)
+
+	// Assert
+	var foundFailClosed, foundRBAC bool
+	for _, c := range cases {
+		if c.Nombre == "admin -> PATCH /approval sin approval_status (fail-closed)" && slices.Equal(c.Espera, []int{400}) {
+			foundFailClosed = true
+		}
+		if c.Nombre == "participante -> aprobar cuenta auth (solo admin/voluntario)" && slices.Equal(c.Espera, []int{403}) {
+			foundRBAC = true
+		}
+	}
+	if !foundFailClosed || !foundRBAC {
+		t.Fatalf("missing auth approval probe cases: failClosed=%v rbac=%v", foundFailClosed, foundRBAC)
 	}
 }

@@ -251,7 +251,7 @@ func (c *GrpcAuthController) GetUserContact(ctx context.Context, req *authpb.Get
 	if req.UserId == "" {
 		return nil, status.Error(codes.InvalidArgument, errUserIDRequired)
 	}
-	user, err := c.userService.GetUserByID(serviceCtx(ctx), req.UserId)
+	user, err := c.userService.GetUserContactByID(serviceCtx(ctx), req.UserId)
 	if err != nil {
 		return nil, status.Error(codes.NotFound, "user not found")
 	}

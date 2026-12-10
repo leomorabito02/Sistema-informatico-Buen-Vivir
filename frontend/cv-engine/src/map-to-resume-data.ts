@@ -223,6 +223,11 @@ function mapBasics(base: RrResumeData, basics?: InternalBasics, pictureUrl?: str
   }
 }
 
+function formatPeriod(startDate?: string, endDate?: string): string {
+  const normalizedEnd = endDate?.trim().toLowerCase() === "present" ? "Presente" : endDate?.trim();
+  return [startDate?.trim(), normalizedEnd].filter(Boolean).join(" - ");
+}
+
 function mapWork(base: RrResumeData, work?: InternalWork[]): void {
   if (!work || work.length === 0) return;
   base.sections.experience.items = work.map((w, idx) => ({
@@ -231,7 +236,7 @@ function mapWork(base: RrResumeData, work?: InternalWork[]): void {
     company: w.company || "",
     position: w.position || "",
     location: "",
-    period: [w.startDate, w.endDate].filter(Boolean).join(" - "),
+    period: formatPeriod(w.startDate, w.endDate),
     website: { url: "", label: "", inlineLink: false },
     description: w.description || "",
     roles: [],
@@ -249,7 +254,7 @@ function mapEducation(base: RrResumeData, education?: InternalEducation[]): void
     area: e.field || "",
     grade: e.grade || "",
     location: "",
-    period: [e.startDate, e.endDate].filter(Boolean).join(" - "),
+    period: formatPeriod(e.startDate, e.endDate),
     website: { url: "", label: "", inlineLink: false },
     description: e.status || "",
   }));
@@ -318,7 +323,7 @@ function mapVolunteer(base: RrResumeData, volunteer?: InternalVolunteer[]): void
     hidden: false,
     organization: v.organization || "",
     location: "",
-    period: [v.startDate, v.endDate].filter(Boolean).join(" - "),
+    period: formatPeriod(v.startDate, v.endDate),
     website: { url: "", label: "", inlineLink: false },
     description: v.summary || "",
   }));
@@ -332,7 +337,7 @@ function mapProjects(base: RrResumeData, projects?: InternalProject[]): void {
     hidden: false,
     name: p.name || "",
     description: p.description || "",
-    period: [p.startDate, p.endDate].filter(Boolean).join(" - "),
+    period: formatPeriod(p.startDate, p.endDate),
     website: { url: p.url || "", label: p.url || "", inlineLink: false },
     keywords: p.keywords || [],
   }));
@@ -375,6 +380,7 @@ export function mapToResumeData(
 ): RrResumeData {
   const cv: InternalCvData = "data" in input && input.data ? input.data : (input as InternalCvData);
   const base = structuredClone(defaultResumeData);
+  base.metadata.page.locale = "es-ES";
 
   const rawTemplate = cv.metadata?.template;
   base.metadata.template =

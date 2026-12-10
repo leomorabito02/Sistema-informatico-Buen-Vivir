@@ -21,6 +21,7 @@ type mockUsuariosProducer struct {
 		UserID    string
 		Tipo      string
 	}
+	participanteEliminadoCalls []string
 }
 
 func (m *mockUsuariosProducer) UsuarioCreado(_ context.Context, _, _ string, _ ...*gorm.DB) error {
@@ -37,7 +38,8 @@ func (m *mockUsuariosProducer) EmailSolicitado(_ context.Context, requestID, use
 func (m *mockUsuariosProducer) ParticipanteCreado(_ context.Context, _, _ string, _ ...*gorm.DB) error {
 	return nil
 }
-func (m *mockUsuariosProducer) ParticipanteEliminado(_ context.Context, _, _ string, _ ...*gorm.DB) error {
+func (m *mockUsuariosProducer) ParticipanteEliminado(_ context.Context, _, userID string, _ ...*gorm.DB) error {
+	m.participanteEliminadoCalls = append(m.participanteEliminadoCalls, userID)
 	return nil
 }
 func (m *mockUsuariosProducer) UsuarioActualizado(_ context.Context, _ events.UsuarioActualizadoPayload, _ ...*gorm.DB) error {
@@ -400,4 +402,12 @@ func TestVerificationService_VerifyEmail_MultiAccount(t *testing.T) {
 
 func (m *mockUserRepoForVerification) CountActiveStaff(ctx context.Context) (int64, int64, int64, error) {
 	return 0, 0, 0, nil
+}
+
+func (m *mockUserRepoForVerification) FindRejectedByID(ctx context.Context, id string) (*models.User, error) {
+	return nil, errors.New("usuario no encontrado")
+}
+
+func (m *mockUserRepoForVerification) RejectAndDelete(ctx context.Context, id, roleTable string, approvalUpdate map[string]any) error {
+	return nil
 }

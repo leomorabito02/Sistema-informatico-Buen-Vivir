@@ -472,3 +472,75 @@ func TestDeliveryWorker_PartialFailure_KeepsFailedEmailPendingForRetry(t *testin
 		t.Errorf("expected push not to be duplicated on retry (count=1), got %d", pushSvc.sentCount)
 	}
 }
+
+func TestDeliveryWorker_Flush_IsolatesDecryptErrorAndDeliversPasswordRecovery(t *testing.T) {
+	// Arrange
+	repo := repositories.NewMemoryNotificationRepository()
+	emailSvc := &mockEmailService{}
+	authCl := &mockAuthClient{}
+
+	recoveryNotif := &models.Notification{
+		ID:         "ntf-recovery-1",
+		Category:   models.CategorySecurity,
+		Title:      "Recuperación de contraseña - Buen Vivir",
+		Message:    "Recibimos una solicitud para restablecer tu contraseña.",
+		SendEmail:  true,
+		IsCritical: true,
+		Data:       `{"request_id":"pr-abc123","tipo":"recuperacion_password","template_id":"password_recovery"}`,
+	}
+	_ = repo.CreateNotification(context.Background(), recoveryNotif)
+	_ = repo.CreateRecipients(context.Background(), []models.NotificationRecipient{
+		{
+			RecipientID:    "rcp-poison-1",
+			NotificationID: "ntf-missing",
+			UserID:         "usr-old",
+			EmailStatus:    models.DeliveryStatusPending,
+			DecryptError:   "invalid ciphertext",
+		},
+		{
+			RecipientID:    "rcp-recovery-1",
+			NotificationID: recoveryNotif.ID,
+			UserID:         "usr-recovery",
+			EmailStatus:    models.DeliveryStatusPending,
+		},
+	})
+
+	tmplEngine, err := templates.NewTemplateEngine()
+	if err != nil {
+		t.Fatalf("failed to create template engine: %v", err)
+	}
+	worker := delivery.NewWorker(repo, emailSvc, nil, authCl, tmplEngine, nil)
+	worker.EmailInterval = 0
+
+	// Act
+	processed, err := worker.Flush(context.Background())
+
+	// Assert
+	if err != nil {
+		t.Fatalf("unexpected flush error: %v", err)
+	}
+	if processed != 2 {
+		t.Fatalf("expected 2 processed recipients, got %d", processed)
+	}
+	poison, err := repo.FindRecipientByID(context.Background(), "rcp-poison-1", "usr-old")
+	if err != nil {
+		t.Fatalf("failed to find poison recipient: %v", err)
+	}
+	if poison.EmailStatus != models.DeliveryStatusDead {
+		t.Errorf("expected poison recipient dead, got %s", poison.EmailStatus)
+	}
+	recovery, err := repo.FindRecipientByID(context.Background(), "rcp-recovery-1", "usr-recovery")
+	if err != nil {
+		t.Fatalf("failed to find recovery recipient: %v", err)
+	}
+	if recovery.EmailStatus != models.DeliveryStatusSent {
+		t.Errorf("expected recovery recipient sent, got %s", recovery.EmailStatus)
+	}
+	if len(emailSvc.sentMsgs) != 1 {
+		t.Fatalf("expected 1 email sent, got %d", len(emailSvc.sentMsgs))
+	}
+	if !strings.Contains(emailSvc.sentMsgs[0].Html, "https://example.com/action") ||
+		!strings.Contains(emailSvc.sentMsgs[0].Html, "Solicitud de restablecimiento de contraseña") {
+		t.Errorf("expected rendered password recovery email with action link, got: %s", emailSvc.sentMsgs[0].Html)
+	}
+}

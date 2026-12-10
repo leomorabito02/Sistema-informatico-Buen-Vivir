@@ -106,6 +106,7 @@ describe("UsuariosComponent", () => {
       "updateUser",
       "updateRoleData",
       "deleteUser",
+      "setApproval",
       "getParticipantDocuments",
       "uploadParticipantDocument",
       "updateParticipantDocument",
@@ -961,6 +962,66 @@ describe("UsuariosComponent: aprobar desde la lista (HU-12, HU-38)", () => {
     expect(messages.add).toHaveBeenCalledWith(
       jasmine.objectContaining({ summary: "Cuenta aprobada" }),
     );
+    expect(recarga).toHaveBeenCalled();
+  });
+
+  it("rechazar desde la lista confirma la eliminación, llama a setApproval y recarga", () => {
+    // Arrange
+    const c = crear();
+    const usersService = jasmine.createSpyObj("UsersService", ["setApproval"]);
+    usersService.setApproval.and.returnValue(of({}));
+    const recarga = spyOn(c as any, "loadUsers");
+    let confirmOpts: any;
+    const confirmation = {
+      confirm: (o: any) => {
+        confirmOpts = o;
+        o.accept();
+      },
+    };
+    const messages = jasmine.createSpyObj("MessageService", ["add"]);
+    Object.assign(c, { usersService, confirmation, messages });
+
+    // Act
+    c.decidirAprobacion(c.users[0], "rejected", new Event("click"));
+
+    // Assert
+    expect(confirmOpts.message).toContain("eliminar");
+    expect(usersService.setApproval).toHaveBeenCalledWith("u1", "rejected");
+    expect(messages.add).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        summary: "Cuenta rechazada",
+        detail: jasmine.stringMatching(/eliminada/),
+      }),
+    );
+    expect(recarga).toHaveBeenCalled();
+  });
+
+  it("rechazar desde el modal de edición pide confirmación y llama a setApproval sin actualizar el usuario", () => {
+    // Arrange
+    const c = crear();
+    const usersService = jasmine.createSpyObj("UsersService", [
+      "setApproval",
+      "updateUser",
+      "updateRoleData",
+    ]);
+    usersService.setApproval.and.returnValue(of({}));
+    const recarga = spyOn(c as any, "loadUsers");
+    const confirmation = { confirm: (o: { accept: () => void }) => o.accept() };
+    const messages = jasmine.createSpyObj("MessageService", ["add"]);
+    Object.assign(c, { usersService, confirmation, messages });
+    c.selectedUser = c.users[0];
+    c.originalApprovalStatus = "pending";
+    c.editForm = { approval_status: "rejected" };
+    c.showEditModal = true;
+
+    // Act
+    c.saveEdit();
+
+    // Assert
+    expect(usersService.updateUser).not.toHaveBeenCalled();
+    expect(usersService.updateRoleData).not.toHaveBeenCalled();
+    expect(usersService.setApproval).toHaveBeenCalledWith("u1", "rejected");
+    expect(c.showEditModal).toBeFalse();
     expect(recarga).toHaveBeenCalled();
   });
 });
