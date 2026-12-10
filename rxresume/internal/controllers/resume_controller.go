@@ -456,7 +456,7 @@ func (c *ResumeController) DownloadPublicPDF(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set(headerContentType, "application/pdf")
-	w.Header().Set("Content-Disposition", "inline; filename=\"resume.pdf\"")
+	w.Header().Set("Content-Disposition", "inline; filename=\"curriculum-vitae.pdf\"")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(pdfBytes)
 }
