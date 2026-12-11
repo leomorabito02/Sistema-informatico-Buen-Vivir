@@ -299,14 +299,25 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
             type: "paragraph",
             runs: [
               {
-                text: "El responsable del tratamiento de los datos personales recolectados a través de esta plataforma web es el ",
+                text: "La aplicación web ",
+              },
+              { strong: "Buen Vivir (Sistema Informático Buen Vivir)" },
+              { text: ", accesible en " },
+              {
+                link: {
+                  label: "https://ceibuenvivir.org",
+                  href: "https://ceibuenvivir.org",
+                },
+              },
+              {
+                text: ", es operada por el ",
               },
               {
                 strong:
                   'Centro Barrial "La Otra Orilla" / Centro de Ecología Integral Buen Vivir',
               },
               {
-                text: ", domiciliado en la localidad de Alta Gracia, Provincia de Córdoba, República Argentina.",
+                text: ", domiciliado en la localidad de Alta Gracia, Provincia de Córdoba, República Argentina, responsable del tratamiento de los datos personales recolectados.",
               },
             ],
           },
@@ -345,14 +356,14 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
       {
         id: "datos-recolectados",
         tocLabel: "3. Datos recolectados y finalidad",
-        heading: "3. Datos recolectados y finalidades del tratamiento",
+        heading: "3. Datos recolectados, Google OAuth y finalidades",
         icon: "user-check",
         blocks: [
           {
             type: "paragraph",
             runs: [
               {
-                text: "En cumplimiento del principio de minimización de datos de la Ley 25.326 y estándares OWASP, únicamente solicitamos la información estrictamente necesaria para cumplir con los fines institucionales:",
+                text: "En cumplimiento del principio de minimización de datos de la Ley 25.326 y estándares OWASP, únicamente solicitamos y tratamos la información estrictamente necesaria para brindar las funcionalidades de la plataforma:",
               },
             ],
           },
@@ -360,15 +371,24 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
             type: "list",
             items: [
               [
-                { strong: "Datos de identificación:" },
+                { strong: "Datos de identificación y registro:" },
                 {
-                  text: " Nombre, apellido, DNI, correo electrónico y teléfono de contacto.",
+                  text: " Nombre, apellido, DNI (en caso de participantes), correo electrónico y teléfono de contacto.",
                 },
               ],
               [
-                { strong: "Datos de formación y empleo:" },
                 {
-                  text: " Información académica, experiencia laboral y postulaciones a cursos o bolsas de trabajo comunitarias.",
+                  strong:
+                    "Datos obtenidos mediante Inicio de Sesión con Google (Google OAuth / Firebase Authentication):",
+                },
+                {
+                  text: " Cuando el usuario elige vincular o iniciar sesión con su cuenta de Google, accedemos exclusivamente a su dirección de correo electrónico verificada y a su identificador único de cuenta de Google (UID) con el único fin de autenticar su identidad y asociar su acceso sin almacenar su contraseña de Google.",
+                },
+              ],
+              [
+                { strong: "Datos de formación y vinculación laboral:" },
+                {
+                  text: " Inscripciones a cursos y talleres, asistencias, habilidades, currículum vitae y postulaciones a ofertas laborales comunitarias.",
                 },
               ],
             ],
@@ -382,7 +402,12 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
             items: [
               [
                 {
-                  text: "Gestión de inscripciones y seguimiento pedagógico en cursos de capacitación.",
+                  text: "Autenticación segura de usuarios, verificación de cuenta y control de acceso por rol (participante, voluntario, docente, empresa o responsable).",
+                },
+              ],
+              [
+                {
+                  text: "Gestión de inscripciones, materiales educativos y seguimiento pedagógico en cursos y talleres de capacitación.",
                 },
               ],
               [
@@ -392,7 +417,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
               ],
               [
                 {
-                  text: "Envío de notificaciones operativas e institucionales relacionadas con la participación del usuario.",
+                  text: "Envío de notificaciones operativas e institucionales relacionadas con la participación del usuario (verificación de correo, códigos 2FA, estado de cuenta o novedades de cursos).",
                 },
               ],
             ],
@@ -400,10 +425,58 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
         ],
       },
       {
-        id: "derechos-arco",
-        tocLabel: "4. Derechos ARCO",
+        id: "comparticion-retencion",
+        tocLabel: "4. No cesión, conservación y eliminación",
         heading:
-          "4. Derechos ARCO (acceso, rectificación, cancelación y oposición)",
+          "4. Uso limitado, terceros proveedores, conservación y eliminación",
+        icon: "lock",
+        blocks: [
+          {
+            type: "paragraph",
+            runs: [
+              { strong: "Uso limitado y no comercialización de datos: " },
+              {
+                text: "Buen Vivir no vende, alquila ni cede datos personales ni datos de usuario de Google a terceros, redes publicitarias o corredores de datos, ni los utiliza para publicidad dirigida o entrenamiento de modelos de inteligencia artificial.",
+              },
+            ],
+          },
+          {
+            type: "list",
+            items: [
+              [
+                { strong: "Proveedores de infraestructura:" },
+                {
+                  text: " Utilizamos servicios de infraestructura esenciales (Google Cloud / Firebase Authentication para autenticación y almacenamiento seguro, y Cloudflare para entrega de la aplicación web), sujetos a acuerdos de confidencialidad y seguridad.",
+                },
+              ],
+              [
+                { strong: "Plazo de conservación:" },
+                {
+                  text: " Los datos personales se conservan únicamente mientras la cuenta del usuario permanezca activa en la plataforma o durante el tiempo necesario para cumplir obligaciones institucionales y legales aplicables.",
+                },
+              ],
+              [
+                { strong: "Desvinculación y eliminación de datos:" },
+                {
+                  text: " El usuario puede desvincular su cuenta de Google en cualquier momento desde la sección Mi Perfil o solicitar la baja y eliminación de su cuenta y datos asociados escribiendo a ",
+                },
+                {
+                  link: {
+                    label: INSTITUTION_EMAIL,
+                    href: `mailto:${INSTITUTION_EMAIL}`,
+                  },
+                },
+                { text: "." },
+              ],
+            ],
+          },
+        ],
+      },
+      {
+        id: "derechos-arco",
+        tocLabel: "5. Derechos ARCO",
+        heading:
+          "5. Derechos ARCO (acceso, rectificación, cancelación y oposición)",
         icon: "shield",
         blocks: [
           {
@@ -437,8 +510,8 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
       },
       {
         id: "organo-control",
-        tocLabel: "5. Órgano de control (AAIP)",
-        heading: "5. Órgano de control de la Ley 25.326 (AAIP)",
+        tocLabel: "6. Órgano de control (AAIP)",
+        heading: "6. Órgano de control de la Ley 25.326 (AAIP)",
         icon: "shield",
         highlight: "earth",
         blocks: [
@@ -483,8 +556,8 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
       },
       {
         id: "seguridad-owasp",
-        tocLabel: "6. Seguridad de la información (OWASP)",
-        heading: "6. Medidas de seguridad de la información (OWASP)",
+        tocLabel: "7. Seguridad de la información (OWASP)",
+        heading: "7. Medidas de seguridad de la información (OWASP)",
         icon: "lock",
         blocks: [
           {
@@ -507,7 +580,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
               [
                 { strong: "Almacenamiento seguro:" },
                 {
-                  text: " Contraseñas procesadas mediante funciones hash criptográficas y salado (salted password hashing).",
+                  text: " Contraseñas procesadas mediante funciones hash criptográficas y salado (salted password hashing), junto con cifrado de datos sensibles en reposo.",
                 },
               ],
               [
@@ -528,8 +601,8 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
       },
       {
         id: "contacto",
-        tocLabel: "7. Contacto y consultas",
-        heading: "7. Contacto y consultas legales",
+        tocLabel: "8. Contacto y consultas",
+        heading: "8. Contacto y consultas legales",
         icon: "mail",
         blocks: [
           {

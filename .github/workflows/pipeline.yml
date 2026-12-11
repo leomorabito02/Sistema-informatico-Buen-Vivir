@@ -122,7 +122,7 @@ jobs:
 
       - name: Build Angular (production)
         working-directory: frontend
-        run: pnpm exec ng build --configuration production
+        run: pnpm run build --configuration production
 
       - name: Upload Angular artifact
         uses: actions/upload-artifact@v4

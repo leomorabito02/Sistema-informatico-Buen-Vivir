@@ -2,9 +2,13 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <title>Sistema Informático Buen Vivir</title>
+    <title>Buen Vivir — Centro de Ecología Integral</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Buen Vivir es una plataforma comunitaria gratuita de acompañamiento integral, cursos de capacitación, desarrollo personal, concientización ambiental y vinculación laboral del Centro Barrial La Otra Orilla (Alta Gracia, Córdoba)."
+    />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
     <link rel="icon" type="image/png" href="assets/logo.png" />
     <link rel="manifest" href="manifest.webmanifest" />
@@ -12,7 +16,46 @@
     <script src="assets/env.js"></script>
   </head>
   <body>
-    <app-root></app-root>
+    <app-root>
+      <main
+        style="
+          max-width: 820px;
+          margin: 2rem auto;
+          padding: 0 1.25rem;
+          font-family: system-ui, sans-serif;
+          color: #1d1d1b;
+          line-height: 1.6;
+        "
+      >
+        <h1>Buen Vivir</h1>
+        <p>
+          <strong
+            >Centro de Ecología Integral · Centro Barrial "La Otra
+            Orilla"</strong
+          >
+          — Alta Gracia, Provincia de Córdoba, Argentina.
+        </p>
+        <p>
+          Buen Vivir es una plataforma pública y gratuita de acompañamiento
+          integral para personas en situación de vulnerabilidad y el cuidado de
+          la casa común. Transformamos vidas y protegemos el medioambiente a
+          través de la educación, el trabajo digno y el desarrollo personal.
+        </p>
+        <p>
+          Cualquier visitante puede consultar libremente, sin iniciar sesión, la
+          información institucional, las campañas de concientización ambiental,
+          la biblioteca de recursos comunitarios y las políticas legales del
+          centro.
+        </p>
+        <nav aria-label="Enlaces institucionales">
+          <a href="/campanas-publico">Campañas y concientización</a> ·
+          <a href="/privacidad">Política de privacidad</a> ·
+          <a href="/terminos">Términos y condiciones</a> ·
+          <a href="/cookies">Política de cookies</a> ·
+          <a href="/contacto">Contacto</a>
+        </nav>
+      </main>
+    </app-root>
     <noscript
       >Por favor activa JavaScript para continuar usando Buen Vivir
       PWA.</noscript

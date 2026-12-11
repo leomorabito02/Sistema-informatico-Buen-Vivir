@@ -30,7 +30,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(clonedReq).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401 && !req.url.includes("/api/v1/auth/")) {
+      if (
+        error.status === 401 &&
+        !req.url.includes("/api/v1/auth/") &&
+        !req.url.includes("/api/biblioteca")
+      ) {
         if (!isRefreshing) {
           isRefreshing = true;
           refreshTokenSubject.next(null);
