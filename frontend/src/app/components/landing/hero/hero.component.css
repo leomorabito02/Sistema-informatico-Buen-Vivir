@@ -24,15 +24,25 @@
   background: rgba(255, 255, 255, 0.06);
 }
 
-.hero-bg-circles::after {
-  content: "";
+.hero-logo-watermark {
+  --hero-logo-size: clamp(26rem, 48vw, 46rem);
   position: absolute;
-  bottom: -8rem;
-  right: -8rem;
-  width: 24rem;
-  height: 24rem;
+  right: calc(var(--hero-logo-size) * -0.44);
+  bottom: calc(var(--hero-logo-size) * -0.44);
+  width: var(--hero-logo-size);
+  height: var(--hero-logo-size);
+  object-fit: contain;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.06);
+  opacity: 0.16;
+  filter: brightness(0.75) contrast(2.5);
+  mix-blend-mode: screen;
+  user-select: none;
+}
+
+@media (max-width: 640px) {
+  .hero-logo-watermark {
+    opacity: 0.12;
+  }
 }
 
 .hero-nav {

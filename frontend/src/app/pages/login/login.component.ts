@@ -18,6 +18,12 @@ import {
 } from "lucide-angular";
 import { AuthService } from "../../services/auth.service";
 import { AvailableAccount } from "../../core/models/auth.model";
+import {
+  AUTH_INPUT_LIMITS,
+  noNullByteValidator,
+  sanitizeEmailInput,
+  sanitizeTwofaCode,
+} from "../../shared/utils/auth-input";
 
 import { ButtonModule } from "primeng/button";
 import { CardModule } from "primeng/card";
@@ -92,6 +98,7 @@ export class LoginComponent implements OnInit {
   failedAttempts = 0;
   MAX_ATTEMPTS = 5;
   showPassword = false;
+  readonly limits = AUTH_INPUT_LIMITS;
 
   // 2FA state
   is2faStep = false;
@@ -105,17 +112,34 @@ export class LoginComponent implements OnInit {
 
   constructor() {
     this.loginForm = this.fb.group({
-      email: ["", [Validators.required, Validators.email]],
-      password: ["", [Validators.required, Validators.minLength(4)]],
+      email: [
+        "",
+        [
+          Validators.required,
+          Validators.email,
+          Validators.maxLength(AUTH_INPUT_LIMITS.emailMax),
+        ],
+      ],
+      password: [
+        "",
+        [
+          Validators.required,
+          Validators.minLength(AUTH_INPUT_LIMITS.loginPasswordMin),
+          Validators.maxLength(AUTH_INPUT_LIMITS.passwordMax),
+          noNullByteValidator,
+        ],
+      ],
       rememberMe: [false],
     });
   }
 
   ngOnInit(): void {
-    const savedEmail = localStorage.getItem("rememberedEmail");
+    const savedEmail = sanitizeEmailInput(
+      localStorage.getItem("rememberedEmail"),
+    );
     if (savedEmail) {
       this.loginForm.patchValue({
-        email: savedEmail,
+        email: savedEmail.slice(0, AUTH_INPUT_LIMITS.emailMax),
         rememberMe: true,
       });
     }
@@ -130,17 +154,39 @@ export class LoginComponent implements OnInit {
     if (c["email"].hasError("required") || c["password"].hasError("required")) {
       return "Por favor, ingresá tu email y contraseña.";
     }
+    if (c["email"].hasError("maxlength")) {
+      return `El email no puede superar los ${AUTH_INPUT_LIMITS.emailMax} caracteres.`;
+    }
     if (c["email"].hasError("email")) {
       return "Por favor, ingresá un correo electrónico válido.";
     }
     if (c["password"].hasError("minlength")) {
-      return "La contraseña debe tener al menos 4 caracteres.";
+      return `La contraseña debe tener al menos ${AUTH_INPUT_LIMITS.loginPasswordMin} caracteres.`;
+    }
+    if (c["password"].hasError("maxlength")) {
+      return `La contraseña no puede superar los ${AUTH_INPUT_LIMITS.passwordMax} caracteres.`;
+    }
+    if (c["password"].hasError("invalidChars")) {
+      return "La contraseña contiene caracteres inválidos.";
     }
     return "Por favor, completá los campos del formulario correctamente.";
   }
 
+  onTwofaCodeInput(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    if (!input) return;
+    const clean = sanitizeTwofaCode(input.value);
+    this.twofaCode = clean;
+    if (input.value !== clean) {
+      input.value = clean;
+    }
+  }
+
   onSubmit() {
     if (this.locked || this.loading || this.googleLoading) return;
+
+    const cleanEmail = sanitizeEmailInput(this.loginForm.value.email);
+    this.loginForm.patchValue({ email: cleanEmail });
 
     if (this.loginForm.invalid) {
       this.loginForm.markAllAsTouched();
@@ -148,7 +194,8 @@ export class LoginComponent implements OnInit {
       return;
     }
 
-    const { email, password, rememberMe } = this.loginForm.value;
+    const email = cleanEmail;
+    const { password, rememberMe } = this.loginForm.value;
 
     if (rememberMe) {
       localStorage.setItem("rememberedEmail", email);
@@ -239,13 +286,20 @@ export class LoginComponent implements OnInit {
   }
 
   onVerifyTwofa(): void {
-    if (this.loading || this.twofaCode?.trim().length !== 6) return;
+    const cleanCode = sanitizeTwofaCode(this.twofaCode);
+    this.twofaCode = cleanCode;
+    if (
+      this.loading ||
+      cleanCode.length !== AUTH_INPUT_LIMITS.twofaCodeLength
+    ) {
+      return;
+    }
     this.loading = true;
     this.loginError = "";
     this.resendSuccess = "";
 
     this.authService
-      .verifyTwoFactor(this.twofaNonce, this.twofaCode.trim(), this.trustDevice)
+      .verifyTwoFactor(this.twofaNonce, cleanCode, this.trustDevice)
       .subscribe({
         next: (res) => {
           this.loading = false;

@@ -150,13 +150,13 @@ func (c *AuthController) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	req.Email = strings.TrimSpace(req.Email)
-	req.FirstName = strings.TrimSpace(req.FirstName)
-	req.LastName = strings.TrimSpace(req.LastName)
-	req.Phone = strings.TrimSpace(req.Phone)
+	req.Email = utils.SanitizeEmail(req.Email)
+	req.FirstName = utils.SanitizeText(req.FirstName)
+	req.LastName = utils.SanitizeText(req.LastName)
+	req.Phone = utils.SanitizePhone(req.Phone)
 
 	if err := c.validate.Struct(req); err != nil {
-		writeJSONError(w, http.StatusBadRequest, "Datos de registro inválidos: revise nombre, apellido, email, teléfono y contraseña (mínimo 8 caracteres, con mayúscula, minúscula y carácter especial).")
+		writeJSONError(w, http.StatusBadRequest, "Datos de registro inválidos: revise nombre, apellido (2-50 caracteres), email, teléfono (6-20 caracteres) y contraseña (8-72 caracteres, con mayúscula, minúscula y carácter especial).")
 		return
 	}
 
@@ -197,7 +197,11 @@ func (c *AuthController) CheckCredentials(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	req.Email = strings.TrimSpace(req.Email)
+	req.Email = utils.SanitizeEmail(req.Email)
+	if strings.ContainsRune(req.Password, '\x00') {
+		writeJSONError(w, http.StatusBadRequest, "Debe ingresar un correo electrónico válido y su contraseña.")
+		return
+	}
 	if cookie, err := r.Cookie(cookieTrustedDevice); err == nil {
 		req.TrustedDevice = cookie.Value
 	}

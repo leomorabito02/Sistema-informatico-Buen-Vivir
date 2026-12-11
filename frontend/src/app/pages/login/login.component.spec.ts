@@ -69,6 +69,28 @@ describe("LoginComponent", () => {
       component.onSubmit();
       expect(component.loginError).toContain("al menos 4 caracteres");
     });
+
+    it("should reject password above 72 characters and sanitize email on submit", () => {
+      // Arrange
+      authServiceSpy.checkCredentials.and.returnValue(
+        of({ accounts: [], login_nonce: "n" } as any),
+      );
+      component.loginForm.setValue({
+        email: "  TEST@Gmail.COM ",
+        password: "a".repeat(73),
+        rememberMe: false,
+      });
+
+      // Act
+      component.onSubmit();
+
+      // Assert
+      expect(component.loginForm.controls["email"].value).toBe(
+        "test@gmail.com",
+      );
+      expect(component.loginError).toContain("72 caracteres");
+      expect(authServiceSpy.checkCredentials).not.toHaveBeenCalled();
+    });
   });
 
   describe("Successful Login", () => {
@@ -457,6 +479,20 @@ describe("LoginComponent", () => {
         "r1",
         "step2-nonce",
       );
+    });
+
+    it("should render the register button inside the login card", () => {
+      // Arrange
+      const cardElement = fixture.nativeElement.querySelector(".auth-card");
+
+      // Act
+      const registerButton = cardElement?.querySelector(
+        "a.btn-register",
+      ) as HTMLAnchorElement | null;
+
+      // Assert
+      expect(registerButton).toBeTruthy();
+      expect(registerButton?.textContent?.trim()).toBe("Registrate acá");
     });
 
     it("should reset 2FA state on cancelTwofa", () => {

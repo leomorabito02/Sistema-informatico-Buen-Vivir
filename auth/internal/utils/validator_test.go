@@ -2,6 +2,7 @@ package utils_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -50,4 +51,29 @@ func TestFormatValidationError(t *testing.T) {
 	genericErr := errors.New("generic error")
 	formatted2 := utils.FormatValidationError(genericErr)
 	assert.Nil(t, formatted2)
+}
+
+func TestValidator_MaxLimitsAndSanitization(t *testing.T) {
+	// Arrange
+	v := utils.GetValidator()
+	tooLongPassword := strings.Repeat("Aa1!", 19) // 76 chars > 72
+
+	type authSample struct {
+		Password string `validate:"max=72,password"`
+		Phone    string `validate:"phone"`
+	}
+
+	// Act
+	pwErr := v.Struct(&authSample{Password: tooLongPassword, Phone: "+54 9 3547 45-6184"})
+	phoneOk := v.Struct(&authSample{Password: "RightPass1!", Phone: "+54 9 3547 45-6184"})
+	phoneBad := v.Struct(&authSample{Password: "RightPass1!", Phone: "<script>123456</script>"})
+	sanitizedName := utils.SanitizeText("  Ana  <script>  Pérez\x00 ")
+	sanitizedEmail := utils.SanitizeEmail("  ANA@Gmail.com \n")
+
+	// Assert
+	assert.Error(t, pwErr)
+	assert.NoError(t, phoneOk)
+	assert.Error(t, phoneBad)
+	assert.Equal(t, "Ana script Pérez", sanitizedName)
+	assert.Equal(t, "ana@gmail.com", sanitizedEmail)
 }

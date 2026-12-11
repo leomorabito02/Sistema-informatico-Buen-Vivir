@@ -1,0 +1,21 @@
+<section class="roles-section">
+  <div class="container">
+    <div class="text-center">
+      <h2 class="section-title">¿Quiénes forman parte?</h2>
+      <p class="section-subtitle">
+        Conocé los roles de nuestra comunidad y qué hace cada persona en Buen
+        Vivir
+      </p>
+    </div>
+
+    <div class="roles-grid">
+      <article class="role-card" *ngFor="let role of roles">
+        <div class="role-icon">
+          <lucide-angular [img]="role.icon"></lucide-angular>
+        </div>
+        <h3>{{ role.title }}</h3>
+        <p>{{ role.description }}</p>
+      </article>
+    </div>
+  </div>
+</section>

@@ -50,10 +50,11 @@
         >
           <div class="form-grid">
             <div class="form-group">
-              <label class="form-label">Nombre</label>
+              <label class="form-label" for="firstName">Nombre</label>
               <div class="input-wrapper p-input-icon-left">
                 <i class="pi pi-user input-icon-pi"></i>
                 <input
+                  id="firstName"
                   pInputText
                   type="text"
                   formControlName="firstName"
@@ -63,15 +64,27 @@
                       registerForm.get('firstName')?.invalid &&
                       registerForm.get('firstName')?.touched,
                   }"
+                  [attr.maxlength]="limits.firstNameMax"
                   placeholder="Juan"
                 />
               </div>
+              <p
+                *ngIf="
+                  registerForm.get('firstName')?.invalid &&
+                  registerForm.get('firstName')?.touched
+                "
+                class="input-error"
+              >
+                Entre {{ limits.firstNameMin }} y
+                {{ limits.firstNameMax }} caracteres válidos.
+              </p>
             </div>
             <div class="form-group">
-              <label class="form-label">Apellido</label>
+              <label class="form-label" for="lastName">Apellido</label>
               <div class="input-wrapper p-input-icon-left">
                 <i class="pi pi-user input-icon-pi"></i>
                 <input
+                  id="lastName"
                   pInputText
                   type="text"
                   formControlName="lastName"
@@ -81,17 +94,29 @@
                       registerForm.get('lastName')?.invalid &&
                       registerForm.get('lastName')?.touched,
                   }"
+                  [attr.maxlength]="limits.lastNameMax"
                   placeholder="Pérez"
                 />
               </div>
+              <p
+                *ngIf="
+                  registerForm.get('lastName')?.invalid &&
+                  registerForm.get('lastName')?.touched
+                "
+                class="input-error"
+              >
+                Entre {{ limits.lastNameMin }} y
+                {{ limits.lastNameMax }} caracteres válidos.
+              </p>
             </div>
           </div>
 
           <div class="form-group">
-            <label class="form-label">Email</label>
+            <label class="form-label" for="email">Email</label>
             <div class="input-wrapper p-input-icon-left">
               <i class="pi pi-envelope input-icon-pi"></i>
               <input
+                id="email"
                 pInputText
                 type="email"
                 formControlName="email"
@@ -101,6 +126,7 @@
                     registerForm.get('email')?.invalid &&
                     registerForm.get('email')?.touched,
                 }"
+                [attr.maxlength]="limits.emailMax"
                 placeholder="tu@email.com"
               />
             </div>
@@ -116,10 +142,11 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label">Teléfono</label>
+            <label class="form-label" for="phone">Teléfono</label>
             <div class="input-wrapper p-input-icon-left">
               <i class="pi pi-phone input-icon-pi"></i>
               <input
+                id="phone"
                 pInputText
                 type="tel"
                 formControlName="phone"
@@ -129,48 +156,134 @@
                     registerForm.get('phone')?.invalid &&
                     registerForm.get('phone')?.touched,
                 }"
+                [attr.maxlength]="limits.phoneMax"
                 placeholder="+54 9 11 1234-5678"
               />
             </div>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Rol</label>
-            <select formControlName="role" class="form-select p-inputtext-sm">
-              <option *ngFor="let role of roles" [value]="role.value">
-                {{ role.label }}
-              </option>
-            </select>
-            <p class="input-hint">
-              <span *ngIf="registerForm.get('role')?.value === 'volunteer'"
-                >Los voluntarios deben ser aprobados por los coordinadores</span
-              >
-              <span *ngIf="registerForm.get('role')?.value === 'teacher'"
-                >Los docentes deben ser aprobados por el
-                coordinador/administrador antes de tener acceso al portal
-                educativo</span
-              >
-              <span
-                *ngIf="registerForm.get('role')?.value === 'teacher_external'"
-                >Para docentes de otras instituciones que quieren compartir
-                material en la biblioteca pública. La cuenta y cada material que
-                subas pasan por la aprobación del administrador</span
-              >
-              <span *ngIf="registerForm.get('role')?.value === 'participant'"
-                >Podrás acceder a cursos y talleres</span
-              >
-              <span *ngIf="registerForm.get('role')?.value === 'company'"
-                >Tu cuenta quedará pendiente de aprobación del administrador
-                antes de poder publicar ofertas laborales</span
-              >
+            <p
+              *ngIf="
+                registerForm.get('phone')?.invalid &&
+                registerForm.get('phone')?.touched
+              "
+              class="input-error"
+            >
+              Ingresá un teléfono válido ({{ limits.phoneMin }} a
+              {{ limits.phoneMax }} caracteres).
             </p>
           </div>
 
           <div class="form-group">
-            <label class="form-label">Contraseña</label>
+            <label class="form-label" for="role">Rol</label>
+
+            <div class="role-carousel" aria-label="Guía rápida de roles">
+              <div class="role-carousel-header">
+                <span class="role-carousel-kicker"
+                  >¿Qué hace cada rol? ({{ roleSlideIndex + 1 }}/{{
+                    roles.length
+                  }})</span
+                >
+                <div class="role-carousel-nav">
+                  <button
+                    type="button"
+                    class="role-nav-btn"
+                    aria-label="Rol anterior"
+                    (click)="prevRoleSlide()"
+                  >
+                    <lucide-angular
+                      [img]="ChevronLeftIcon"
+                      class="role-nav-icon"
+                    ></lucide-angular>
+                  </button>
+                  <button
+                    type="button"
+                    class="role-nav-btn"
+                    aria-label="Siguiente rol"
+                    (click)="nextRoleSlide()"
+                  >
+                    <lucide-angular
+                      [img]="ChevronRightIcon"
+                      class="role-nav-icon"
+                    ></lucide-angular>
+                  </button>
+                </div>
+              </div>
+
+              <div class="role-slide-card">
+                <div class="role-slide-top">
+                  <div class="role-slide-title-row">
+                    <span class="role-slide-icon">
+                      <lucide-angular
+                        [img]="activeRoleSlide.icon"
+                        class="role-icon-svg"
+                      ></lucide-angular>
+                    </span>
+                    <div>
+                      <h3 class="role-slide-title">
+                        {{ activeRoleSlide.label }}
+                      </h3>
+                      <p class="role-slide-summary">
+                        {{ activeRoleSlide.summary }}
+                      </p>
+                    </div>
+                  </div>
+                  <span class="role-slide-badge">{{
+                    activeRoleSlide.badge
+                  }}</span>
+                </div>
+
+                <ul class="role-slide-list">
+                  <li *ngFor="let item of activeRoleSlide.capabilities">
+                    {{ item }}
+                  </li>
+                </ul>
+
+                <div class="role-slide-footer">
+                  <div class="role-dots" role="tablist" aria-label="Roles">
+                    <button
+                      *ngFor="let r of roles; let i = index"
+                      type="button"
+                      class="role-dot"
+                      [class.active]="i === roleSlideIndex"
+                      [attr.aria-label]="'Ver rol ' + r.label"
+                      (click)="goToRoleSlide(i)"
+                    ></button>
+                  </div>
+                  <button
+                    type="button"
+                    class="role-choose-btn"
+                    [class.selected]="
+                      registerForm.get('role')?.value === activeRoleSlide.value
+                    "
+                    (click)="selectCarouselRole()"
+                  >
+                    {{
+                      registerForm.get("role")?.value === activeRoleSlide.value
+                        ? "Rol seleccionado"
+                        : "Elegir este rol"
+                    }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <select
+              id="role"
+              formControlName="role"
+              class="form-select p-inputtext-sm"
+              (change)="syncRoleSlideToValue($any($event.target).value)"
+            >
+              <option *ngFor="let role of roles" [value]="role.value">
+                {{ role.label }}
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="password">Contraseña</label>
             <div class="input-wrapper p-input-icon-left">
               <i class="pi pi-lock input-icon-pi"></i>
               <input
+                id="password"
                 pInputText
                 [type]="showPassword ? 'text' : 'password'"
                 formControlName="password"
@@ -180,6 +293,7 @@
                     registerForm.get('password')?.invalid &&
                     registerForm.get('password')?.touched,
                 }"
+                [attr.maxlength]="limits.passwordMax"
                 placeholder="••••••••"
               />
               <button
@@ -208,7 +322,16 @@
                 >La contraseña es obligatoria.</span
               >
               <span *ngIf="registerForm.get('password')?.hasError('minlength')"
-                >La contraseña debe tener al menos 8 caracteres.</span
+                >La contraseña debe tener al menos
+                {{ limits.registerPasswordMin }} caracteres.</span
+              >
+              <span *ngIf="registerForm.get('password')?.hasError('maxlength')"
+                >La contraseña no puede superar los
+                {{ limits.passwordMax }} caracteres.</span
+              >
+              <span
+                *ngIf="registerForm.get('password')?.hasError('invalidChars')"
+                >La contraseña contiene caracteres inválidos.</span
               >
               <span
                 *ngIf="registerForm.get('password')?.hasError('missingUpper')"
@@ -227,10 +350,13 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label">Confirmar contraseña</label>
+            <label class="form-label" for="confirmPassword"
+              >Confirmar contraseña</label
+            >
             <div class="input-wrapper p-input-icon-left">
               <i class="pi pi-lock input-icon-pi"></i>
               <input
+                id="confirmPassword"
                 pInputText
                 [type]="showConfirmPassword ? 'text' : 'password'"
                 formControlName="confirmPassword"
@@ -240,6 +366,7 @@
                     registerForm.hasError('passwordMismatch') &&
                     registerForm.get('confirmPassword')?.touched,
                 }"
+                [attr.maxlength]="limits.passwordMax"
                 placeholder="••••••••"
               />
               <button
@@ -277,9 +404,33 @@
               formControlName="terms"
               class="checkbox-input"
             />
-            <label for="terms" class="checkbox-text">
-              Acepto los términos y condiciones y la política de privacidad
-            </label>
+            <div class="checkbox-text">
+              <label for="terms" class="checkbox-label-inline"
+                >Acepto los</label
+              >
+              <button
+                type="button"
+                class="legal-inline-btn"
+                (click)="openLegalModal('terms')"
+              >
+                términos y condiciones</button
+              >, la
+              <button
+                type="button"
+                class="legal-inline-btn"
+                (click)="openLegalModal('privacy')"
+              >
+                política de privacidad
+              </button>
+              <span>y la</span>
+              <button
+                type="button"
+                class="legal-inline-btn"
+                (click)="openLegalModal('cookies')"
+              >
+                política de cookies
+              </button>
+            </div>
           </div>
 
           <div *ngIf="registerError" class="error-msg my-2">
@@ -299,14 +450,68 @@
             <span>{{ loading ? "Creando cuenta..." : "Crear cuenta" }}</span>
           </button>
         </form>
+
+        <div *ngIf="!registered" class="auth-login-prompt">
+          <p class="auth-login-text">¿Ya tenés cuenta?</p>
+          <a routerLink="/login" class="btn-login-link">Iniciá sesión</a>
+        </div>
       </p-card>
 
       <div *ngIf="!registered" class="auth-footer">
-        ¿Ya tenés cuenta?
-        <a routerLink="/login" class="auth-link">Iniciá sesión</a>
-        <br /><br />
         <a routerLink="/" class="auth-link">Volver a la pantalla principal</a>
       </div>
     </div>
   </div>
 </div>
+
+<p-dialog
+  [(visible)]="legalModalVisible"
+  [modal]="true"
+  [dismissableMask]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [header]="activeLegalDocument.title"
+  [style]="{ width: '92vw', maxWidth: '48rem' }"
+  [contentStyle]="{ maxHeight: '68vh', overflowY: 'auto' }"
+>
+  <div class="legal-modal-tabs" role="tablist">
+    <button
+      *ngFor="let tab of legalTabs"
+      type="button"
+      role="tab"
+      [attr.aria-selected]="legalModalType === tab.key"
+      class="legal-modal-tab"
+      [class.active]="legalModalType === tab.key"
+      (click)="openLegalModal(tab.key)"
+    >
+      {{ tab.tabLabel }}
+    </button>
+  </div>
+
+  <p class="legal-modal-updated">
+    Última actualización: {{ activeLegalDocument.lastUpdated }}
+  </p>
+
+  <app-legal-content [doc]="legalModalType"></app-legal-content>
+
+  <ng-template pTemplate="footer">
+    <div class="legal-modal-footer">
+      <div class="legal-modal-actions">
+        <button
+          type="button"
+          class="btn-modal-secondary"
+          (click)="legalModalVisible = false"
+        >
+          Cerrar
+        </button>
+        <button
+          type="button"
+          class="btn-modal-primary"
+          (click)="acceptLegalAndClose()"
+        >
+          Aceptar y cerrar
+        </button>
+      </div>
+    </div>
+  </ng-template>
+</p-dialog>

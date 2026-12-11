@@ -27,8 +27,11 @@ func ValidateURLOrRelative(val string) bool {
 	return true
 }
 
-// ValidatePasswordComplexity checks that a password has >=8 chars, 1 uppercase, 1 lowercase, 1 special character.
+// ValidatePasswordComplexity checks that a password has >=8 chars, 1 uppercase, 1 lowercase, 1 special character, and no null bytes.
 func ValidatePasswordComplexity(password string) error {
+	if strings.ContainsRune(password, '\x00') {
+		return errors.New("la contraseña contiene caracteres inválidos")
+	}
 	if len(password) < 8 {
 		return errors.New("la contraseña debe tener al menos 8 caracteres")
 	}
@@ -74,6 +77,14 @@ func GetValidator() *validator.Validate {
 		_ = validate.RegisterValidation("dni", func(fl validator.FieldLevel) bool {
 			return dniPattern.MatchString(strings.TrimSpace(fl.Field().String()))
 		})
+
+		_ = validate.RegisterValidation("phone", func(fl validator.FieldLevel) bool {
+			return isValidPhone(fl.Field().String())
+		})
+
+		_ = validate.RegisterValidation("person_name", func(fl validator.FieldLevel) bool {
+			return isValidPersonName(fl.Field().String())
+		})
 	}
 	return validate
 }
@@ -90,3 +101,35 @@ func FormatValidationError(err error) map[string]string {
 }
 
 var dniPattern = regexp.MustCompile(`^\d{7,8}$`)
+var phonePattern = regexp.MustCompile(`^[0-9+\-()\s]{6,20}$`)
+
+func isValidPhone(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if !phonePattern.MatchString(trimmed) {
+		return false
+	}
+	digits := 0
+	for _, r := range trimmed {
+		if r >= '0' && r <= '9' {
+			digits++
+		}
+	}
+	return digits >= 6
+}
+
+func isValidPersonName(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.ContainsAny(trimmed, "<>{}[]") {
+		return false
+	}
+	hasLetter := false
+	for _, r := range trimmed {
+		if unicode.IsControl(r) {
+			return false
+		}
+		if unicode.IsLetter(r) {
+			hasLetter = true
+		}
+	}
+	return hasLetter
+}

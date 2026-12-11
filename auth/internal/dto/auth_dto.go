@@ -3,11 +3,11 @@ package dto
 import "auth/internal/models"
 
 type RegisterRequest struct {
-	FirstName string `json:"first_name" validate:"required,min=2"`
-	LastName  string `json:"last_name" validate:"required,min=2"`
-	Email     string `json:"email" validate:"required,email"`
-	Phone     string `json:"phone" validate:"required"`
-	Password  string `json:"password" validate:"required,password"`
+	FirstName string `json:"first_name" validate:"required,min=2,max=50,person_name"`
+	LastName  string `json:"last_name" validate:"required,min=2,max=50,person_name"`
+	Email     string `json:"email" validate:"required,email,max=254"`
+	Phone     string `json:"phone" validate:"required,min=6,max=20,phone"`
+	Password  string `json:"password" validate:"required,max=72,password"`
 	Role      string `json:"role" validate:"required,oneof=admin volunteer participant teacher company"`
 	// IsExternal solo cuenta con role teacher: el docente externo se
 	// registra para subir material a la biblioteca pública (HU-23).
@@ -16,8 +16,8 @@ type RegisterRequest struct {
 
 // CheckCredentialsRequest is used in step 1: verify email and password without selecting a role
 type CheckCredentialsRequest struct {
-	Email         string `json:"email" validate:"required,email"`
-	Password      string `json:"password" validate:"required"`
+	Email         string `json:"email" validate:"required,email,max=254"`
+	Password      string `json:"password" validate:"required,max=72"`
 	TrustedDevice string `json:"-"`
 	UserAgent     string `json:"-"`
 }
@@ -46,7 +46,7 @@ type CheckCredentialsResponse struct {
 // VerifyTwofaRequest verifies the 2FA challenge code during login
 type VerifyTwofaRequest struct {
 	TwofaNonce  string `json:"twofa_nonce" validate:"required"`
-	Code        string `json:"code" validate:"required,min=6,max=6"`
+	Code        string `json:"code" validate:"required,min=6,max=6,numeric"`
 	TrustDevice bool   `json:"trust_device"`
 }
 
@@ -117,7 +117,7 @@ type LoginResponse struct {
 }
 
 type ForgotPasswordRequest struct {
-	Email string `json:"email" validate:"required,email"`
+	Email string `json:"email" validate:"required,email,max=254"`
 }
 
 type ResetPasswordRequest struct {
