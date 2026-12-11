@@ -8,8 +8,8 @@ import {
   ReactiveFormsModule,
   Validators,
 } from "@angular/forms";
-import { Auth, signInWithPopup, GoogleAuthProvider } from "@angular/fire/auth";
 import { from, switchMap, firstValueFrom, of, catchError } from "rxjs";
+import { signInWithGooglePopupLazy } from "../../../shared/utils/firebase-lazy";
 import { ProfileService } from "../../../services/profile.service";
 import { ProfileResponse } from "../../../core/models/auth.model";
 import { generateQRCodeSVG } from "../../../shared/utils/qr-code.util";
@@ -61,7 +61,6 @@ import {
 export class MiPerfilComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly profileService = inject(ProfileService);
-  private readonly auth = inject(Auth);
   private readonly rxResumeService = inject(RxResumeService);
   private readonly usersService = inject(UsersService);
   private readonly educationService = inject(EducationService);
@@ -505,16 +504,8 @@ export class MiPerfilComponent implements OnInit {
     this.googleSuccess = "";
     this.googleError = "";
 
-    const provider = new GoogleAuthProvider();
-    from(signInWithPopup(this.auth, provider))
+    from(signInWithGooglePopupLazy())
       .pipe(
-        switchMap((credential) =>
-          from(
-            credential.user
-              .getIdToken()
-              .then((idToken) => ({ idToken, googleId: credential.user.uid })),
-          ),
-        ),
         switchMap(({ idToken, googleId }) =>
           this.profileService.linkGoogleAccount(idToken, googleId),
         ),

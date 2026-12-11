@@ -10,7 +10,7 @@ import {
 } from "@angular/router";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { provideServiceWorker } from "@angular/service-worker";
-import { provideAnimationsAsync } from "@angular/platform-browser/animations/async";
+import { provideAnimationsAsync } from "@angular/platform-browser/animations/async"; // NOSONAR: required by PrimeNG 19 dialogs/toasts until PrimeNG 20+
 import { providePrimeNG } from "primeng/config";
 import { BuenVivirPreset } from "./theme/buen-vivir.preset";
 import { TRADUCCION_PRIMENG } from "./theme/primeng-traduccion";
@@ -18,11 +18,6 @@ import { routes } from "./app.routes";
 import { authInterceptor } from "./core/interceptors/auth.interceptor";
 import { errorInterceptor } from "./core/interceptors/error.interceptor";
 import { MessageService } from "primeng/api";
-
-import { provideFirebaseApp, initializeApp } from "@angular/fire/app";
-import { provideAuth, getAuth } from "@angular/fire/auth";
-import { provideMessaging, getMessaging } from "@angular/fire/messaging";
-import { environment } from "../environments/environment";
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -41,14 +36,11 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
     // PrimeNG 19 (p-dialog, p-toast) aún usa triggers de @angular/animations;
     // carga diferida hasta migrar a PrimeNG 20+.
-    provideAnimationsAsync(),
+    provideAnimationsAsync(), // NOSONAR: required by PrimeNG 19 dialogs/toasts until PrimeNG 20+
     provideServiceWorker("ngsw-worker.js", {
       enabled: !isDevMode(),
       registrationStrategy: "registerWhenStable:30000",
     }),
-    provideFirebaseApp(() => initializeApp(environment.firebase)),
-    provideAuth(() => getAuth()),
-    provideMessaging(() => getMessaging()),
     providePrimeNG({
       theme: {
         preset: BuenVivirPreset,
