@@ -19,6 +19,11 @@ function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
+function renderAnchor(href, label, external) {
+  const attrs = external ? ' target="_blank" rel="noopener"' : "";
+  return `<a href="${escapeHtml(href)}"${attrs}>${escapeHtml(label)}</a>`;
+}
+
 function renderRuns(runs) {
   return runs
     .map((run) => {
@@ -26,14 +31,50 @@ function renderRuns(runs) {
       if (run.strong) return `<strong>${escapeHtml(run.strong)}</strong>`;
       if (run.em) return `<em>${escapeHtml(run.em)}</em>`;
       if (run.link) {
-        const attrs = run.link.external
-          ? ' target="_blank" rel="noopener"'
-          : "";
-        return `<a href="${escapeHtml(run.link.href)}"${attrs}>${escapeHtml(run.link.label)}</a>`;
+        return renderAnchor(run.link.href, run.link.label, run.link.external);
       }
       return "";
     })
     .join("");
+}
+
+function renderListBlock(items) {
+  const listItems = items
+    .map((item) => `<li>${renderRuns(item)}</li>`)
+    .join("");
+  return `<ul>${listItems}</ul>`;
+}
+
+function renderTableBlock(headers, rows) {
+  const headerCells = headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("");
+  const head = `<tr>${headerCells}</tr>`;
+  const body = rows
+    .map((row) => {
+      const cells = row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("");
+      return `<tr>${cells}</tr>`;
+    })
+    .join("");
+  return `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+
+function renderInfoBoxBlock(rows) {
+  const paragraphs = rows
+    .map((row) => {
+      const val = row.href
+        ? renderAnchor(row.href, row.value, row.external)
+        : escapeHtml(row.value);
+      return `<p><strong>${escapeHtml(row.label)}</strong> ${val}</p>`;
+    })
+    .join("");
+  return `<div>${paragraphs}</div>`;
+}
+
+function renderContactCardBlock(block) {
+  const linesHtml = block.lines
+    .map((line) => `<p>${escapeHtml(line)}</p>`)
+    .join("");
+  const emailLink = renderAnchor(`mailto:${block.email}`, block.email, false);
+  return `<div><p><strong>${escapeHtml(block.title)}</strong></p>${linesHtml}<p>Email: ${emailLink}</p></div>`;
 }
 
 function renderBlock(block) {
@@ -41,34 +82,15 @@ function renderBlock(block) {
     case "paragraph":
       return `<p>${renderRuns(block.runs)}</p>`;
     case "list":
-      return `<ul>${block.items.map((item) => `<li>${renderRuns(item)}</li>`).join("")}</ul>`;
-    case "table": {
-      const head = `<tr>${block.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr>`;
-      const body = block.rows
-        .map(
-          (row) =>
-            `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`,
-        )
-        .join("");
-      return `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
-    }
+      return renderListBlock(block.items);
+    case "table":
+      return renderTableBlock(block.headers, block.rows);
     case "quote":
       return `<blockquote>${renderRuns(block.runs)}</blockquote>`;
     case "info-box":
-      return `<div>${block.rows
-        .map((row) => {
-          const val = row.href
-            ? `<a href="${escapeHtml(row.href)}"${row.external ? ' target="_blank" rel="noopener"' : ""}>${escapeHtml(row.value)}</a>`
-            : escapeHtml(row.value);
-          return `<p><strong>${escapeHtml(row.label)}</strong> ${val}</p>`;
-        })
-        .join("")}</div>`;
+      return renderInfoBoxBlock(block.rows);
     case "contact-card":
-      return `<div><p><strong>${escapeHtml(block.title)}</strong></p>${block.lines
-        .map((line) => `<p>${escapeHtml(line)}</p>`)
-        .join(
-          "",
-        )}<p>Email: <a href="mailto:${escapeHtml(block.email)}">${escapeHtml(block.email)}</a></p></div>`;
+      return renderContactCardBlock(block);
     default:
       return "";
   }
@@ -130,6 +152,10 @@ for (const { slug, doc } of routes) {
   html = html.replace(
     /<meta\s+name="description"[\s\S]*?\/>/,
     `<meta name="description" content="${pageDesc}" />`,
+  );
+  html = html.replace(
+    /<link\s+rel="canonical"[\s\S]*?\/>/,
+    `<link rel="canonical" href="https://ceibuenvivir.org/${escapeHtml(slug)}" />`,
   );
   html = html.replace(
     /<app-root>[\s\S]*?<\/app-root>/,

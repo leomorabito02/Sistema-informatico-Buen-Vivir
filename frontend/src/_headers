@@ -1,8 +1,57 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
 /index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/privacidad
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/privacidad/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/terminos
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/terminos/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/cookies
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/cookies/index.html
   Cache-Control: no-cache, no-store, must-revalidate
 
 /ngsw-worker.js
   Cache-Control: no-cache, no-store, must-revalidate
 
+/ngsw.json
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/firebase-messaging-sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
 /assets/env.js
   Cache-Control: no-cache, no-store, must-revalidate
+
+/main-*.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/polyfills-*.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/chunk-*.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/styles-*.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/icons/*
+  Cache-Control: public, max-age=604800
+
+/assets/logo.png
+  Cache-Control: public, max-age=604800

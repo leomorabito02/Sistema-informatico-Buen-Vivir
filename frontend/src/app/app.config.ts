@@ -10,7 +10,7 @@ import {
 } from "@angular/router";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { provideServiceWorker } from "@angular/service-worker";
-import { provideAnimations } from "@angular/platform-browser/animations";
+import { provideAnimationsAsync } from "@angular/platform-browser/animations/async";
 import { providePrimeNG } from "primeng/config";
 import { BuenVivirPreset } from "./theme/buen-vivir.preset";
 import { TRADUCCION_PRIMENG } from "./theme/primeng-traduccion";
@@ -39,9 +39,9 @@ export const appConfig: ApplicationConfig = {
       withViewTransitions(),
     ),
     provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
-    // Sin esto, las animaciones de PrimeNG no terminan y el overlay de p-dialog o p-toast
-    // queda pegado en pantalla.
-    provideAnimations(),
+    // PrimeNG 19 (p-dialog, p-toast) aún usa triggers de @angular/animations;
+    // carga diferida hasta migrar a PrimeNG 20+.
+    provideAnimationsAsync(),
     provideServiceWorker("ngsw-worker.js", {
       enabled: !isDevMode(),
       registrationStrategy: "registerWhenStable:30000",
