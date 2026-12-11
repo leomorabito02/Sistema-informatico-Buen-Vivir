@@ -11,11 +11,32 @@ const TITULO = `[E2E] Taller ${unico()}`;
 const TITULO_EDITADO = `${TITULO} bis`;
 const API = "http://localhost:18080/api/v1";
 
+const TZ = "America/Argentina/Cordoba";
 const inicio = new Date(Date.now() + 20 * 60 * 60 * 1000);
-const dos = (n: number) => String(n).padStart(2, "0");
-const ymd = (d: Date) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
-const campo = (d: Date) => `${ymd(d)}T${dos(d.getHours())}:${dos(d.getMinutes())}`;
+const partesEnTZ = (d: Date): Record<string, string> =>
+  Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: TZ,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(d)
+      .map((p) => [p.type, p.value]),
+  );
+const ymd = (d: Date) => {
+  const p = partesEnTZ(d);
+  return `${p.year}-${p.month}-${p.day}`;
+};
+const campo = (d: Date) => {
+  const p = partesEnTZ(d);
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+};
 const enHoras = (h: number) => new Date(inicio.getTime() + h * 60 * 60 * 1000);
+const diaHoy = () => String(Number(partesEnTZ(new Date()).day));
 
 test.describe.configure({ mode: "serial" });
 
@@ -140,7 +161,7 @@ test.describe("Calendario: de la invitación a la cancelación", () => {
 
     await page.getByRole("button", { name: "Mes", exact: true }).click();
     await page.getByRole("button", { name: "Hoy", exact: true }).click();
-    await expect(page.locator(".mes .dia.hoy .numero")).toHaveText(String(new Date().getDate()));
+    await expect(page.locator(".mes .dia.hoy .numero")).toHaveText(diaHoy());
   });
 
   test("HU-63: en un celular el calendario no se sale de la pantalla", async ({ comoRol }) => {
@@ -160,7 +181,9 @@ test.describe("Calendario: de la invitación a la cancelación", () => {
     for (const vista of ["Día", "Mes"]) {
       await page.getByRole("button", { name: vista, exact: true }).click();
       await expect(page.locator(".page-container [aria-busy]")).toHaveAttribute("aria-busy", "false");
-      const { violations } = await new AxeBuilder({ page })
+      const { violations } = await new AxeBuilder({
+        page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]["page"],
+      })
         .include("app-calendario")
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();
