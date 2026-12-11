@@ -39,7 +39,7 @@ export const appConfig: ApplicationConfig = {
     provideAnimationsAsync(), // NOSONAR: required by PrimeNG 19 dialogs/toasts until PrimeNG 20+
     provideServiceWorker("ngsw-worker.js", {
       enabled: !isDevMode(),
-      registrationStrategy: "registerWhenStable:30000",
+      registrationStrategy: "registerWhenStable:5000",
     }),
     providePrimeNG({
       theme: {
