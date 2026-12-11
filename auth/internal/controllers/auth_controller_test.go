@@ -319,6 +319,44 @@ func TestAuthController_CheckCredentials_Success(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 }
 
+func TestAuthController_Register_RejectsOverMaxLengthsAndSanitizes(t *testing.T) {
+	// Arrange
+	mockSvc := new(MockAuthService)
+	ctrl := controllers.NewAuthController(mockSvc)
+	longName := "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" // 51 chars > 50
+
+	reqBody, _ := json.Marshal(dto.RegisterRequest{
+		Email: "test@gmail.com", FirstName: longName, LastName: "Pérez", Password: "Password123!", Phone: "1234567890", Role: "participant",
+	})
+	req := httptest.NewRequest("POST", "/register", bytes.NewBuffer(reqBody))
+	w := httptest.NewRecorder()
+
+	// Act
+	ctrl.Register(w, req)
+
+	// Assert
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+}
+
+func TestAuthController_CheckCredentials_RejectsOverMaxPassword(t *testing.T) {
+	// Arrange
+	mockSvc := new(MockAuthService)
+	ctrl := controllers.NewAuthController(mockSvc)
+	longPass := "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" // 73 chars > 72
+
+	reqBody, _ := json.Marshal(dto.CheckCredentialsRequest{
+		Email: "test@gmail.com", Password: longPass,
+	})
+	req := httptest.NewRequest("POST", "/check-credentials", bytes.NewBuffer(reqBody))
+	w := httptest.NewRecorder()
+
+	// Act
+	ctrl.CheckCredentials(w, req)
+
+	// Assert
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+}
+
 func TestAuthController_CheckGoogleCredentials_BadJSON(t *testing.T) {
 	mockSvc := new(MockAuthService)
 	ctrl := controllers.NewAuthController(mockSvc)

@@ -4,7 +4,8 @@ import { test, expect } from "../fixtures";
 test.describe("Páginas públicas", () => {
   test("la landing muestra el nombre del centro", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1, name: "Centro de Ecología Integral Buen Vivir" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Buen Vivir" })).toBeVisible();
+    await expect(page.locator(".hero-subtitle")).toContainText("Centro de Ecología Integral");
   });
 
   test("HU-50: las campañas publicadas se ven sin sesión", async ({ page }) => {

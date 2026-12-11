@@ -5,6 +5,8 @@ Allow: /privacidad
 Allow: /terminos
 Allow: /cookies
 Allow: /contacto
+Allow: /llms.txt
+Allow: /.well-known/ard.json
 Allow: /sitemap.xml
 
 # Disallow private and administrative areas

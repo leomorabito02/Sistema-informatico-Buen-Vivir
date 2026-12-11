@@ -5,9 +5,53 @@ import (
 	"encoding/hex"
 	"os"
 	"strings"
+	"unicode"
 )
 
 const hexCharset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+// SanitizeText strips control characters and HTML/template delimiters (<>{}[]),
+// collapses repeated whitespace, and trims leading/trailing spaces.
+func SanitizeText(raw string) string {
+	var b strings.Builder
+	b.Grow(len(raw))
+	for _, r := range raw {
+		if unicode.IsControl(r) {
+			continue
+		}
+		if strings.ContainsRune("<>{}[]", r) {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
+}
+
+// SanitizeEmail strips control characters, trims whitespace, and normalizes to lowercase.
+func SanitizeEmail(raw string) string {
+	var b strings.Builder
+	b.Grow(len(raw))
+	for _, r := range raw {
+		if unicode.IsControl(r) || unicode.IsSpace(r) {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return strings.ToLower(strings.TrimSpace(b.String()))
+}
+
+// SanitizePhone strips control characters, collapses repeated whitespace, and trims spaces.
+func SanitizePhone(raw string) string {
+	var b strings.Builder
+	b.Grow(len(raw))
+	for _, r := range raw {
+		if unicode.IsControl(r) {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
+}
 
 // GenerateRandomString returns a cryptographically secure random alphanumeric string of length n.
 func GenerateRandomString(n int) string {

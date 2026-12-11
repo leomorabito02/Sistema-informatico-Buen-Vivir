@@ -21,6 +21,7 @@
             "assets": [
               "src/favicon.ico",
               "src/robots.txt",
+              "src/llms.txt",
               "src/sitemap.xml",
               "src/.well-known",
               "src/_headers",
@@ -58,12 +59,14 @@
             "development": {
               "optimization": false,
               "extractLicenses": false,
-              "sourceMap": true
+              "sourceMap": true,
+              "serviceWorker": false
             },
             "local": {
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true,
+              "serviceWorker": false,
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",

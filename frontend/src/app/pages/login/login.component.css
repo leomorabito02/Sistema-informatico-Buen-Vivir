@@ -221,6 +221,36 @@
   height: 1.25rem;
   flex-shrink: 0;
 }
+.auth-register-prompt {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+.auth-register-text {
+  margin: 0 0 0.75rem;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+.btn-register {
+  width: 100%;
+  padding: 0.75rem 1.5rem;
+  border: 1.5px solid var(--primary, #485839);
+  border-radius: 0.5rem;
+  background-color: transparent;
+  color: var(--primary, #485839);
+  font-weight: 600;
+  font-size: var(--font-size-base);
+  font-family: inherit;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition-interactive);
+}
+.btn-register:hover {
+  background-color: var(--primary-10);
+}
 .auth-footer {
   text-align: center;
   margin-top: 1.5rem;

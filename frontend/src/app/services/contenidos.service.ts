@@ -6,6 +6,7 @@ import {
 } from "@angular/common/http";
 import { Observable, catchError, from, switchMap, throwError } from "rxjs";
 import { environment } from "../../environments/environment";
+import { SKIP_GLOBAL_ERROR_HEADER } from "../core/interceptors/error.interceptor";
 
 export type EstadoModeracion = "pendiente" | "aprobado" | "rechazado";
 
@@ -159,7 +160,12 @@ export class ContenidosService {
   // ── Biblioteca pública (sin sesión) ──
   biblioteca(): Observable<ContenidoPublico[]> {
     return this.http
-      .get<ContenidoPublico[]>(`${this.base}/api/biblioteca`)
+      .get<ContenidoPublico[]>(`${this.base}/api/biblioteca`, {
+        headers: {
+          [SKIP_GLOBAL_ERROR_HEADER]: "true",
+          "X-Skip-500-Redirect": "true",
+        },
+      })
       .pipe(catchError(this.error));
   }
 

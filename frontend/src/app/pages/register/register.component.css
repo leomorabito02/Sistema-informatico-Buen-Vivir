@@ -120,6 +120,161 @@
   margin-top: 0.25rem;
   margin-bottom: 0;
 }
+.role-carousel {
+  background: var(--neutral-50, #faf9f5);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.875rem;
+  margin-bottom: 0.75rem;
+}
+.role-carousel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.625rem;
+}
+.role-carousel-kicker {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.role-carousel-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.role-nav-btn {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--bg-white);
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: var(--transition-interactive);
+}
+.role-nav-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.role-nav-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.role-slide-card {
+  background: var(--bg-white);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  padding: 0.875rem;
+}
+.role-slide-top {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.625rem;
+}
+.role-slide-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+.role-slide-icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.375rem;
+  background: var(--primary-10);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.role-icon-svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.role-slide-title {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+.role-slide-summary {
+  margin: 0.15rem 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+.role-slide-badge {
+  align-self: flex-start;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--primary-10);
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+}
+.role-slide-list {
+  margin: 0 0 0.75rem;
+  padding-left: 1.1rem;
+  font-size: var(--font-size-xs);
+  color: var(--text-main);
+  line-height: 1.5;
+}
+.role-slide-list li + li {
+  margin-top: 0.2rem;
+}
+.role-slide-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+.role-dots {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.role-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  border: none;
+  padding: 0;
+  background: var(--border);
+  cursor: pointer;
+  transition: var(--transition-interactive);
+}
+.role-dot.active {
+  width: 1.15rem;
+  background: var(--primary);
+}
+.role-choose-btn {
+  padding: 0.3rem 0.7rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--primary);
+  background: transparent;
+  color: var(--primary);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition-interactive);
+}
+.role-choose-btn:hover {
+  background: var(--primary-10);
+}
+.role-choose-btn.selected {
+  background: var(--primary);
+  color: #ffffff;
+}
 .input-error {
   font-size: var(--font-size-xs);
   color: var(--destructive);
@@ -149,8 +304,25 @@
 .checkbox-text {
   font-size: var(--font-size-sm);
   color: var(--text-muted);
-  cursor: pointer;
   margin: 0;
+  line-height: 1.45;
+}
+.checkbox-label-inline {
+  cursor: pointer;
+}
+.legal-inline-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0 0.2rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.legal-inline-btn:hover {
+  color: var(--primary-hover, #3a472d);
 }
 .error-msg {
   display: flex;
@@ -194,6 +366,109 @@
 .btn-submit:disabled {
   opacity: 0.65;
   cursor: not-allowed;
+}
+.auth-login-prompt {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+.auth-login-text {
+  margin: 0 0 0.75rem;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+.btn-login-link {
+  width: 100%;
+  padding: 0.75rem 1.5rem;
+  border: 1.5px solid var(--primary, #485839);
+  border-radius: 0.5rem;
+  background-color: transparent;
+  color: var(--primary, #485839);
+  font-weight: 600;
+  font-size: var(--font-size-base);
+  font-family: inherit;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition-interactive);
+}
+.btn-login-link:hover {
+  background-color: var(--primary-10);
+}
+.legal-modal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+.legal-modal-tab {
+  padding: 0.45rem 0.9rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--transition-interactive);
+}
+.legal-modal-tab:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.legal-modal-tab.active {
+  background: var(--primary, #485839);
+  border-color: var(--primary, #485839);
+  color: #ffffff;
+}
+.legal-modal-updated {
+  margin: 0 0 1rem;
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+.legal-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  width: 100%;
+}
+.legal-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.btn-modal-secondary,
+.btn-modal-primary {
+  padding: 0.5rem 1rem;
+  border-radius: 0.375rem;
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition-interactive);
+}
+.btn-modal-secondary {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-main);
+}
+.btn-modal-secondary:hover {
+  background: var(--bg-cream);
+}
+.btn-modal-primary {
+  background: var(--primary, #485839);
+  border: 1px solid var(--primary, #485839);
+  color: #ffffff;
+}
+.btn-modal-primary:hover {
+  background: var(--primary-hover, #3a472d);
 }
 .auth-footer {
   text-align: center;
