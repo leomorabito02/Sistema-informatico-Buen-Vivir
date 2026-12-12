@@ -8,6 +8,7 @@ import { Router } from "@angular/router";
 import { catchError, throwError } from "rxjs";
 import { AlertService } from "../../services/alert.service";
 import { NetworkStatusService } from "../../services/network-status.service";
+import { resolveHttpErrorMessage } from "../../shared/utils/error-messages.util";
 
 export const SKIP_GLOBAL_ERROR_HEADER = "X-Skip-Global-Error";
 
@@ -60,9 +61,8 @@ function handleForbidden(
     return;
   }
 
-  alertService.showForbiddenDialog(
-    message || "No tienes permisos para realizar esta acción.",
-  );
+  const resolved = resolveHttpErrorMessage(error, "Acceso denegado");
+  alertService.showForbiddenDialog(resolved.message);
 }
 
 function navigateToNotFound(router: Router): void {
@@ -73,11 +73,8 @@ function notifyNotFound(
   error: HttpErrorResponse,
   alertService: AlertService,
 ): void {
-  alertService.showError(
-    "Recurso no encontrado",
-    error.error?.message ||
-      "El recurso solicitado no fue encontrado en el servidor.",
-  );
+  const resolved = resolveHttpErrorMessage(error, "Recurso no encontrado");
+  alertService.showError(resolved.title, resolved.message);
 }
 
 /**
@@ -92,10 +89,32 @@ function notifyServerError(
   error: HttpErrorResponse,
   alertService: AlertService,
 ): void {
-  alertService.showServerErrorDialog(
-    error.error?.message ||
-      "Ocurrió un error inesperado al procesar la solicitud en el servidor.",
+  const resolved = resolveHttpErrorMessage(
+    error,
+    "Error inesperado del servidor",
   );
+  alertService.showServerErrorDialog(resolved.message);
+}
+
+function notifyResolvedError(
+  error: HttpErrorResponse,
+  alertService: AlertService,
+): void {
+  const resolved = resolveHttpErrorMessage(error);
+  alertService.showError(resolved.title, resolved.message);
+}
+
+function handleServerStatusError(
+  req: Parameters<HttpInterceptorFn>[0],
+  error: HttpErrorResponse,
+  router: Router,
+  alertService: AlertService,
+): void {
+  if (req.method === "GET" && !req.headers.has("X-Skip-500-Redirect")) {
+    navigateToServerError(router);
+    return;
+  }
+  notifyServerError(error, alertService);
 }
 
 function handleHttpError(
@@ -123,16 +142,16 @@ function handleHttpError(
     }
     return;
   }
+  if (error.status === 408 || error.status === 413) {
+    notifyResolvedError(error, alertService);
+    return;
+  }
   if (error.status === 429) {
     alertService.showRateLimitDialog();
     return;
   }
   if (error.status >= 500 && error.status <= 504) {
-    if (req.method === "GET" && !req.headers.has("X-Skip-500-Redirect")) {
-      navigateToServerError(router);
-    } else {
-      notifyServerError(error, alertService);
-    }
+    handleServerStatusError(req, error, router, alertService);
   }
 }
 

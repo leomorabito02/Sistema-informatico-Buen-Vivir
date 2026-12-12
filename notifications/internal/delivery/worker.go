@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -84,13 +85,13 @@ func NewWorker(
 		logger = slog.Default()
 	}
 	return &Worker{
-		repo:         repo,
-		emailService: emailSvc,
-		pushService:  pushSvc,
-		authClient:   authClient,
-		tmplEngine:   tmplEngine,
-		logger:       logger,
-		notify:       make(chan struct{}, 1),
+		repo:          repo,
+		emailService:  emailSvc,
+		pushService:   pushSvc,
+		authClient:    authClient,
+		tmplEngine:    tmplEngine,
+		logger:        logger,
+		notify:        make(chan struct{}, 1),
 		BatchSize:     defaultBatchSize,
 		MaxAttempts:   defaultMaxAttempts,
 		Interval:      30 * time.Second,
@@ -192,41 +193,68 @@ func (w *Worker) Flush(ctx context.Context) (int, error) {
 			break
 		}
 
-		for _, rec := range pending {
-			if ctx.Err() != nil {
-				return totalProcessed, ctx.Err()
-			}
-			willAttemptEmail := rec.EmailStatus == models.DeliveryStatusPending && rec.DecryptError == "" && rec.Notification != nil
-			if willAttemptEmail && !lastEmailSentAt.IsZero() && w.EmailInterval > 0 {
-				if wait := w.EmailInterval - time.Since(lastEmailSentAt); wait > 0 {
-					timer := time.NewTimer(wait)
-					select {
-					case <-ctx.Done():
-						timer.Stop()
-						return totalProcessed, ctx.Err()
-					case <-timer.C:
-					}
-				}
-			}
-			if err := w.processRecipient(ctx, rec); err != nil {
-				w.logger.Warn("delivery worker: recipient processing encountered error",
-					slog.String("recipient_id", rec.RecipientID),
-					slog.String("user_id", rec.UserID),
-					slog.String("error", err.Error()),
-				)
-			}
-			if willAttemptEmail {
-				lastEmailSentAt = time.Now()
-			}
-			totalProcessed++
+		processed, batchErr := w.flushPendingBatch(ctx, pending, &lastEmailSentAt)
+		totalProcessed += processed
+		if batchErr != nil {
+			return totalProcessed, batchErr
 		}
-
 		if len(pending) < w.BatchSize {
 			break
 		}
 	}
 
 	return totalProcessed, nil
+}
+
+func (w *Worker) flushPendingBatch(
+	ctx context.Context,
+	pending []models.NotificationRecipient,
+	lastEmailSentAt *time.Time,
+) (int, error) {
+	processed := 0
+	for _, rec := range pending {
+		if ctx.Err() != nil {
+			return processed, ctx.Err()
+		}
+		willAttemptEmail := rec.EmailStatus == models.DeliveryStatusPending &&
+			rec.DecryptError == "" &&
+			rec.Notification != nil
+		if willAttemptEmail {
+			if err := w.waitEmailInterval(ctx, *lastEmailSentAt); err != nil {
+				return processed, err
+			}
+		}
+		if err := w.processRecipient(ctx, rec); err != nil {
+			w.logger.Warn("delivery worker: recipient processing encountered error",
+				slog.String("recipient_id", rec.RecipientID),
+				slog.String("user_id", rec.UserID),
+				slog.String("error", err.Error()),
+			)
+		}
+		if willAttemptEmail {
+			*lastEmailSentAt = time.Now()
+		}
+		processed++
+	}
+	return processed, nil
+}
+
+func (w *Worker) waitEmailInterval(ctx context.Context, lastEmailSentAt time.Time) error {
+	if lastEmailSentAt.IsZero() || w.EmailInterval <= 0 {
+		return nil
+	}
+	wait := w.EmailInterval - time.Since(lastEmailSentAt)
+	if wait <= 0 {
+		return nil
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
 }
 
 func (w *Worker) processRecipient(ctx context.Context, rec models.NotificationRecipient) error {
@@ -263,7 +291,7 @@ func (w *Worker) processRecipient(ctx context.Context, rec models.NotificationRe
 	pushStatus := rec.PushStatus
 	var pushMsgID *string
 	if rec.PushStatus == models.DeliveryStatusPending {
-		pushStatus, pushMsgID, pushErr = w.deliverPush(ctx, notif, rec.UserID, pref, dataMap)
+		pushStatus, pushMsgID, pushErr = w.deliverPush(ctx, notif, rec.RecipientID, rec.UserID, pref, dataMap)
 	}
 
 	var errMsgs []string
@@ -425,6 +453,7 @@ func (w *Worker) resolveActionLink(ctx context.Context, notif *models.Notificati
 func (w *Worker) deliverPush(
 	ctx context.Context,
 	notif *models.Notification,
+	recipientID string,
 	userID string,
 	pref *models.NotificationPreference,
 	dataMap map[string]interface{},
@@ -446,15 +475,7 @@ func (w *Worker) deliverPush(
 		return models.DeliveryStatusSkipped, nil, nil
 	}
 
-	pushData := make(map[string]string)
-	for k, v := range dataMap {
-		if s, ok := v.(string); ok {
-			pushData[k] = s
-		}
-	}
-	pushData["notification_id"] = notif.ID
-	pushData["category"] = string(notif.Category)
-
+	pushData := buildPushPayloadData(notif, recipientID, isCritical, dataMap)
 	res, pushErr := w.pushService.SendMulticast(ctx, tokens, notif.Title, notif.Message, pushData)
 	if pushErr != nil {
 		return models.DeliveryStatusFailed, nil, fmt.Errorf("push delivery failed: %w", pushErr)
@@ -470,6 +491,35 @@ func (w *Worker) deliverPush(
 	}
 
 	return models.DeliveryStatusFailed, nil, errors.New("fcm dispatch failed for all tokens")
+}
+
+func buildPushPayloadData(
+	notif *models.Notification,
+	recipientID string,
+	isCritical bool,
+	dataMap map[string]interface{},
+) map[string]string {
+	pushData := make(map[string]string)
+	for k, v := range dataMap {
+		if s, ok := v.(string); ok {
+			pushData[k] = s
+		}
+	}
+	pushData["notification_id"] = notif.ID
+	if trimmedRecipient := strings.TrimSpace(recipientID); trimmedRecipient != "" {
+		pushData["recipient_id"] = trimmedRecipient
+	}
+	pushData["category"] = string(notif.Category)
+	pushData["priority"] = string(notif.Priority)
+	pushData["is_critical"] = strconv.FormatBool(isCritical)
+	pushData["title"] = notif.Title
+	pushData["body"] = notif.Message
+	if pushData["action_url"] == "" && notif.ActionURL != nil {
+		if trimmedURL := strings.TrimSpace(*notif.ActionURL); trimmedURL != "" {
+			pushData["action_url"] = trimmedURL
+		}
+	}
+	return pushData
 }
 
 func (w *Worker) renderEmailBody(notif *models.Notification, dataMap map[string]interface{}) string {

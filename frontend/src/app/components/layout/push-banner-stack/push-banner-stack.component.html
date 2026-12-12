@@ -1,0 +1,93 @@
+@if (visibleNotifications().length > 0) {
+  <section
+    class="push-banner-region"
+    [class.push-banner-region--offset]="hasConnectivityBanner()"
+    aria-label="Notificaciones recientes"
+  >
+    @for (item of visibleNotifications(); track item.id) {
+      <article
+        class="push-banner-card"
+        [attr.data-variant]="item.variant"
+        [class.push-banner-card--interactive]="isInteractive(item)"
+        [class.push-banner-card--dragging]="dragId() === item.id"
+        [style.transform]="getCardTransform(item.id)"
+        [attr.role]="
+          item.variant === 'error' || item.isCritical ? 'alert' : 'status'
+        "
+        [attr.aria-live]="
+          item.variant === 'error' || item.isCritical ? 'assertive' : 'polite'
+        "
+        [attr.tabindex]="isInteractive(item) ? 0 : null"
+        (mouseenter)="onMouseEnter(item.id)"
+        (mouseleave)="onMouseLeave(item.id)"
+        (focusin)="onMouseEnter(item.id)"
+        (focusout)="onMouseLeave(item.id)"
+        (pointerdown)="onPointerDown(item, $event)"
+        (pointermove)="onPointerMove(item, $event)"
+        (pointerup)="onPointerEnd(item, $event)"
+        (pointercancel)="onPointerEnd(item, $event)"
+        (click)="onCardActivate(item)"
+        (keydown.enter)="onCardActivate(item)"
+      >
+        <div class="push-banner-icon" aria-hidden="true">
+          <lucide-angular
+            [img]="getIcon(item.variant)"
+            [size]="20"
+          ></lucide-angular>
+        </div>
+
+        <div class="push-banner-body">
+          <div class="push-banner-meta">
+            <span class="push-banner-category">{{
+              getLabel(item.variant)
+            }}</span>
+            <span class="push-banner-dot" aria-hidden="true">·</span>
+            <span class="push-banner-time">Ahora</span>
+          </div>
+          <p class="push-banner-title">{{ item.title }}</p>
+          @if (item.message) {
+            <p class="push-banner-message">{{ item.message }}</p>
+          }
+          @if (item.actionLabel && isInteractive(item)) {
+            <span class="push-banner-cta">{{ item.actionLabel }}</span>
+          }
+        </div>
+
+        <button
+          type="button"
+          class="push-banner-close"
+          aria-label="Cerrar notificación"
+          (click)="onDismiss(item, $event)"
+        >
+          <lucide-angular
+            [img]="CloseIcon"
+            [size]="16"
+            aria-hidden="true"
+          ></lucide-angular>
+        </button>
+
+        @if (item.durationMs > 0) {
+          <div
+            class="push-banner-progress"
+            [class.push-banner-progress--paused]="item.paused"
+            [style.animationDuration.ms]="item.durationMs"
+            aria-hidden="true"
+          ></div>
+        }
+
+        <div class="push-banner-handle" aria-hidden="true"></div>
+      </article>
+    }
+
+    @if (hiddenCount() > 0) {
+      <button
+        type="button"
+        class="push-banner-overflow"
+        (click)="openNotificationsCenter()"
+      >
+        +{{ hiddenCount() }}
+        {{ hiddenCount() === 1 ? "aviso más" : "avisos más" }}
+      </button>
+    }
+  </section>
+}

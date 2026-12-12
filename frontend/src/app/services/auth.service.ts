@@ -22,6 +22,8 @@ import { SKIP_GLOBAL_ERROR_HEADER } from "../core/interceptors/error.interceptor
 
 import { PushNotificationService } from "./push-notification.service";
 import { AppBadgeService } from "./app-badge.service";
+import { InAppNotificationService } from "./in-app-notification.service";
+import { NotificationsService } from "./notifications.service";
 
 @Injectable({
   providedIn: "root",
@@ -31,6 +33,12 @@ export class AuthService {
   private readonly router = inject(Router);
   private readonly pushService = inject(PushNotificationService);
   private readonly appBadge = inject(AppBadgeService, { optional: true });
+  private readonly inAppNotifications = inject(InAppNotificationService, {
+    optional: true,
+  });
+  private readonly notificationsService = inject(NotificationsService, {
+    optional: true,
+  });
 
   private readonly apiUrl = environment.apiUrl;
 
@@ -251,7 +259,11 @@ export class AuthService {
    * The backend is responsible for invalidating the session and clearing the cookies.
    */
   logout(): void {
+    this.pushSynced = false;
     this.clearLocallyAuthenticated();
+    this.inAppNotifications?.clearAll();
+    this.notificationsService?.resetSessionState();
+    this.pushService.unregisterCurrentDeviceToken?.().subscribe();
     void this.appBadge?.clear();
     void this.purgeCachedApiData();
     try {

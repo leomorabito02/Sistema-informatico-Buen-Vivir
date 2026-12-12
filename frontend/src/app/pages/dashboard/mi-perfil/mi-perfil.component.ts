@@ -40,6 +40,8 @@ import { UsersService } from "../../../services/users.service";
 import { EducationService } from "../../../services/education.service";
 import { JobOfferService } from "../../../services/job-offer.service";
 import { ImageService } from "../../../services/image.service";
+import { InAppNotificationService } from "../../../services/in-app-notification.service";
+import { resolveHttpErrorMessage } from "../../../shared/utils/error-messages.util";
 import {
   ACCEPT_FOTO,
   validarFotoPerfil,
@@ -66,6 +68,9 @@ export class MiPerfilComponent implements OnInit {
   private readonly educationService = inject(EducationService);
   private readonly jobOfferService = inject(JobOfferService);
   private readonly imageService = inject(ImageService);
+  private readonly inAppNotifications = inject(InAppNotificationService, {
+    optional: true,
+  });
 
   resolveImageUrl(url?: string | boolean | null): string {
     return this.imageService.resolveImageUrl(url);
@@ -299,7 +304,14 @@ export class MiPerfilComponent implements OnInit {
           error: (err) => {
             console.error("Error al subir documento:", err);
             this.uploadingDocument = false;
-            alert("Error al subir el documento.");
+            const resolved = resolveHttpErrorMessage(
+              err,
+              "No pudimos subir el documento",
+            );
+            this.inAppNotifications?.pushError(
+              resolved.title,
+              resolved.message,
+            );
           },
         });
     }
@@ -323,7 +335,14 @@ export class MiPerfilComponent implements OnInit {
           },
           error: (err) => {
             console.error("Error al eliminar documento:", err);
-            alert("Error al eliminar el documento.");
+            const resolved = resolveHttpErrorMessage(
+              err,
+              "No pudimos eliminar el documento",
+            );
+            this.inAppNotifications?.pushError(
+              resolved.title,
+              resolved.message,
+            );
           },
         });
     }
@@ -350,7 +369,14 @@ export class MiPerfilComponent implements OnInit {
           },
           error: (err) => {
             console.error("Error al descargar documento:", err);
-            alert("No se pudo descargar el documento.");
+            const resolved = resolveHttpErrorMessage(
+              err,
+              "No pudimos descargar el documento",
+            );
+            this.inAppNotifications?.pushError(
+              resolved.title,
+              resolved.message,
+            );
           },
         });
     }

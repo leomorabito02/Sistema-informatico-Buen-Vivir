@@ -116,3 +116,38 @@ func TestDeviceController_RegisterDevice_Error(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, rec.Code)
 	mockRepo.AssertExpectations(t)
 }
+
+func TestDeviceController_UnregisterDevice_Success(t *testing.T) {
+	// Arrange
+	mockRepo := new(MockDeviceRepository)
+	mockRepo.On("DeleteDeviceTokens", mock.Anything, "usr-123", []string{"fcm-token-val"}).Return(nil)
+	ctrl := controllers.NewDeviceController(mockRepo)
+
+	payload, _ := json.Marshal(map[string]string{"token": "fcm-token-val"})
+	req := httptest.NewRequest(http.MethodDelete, "/users/me/devices", bytes.NewBuffer(payload))
+	req = req.WithContext(context.WithValue(req.Context(), middlewares.UserIDKey, "usr-123"))
+	rec := httptest.NewRecorder()
+
+	// Act
+	ctrl.UnregisterDevice(rec, req)
+
+	// Assert
+	assert.Equal(t, http.StatusNoContent, rec.Code)
+	mockRepo.AssertExpectations(t)
+}
+
+func TestDeviceController_UnregisterDevice_Unauthorized(t *testing.T) {
+	// Arrange
+	mockRepo := new(MockDeviceRepository)
+	ctrl := controllers.NewDeviceController(mockRepo)
+
+	req := httptest.NewRequest(http.MethodDelete, "/users/me/devices", bytes.NewBufferString(`{"token":"abc"}`))
+	rec := httptest.NewRecorder()
+
+	// Act
+	ctrl.UnregisterDevice(rec, req)
+
+	// Assert
+	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+	assert.Contains(t, rec.Body.String(), "sesión no autorizada")
+}
