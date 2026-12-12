@@ -55,9 +55,11 @@
                   type="text"
                   name="twofaCode"
                   [(ngModel)]="twofaCode"
+                  (input)="onTwofaCodeInput($event)"
                   class="form-input p-inputtext-sm text-center text-2xl tracking-widest font-mono"
                   placeholder="000000"
-                  maxlength="6"
+                  [attr.maxlength]="limits.twofaCodeLength"
+                  inputmode="numeric"
                   autocomplete="one-time-code"
                   required
                 />
@@ -155,6 +157,7 @@
                       loginForm.get('email')?.invalid &&
                       loginForm.get('email')?.touched,
                   }"
+                  [attr.maxlength]="limits.emailMax"
                   placeholder="tu@email.com"
                   required
                 />
@@ -175,6 +178,7 @@
                       loginForm.get('password')?.invalid &&
                       loginForm.get('password')?.touched,
                   }"
+                  [attr.maxlength]="limits.passwordMax"
                   placeholder="••••••••"
                   required
                   [type]="showPassword ? 'text' : 'password'"
@@ -281,13 +285,15 @@
                 : "Iniciar sesión con Google"
             }}</span>
           </button>
+
+          <div class="auth-register-prompt">
+            <p class="auth-register-text">¿No tenés cuenta?</p>
+            <a routerLink="/register" class="btn-register">Registrate acá</a>
+          </div>
         </div>
       </p-card>
 
       <div class="auth-footer">
-        ¿No tenés cuenta?
-        <a routerLink="/register" class="auth-link">Registrate acá</a>
-        <br /><br />
         <a routerLink="/" class="auth-link">Volver a la pantalla principal</a>
       </div>
     </div>

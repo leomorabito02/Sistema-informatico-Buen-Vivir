@@ -1,0 +1,101 @@
+<article class="legal-article">
+  <section
+    *ngFor="let section of document.sections"
+    [id]="section.id"
+    class="legal-section"
+    [ngClass]="{
+      'highlight-box-primary': section.highlight === 'primary',
+      'highlight-box-earth': section.highlight === 'earth',
+    }"
+  >
+    <h2>
+      <lucide-angular
+        [img]="getIcon(section.icon)"
+        class="section-icon"
+      ></lucide-angular>
+      {{ section.heading }}
+    </h2>
+
+    <ng-container *ngFor="let block of section.blocks">
+      <p
+        *ngIf="block.type === 'paragraph'"
+        [ngClass]="{ 'text-sm text-muted': block.muted }"
+      >
+        <ng-container *ngFor="let run of block.runs">
+          <ng-container *ngIf="run.text">{{ run.text }}</ng-container>
+          <strong *ngIf="run.strong">{{ run.strong }}</strong>
+          <em *ngIf="run.em">{{ run.em }}</em>
+          <a
+            *ngIf="run.link"
+            [href]="run.link.href"
+            [attr.target]="run.link.external ? '_blank' : null"
+            [attr.rel]="run.link.external ? 'noopener' : null"
+          >
+            {{ run.link.label }}
+          </a>
+        </ng-container>
+      </p>
+
+      <ul *ngIf="block.type === 'list'">
+        <li *ngFor="let item of block.items">
+          <ng-container *ngFor="let run of item">
+            <ng-container *ngIf="run.text">{{ run.text }}</ng-container>
+            <strong *ngIf="run.strong">{{ run.strong }}</strong>
+            <em *ngIf="run.em">{{ run.em }}</em>
+          </ng-container>
+        </li>
+      </ul>
+
+      <div *ngIf="block.type === 'table'" class="legal-table-wrapper">
+        <table class="legal-table">
+          <thead>
+            <tr>
+              <th *ngFor="let header of block.headers">{{ header }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of block.rows">
+              <td *ngFor="let cell of row; let first = first">
+                <strong *ngIf="first">{{ cell }}</strong>
+                <ng-container *ngIf="!first">{{ cell }}</ng-container>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <blockquote *ngIf="block.type === 'quote'">
+        <ng-container *ngFor="let run of block.runs">
+          <ng-container *ngIf="run.text">{{ run.text }}</ng-container>
+          <strong *ngIf="run.strong">{{ run.strong }}</strong>
+        </ng-container>
+      </blockquote>
+
+      <div *ngIf="block.type === 'info-box'" class="aaip-info">
+        <p *ngFor="let row of block.rows">
+          <strong>{{ row.label }}</strong>
+          <a
+            *ngIf="row.href; else plainInfoValue"
+            [href]="row.href"
+            [attr.target]="row.external ? '_blank' : null"
+            [attr.rel]="row.external ? 'noopener' : null"
+          >
+            {{ row.value }}
+          </a>
+          <ng-template #plainInfoValue> {{ row.value }}</ng-template>
+        </p>
+      </div>
+
+      <div *ngIf="block.type === 'contact-card'" class="contact-card">
+        <p>
+          <strong>{{ block.title }}</strong>
+        </p>
+        <p *ngFor="let line of block.lines">{{ line }}</p>
+        <p>
+          Email:
+          <a [href]="'mailto:' + block.email">{{ block.email }}</a>
+        </p>
+      </div>
+    </ng-container>
+  </section>
+</article>

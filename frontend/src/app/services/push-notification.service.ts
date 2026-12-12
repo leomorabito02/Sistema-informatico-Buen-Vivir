@@ -1,10 +1,13 @@
 import { Injectable, inject } from "@angular/core";
 import { HttpClient } from "@angular/common/http";
-import { Messaging, getToken, onMessage } from "@angular/fire/messaging";
 import { environment } from "../../environments/environment";
 import { Observable, of } from "rxjs";
 import { catchError } from "rxjs/operators";
 import { SKIP_GLOBAL_ERROR_HEADER } from "../core/interceptors/error.interceptor";
+import {
+  getFirebaseMessagingLazy,
+  requestFcmTokenLazy,
+} from "../shared/utils/firebase-lazy";
 
 export interface DeviceRegistrationResponse {
   message?: string;
@@ -21,7 +24,6 @@ export const FIREBASE_SW_SCOPE = "/firebase-cloud-messaging-push-scope";
   providedIn: "root",
 })
 export class PushNotificationService {
-  private readonly messaging = inject(Messaging, { optional: true });
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl ?? "";
   private listening = false;
@@ -38,8 +40,7 @@ export class PushNotificationService {
     if (
       typeof window === "undefined" ||
       !("Notification" in window) ||
-      !("serviceWorker" in navigator) ||
-      !this.messaging
+      !("serviceWorker" in navigator)
     ) {
       console.warn(
         "[PushNotificationService] Push notifications or service workers not supported in this environment.",
@@ -75,10 +76,7 @@ export class PushNotificationService {
       );
       await waitUntilActive(swRegistration);
 
-      const token = await getToken(this.messaging, {
-        vapidKey,
-        serviceWorkerRegistration: swRegistration,
-      });
+      const token = await requestFcmTokenLazy(vapidKey, swRegistration);
 
       console.info("[PushNotificationService] FCM token obtained:", token);
       return token;
@@ -93,37 +91,52 @@ export class PushNotificationService {
 
   /** Se suscribe una sola vez: llamarla de nuevo no agrega otro listener. */
   listenForegroundMessages(callback?: (payload: unknown) => void): void {
-    if (!this.messaging || this.listening) {
+    if (
+      typeof window === "undefined" ||
+      !("Notification" in window) ||
+      !("serviceWorker" in navigator) ||
+      this.listening
+    ) {
       return;
     }
     this.listening = true;
 
-    onMessage(this.messaging, (payload) => {
-      console.info(
-        "[PushNotificationService] Foreground notification received:",
-        payload,
-      );
-      if (callback) {
-        callback(payload);
-      }
+    void getFirebaseMessagingLazy()
+      .then(({ messaging, onMessage }) => {
+        onMessage(messaging, (payload) => {
+          console.info(
+            "[PushNotificationService] Foreground notification received:",
+            payload,
+          );
+          if (callback) {
+            callback(payload);
+          }
 
-      // Automatically display native browser notification if in foreground
-      const notif = (
-        payload as {
-          notification?: { title?: string; body?: string; icon?: string };
-        }
-      )?.notification;
-      if (
-        notif &&
-        typeof Notification !== "undefined" &&
-        Notification.permission === "granted"
-      ) {
-        new Notification(notif.title || "Buen Vivir", {
-          body: notif.body || "",
-          icon: notif.icon || "/favicon.ico",
+          // Automatically display native browser notification if in foreground
+          const notif = (
+            payload as {
+              notification?: { title?: string; body?: string; icon?: string };
+            }
+          )?.notification;
+          if (
+            notif &&
+            typeof Notification !== "undefined" &&
+            Notification.permission === "granted"
+          ) {
+            new Notification(notif.title || "Buen Vivir", {
+              body: notif.body || "",
+              icon: notif.icon || "/favicon.ico",
+            });
+          }
         });
-      }
-    });
+      })
+      .catch((error) => {
+        this.listening = false;
+        console.warn(
+          "[PushNotificationService] Could not attach foreground listener.",
+          error,
+        );
+      });
   }
 
   registerDeviceToken(

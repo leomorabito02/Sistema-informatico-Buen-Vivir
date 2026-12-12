@@ -1,0 +1,117 @@
+.legal-article {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.legal-section {
+  background: var(--bg-white);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1.75rem;
+}
+
+.legal-section h2 {
+  font-size: var(--font-size-xl);
+  color: var(--text-main);
+  margin: 0 0 1.25rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  border-bottom: 2px solid var(--bg-cream);
+  padding-bottom: 0.75rem;
+}
+
+.section-icon {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.legal-section p {
+  color: var(--text-main);
+  line-height: 1.65;
+  font-size: var(--font-size-base);
+  margin: 0 0 1rem 0;
+}
+
+.legal-section ul {
+  margin: 0 0 1.25rem 1.25rem;
+  padding: 0;
+  color: var(--text-main);
+  line-height: 1.6;
+  font-size: var(--font-size-base);
+}
+
+.legal-section li {
+  margin-bottom: 0.5rem;
+}
+
+.legal-table-wrapper {
+  overflow-x: auto;
+}
+
+.legal-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.25rem 0;
+  font-size: var(--font-size-sm);
+}
+
+.legal-table th,
+.legal-table td {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  border: 1px solid var(--border);
+}
+
+.legal-table th {
+  background: var(--bg-cream);
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.highlight-box-primary {
+  background: var(--primary-10);
+  border: 1px solid var(--primary-20);
+}
+
+.highlight-box-earth {
+  background: rgba(154, 91, 67, 0.05);
+  border: 1px solid rgba(154, 91, 67, 0.2);
+}
+
+blockquote {
+  margin: 1rem 0;
+  padding: 1rem;
+  background: rgba(154, 91, 67, 0.08);
+  border-radius: 0.5rem;
+  font-style: italic;
+  color: var(--text-main);
+  font-size: var(--font-size-base);
+  line-height: 1.55;
+}
+
+.aaip-info {
+  background: #ffffff;
+  border: 1px dashed var(--border);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin-top: 1rem;
+}
+
+.aaip-info p {
+  margin: 0.25rem 0;
+  font-size: var(--font-size-sm);
+}
+
+.contact-card {
+  background: var(--bg-cream);
+  border-radius: 0.5rem;
+  padding: 1.25rem;
+  margin-top: 1rem;
+}
+
+.contact-card p {
+  margin: 0.35rem 0;
+  font-size: var(--font-size-sm);
+}

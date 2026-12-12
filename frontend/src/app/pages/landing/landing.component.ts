@@ -4,6 +4,7 @@ import { HeroComponent } from "../../components/landing/hero/hero.component";
 import { PillarsComponent } from "../../components/landing/pillars/pillars.component";
 import { ImpactComponent } from "../../components/landing/impact/impact.component";
 import { HowItWorksComponent } from "../../components/landing/how-it-works/how-it-works.component";
+import { RolesComponent } from "../../components/landing/roles/roles.component";
 import { LibraryComponent } from "../../components/landing/library/library.component";
 import { LocationComponent } from "../../components/landing/location/location.component";
 import { FooterComponent } from "../../components/layout/footer/footer.component";
@@ -17,6 +18,7 @@ import { FooterComponent } from "../../components/layout/footer/footer.component
     PillarsComponent,
     ImpactComponent,
     HowItWorksComponent,
+    RolesComponent,
     LibraryComponent,
     LocationComponent,
     FooterComponent,

@@ -97,25 +97,22 @@ var rolesDeRegistro = map[string]bool{
 	"role_company":     true,
 }
 
-func (s *authService) Register(ctx context.Context, req *dto.RegisterRequest) (resp *dto.LoginResponse, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("error crítico inesperado: %v", r)
-		}
-	}()
-
-	normalizedEmail := strings.ToLower(strings.TrimSpace(req.Email))
+func (s *authService) validateRegisterInput(ctx context.Context, req *dto.RegisterRequest) (string, string, error) {
+	normalizedEmail := utils.SanitizeEmail(req.Email)
 	if normalizedEmail == "" || req.Password == "" || req.Role == "" {
-		return nil, errors.New("el correo electrónico, la contraseña y el rol son obligatorios")
+		return "", "", errors.New("el correo electrónico, la contraseña y el rol son obligatorios")
 	}
 
 	if err := utils.ValidatePasswordComplexity(req.Password); err != nil {
-		return nil, err
+		return "", "", err
+	}
+	if len(req.Password) > 72 {
+		return "", "", errors.New("la contraseña no puede superar los 72 caracteres")
 	}
 
 	user, err := s.userRepo.FindByEmail(ctx, normalizedEmail)
 	if err == nil && user != nil {
-		return nil, errors.New("ya existe una cuenta registrada con este correo electrónico")
+		return "", "", errors.New("ya existe una cuenta registrada con este correo electrónico")
 	}
 
 	roleID := req.Role
@@ -123,11 +120,25 @@ func (s *authService) Register(ctx context.Context, req *dto.RegisterRequest) (r
 		roleID = "role_" + roleID
 	}
 	if roleID == "role_participant" && !IsGmail(normalizedEmail) {
-		return nil, ErrParticipantGmail
+		return "", "", ErrParticipantGmail
 	}
 	if !rolesDeRegistro[roleID] {
 		slog.Warn("security: register with a non public role", slog.String("event", "register_role_denied"), slog.String("role_id", roleID))
-		return nil, errors.New("el rol elegido no se puede usar para registrarse")
+		return "", "", errors.New("el rol elegido no se puede usar para registrarse")
+	}
+	return normalizedEmail, roleID, nil
+}
+
+func (s *authService) Register(ctx context.Context, req *dto.RegisterRequest) (resp *dto.LoginResponse, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("error crítico inesperado: %v", r)
+		}
+	}()
+
+	normalizedEmail, roleID, err := s.validateRegisterInput(ctx, req)
+	if err != nil {
+		return nil, err
 	}
 
 	hashedPassword, err := utils.HashPassword(req.Password)
@@ -135,12 +146,12 @@ func (s *authService) Register(ctx context.Context, req *dto.RegisterRequest) (r
 		return nil, errors.New("error al procesar la contraseña")
 	}
 
-	user = &models.User{
+	user := &models.User{
 		UserID:          "usr-" + utils.GenerateRandomString(10),
-		FirstName:       strings.TrimSpace(req.FirstName),
-		LastName:        strings.TrimSpace(req.LastName),
+		FirstName:       utils.SanitizeText(req.FirstName),
+		LastName:        utils.SanitizeText(req.LastName),
 		Email:           normalizedEmail,
-		Phone:           strings.TrimSpace(req.Phone),
+		Phone:           utils.SanitizePhone(req.Phone),
 		PasswordHash:    hashedPassword,
 		RoleID:          roleID,
 		Status:          "active",
@@ -189,7 +200,7 @@ func (s *authService) CheckCredentials(ctx context.Context, req *dto.CheckCreden
 		}
 	}()
 
-	normalizedEmail := strings.ToLower(strings.TrimSpace(req.Email))
+	normalizedEmail := utils.SanitizeEmail(req.Email)
 	if normalizedEmail == "" || req.Password == "" {
 		return nil, errors.New("el correo electrónico y la contraseña son obligatorios")
 	}

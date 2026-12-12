@@ -1,5 +1,28 @@
 <router-outlet></router-outlet>
 <p-toast position="top-right" [baseZIndex]="9999"></p-toast>
+@if (updateAvailable()) {
+  <output class="update-banner" aria-live="polite">
+    <span class="update-banner__text">Hay una nueva versión disponible.</span>
+    <div class="update-banner__actions">
+      <button
+        type="button"
+        class="update-banner__btn update-banner__btn--secondary"
+        [disabled]="isUpdating()"
+        (click)="dismissUpdate()"
+      >
+        Más tarde
+      </button>
+      <button
+        type="button"
+        class="update-banner__btn update-banner__btn--primary"
+        [disabled]="isUpdating()"
+        (click)="applyUpdate()"
+      >
+        {{ isUpdating() ? "Actualizando..." : "Actualizar" }}
+      </button>
+    </div>
+  </output>
+}
 <app-cookie-consent></app-cookie-consent>
 <app-session-expired-dialog></app-session-expired-dialog>
 <app-global-error-dialog></app-global-error-dialog>

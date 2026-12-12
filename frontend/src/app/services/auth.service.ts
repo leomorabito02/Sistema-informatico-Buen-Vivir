@@ -1,7 +1,10 @@
 import { Injectable, inject } from "@angular/core";
 import { HttpClient, HttpErrorResponse } from "@angular/common/http";
-import { Auth, signInWithPopup, GoogleAuthProvider } from "@angular/fire/auth";
 import { environment } from "../../environments/environment";
+import {
+  signInWithGooglePopupLazy,
+  signOutFirebaseIfLoaded,
+} from "../shared/utils/firebase-lazy";
 import { Observable, firstValueFrom, from, throwError } from "rxjs";
 import { catchError, switchMap, tap } from "rxjs/operators";
 import { Router } from "@angular/router";
@@ -24,7 +27,6 @@ import { PushNotificationService } from "./push-notification.service";
 })
 export class AuthService {
   private readonly http = inject(HttpClient);
-  private readonly auth = inject(Auth);
   private readonly router = inject(Router);
   private readonly pushService = inject(PushNotificationService);
 
@@ -95,16 +97,7 @@ export class AuthService {
    * No token is issued at this point.
    */
   checkGoogleCredentials(): Observable<CheckCredentialsResponse> {
-    const provider = new GoogleAuthProvider();
-
-    return from(signInWithPopup(this.auth, provider)).pipe(
-      switchMap((credential) =>
-        from(
-          credential.user
-            .getIdToken()
-            .then((idToken) => ({ idToken, googleId: credential.user.uid })),
-        ),
-      ),
+    return from(signInWithGooglePopupLazy()).pipe(
       switchMap(({ idToken, googleId }) =>
         this.http
           .post<CheckCredentialsResponse>(
@@ -273,12 +266,12 @@ export class AuthService {
       )
       .subscribe({
         next: () => {
-          void this.auth.signOut();
+          void signOutFirebaseIfLoaded();
           void this.router.navigate(["/login"]);
         },
         error: () => {
           // Even if the backend request fails, clear the Firebase session and redirect
-          void this.auth.signOut();
+          void signOutFirebaseIfLoaded();
           void this.router.navigate(["/login"]);
         },
       });

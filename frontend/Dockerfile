@@ -10,7 +10,7 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 RUN pnpm --filter @buenvivir/cv-engine build
-RUN pnpm exec ng build --configuration production
+RUN pnpm run build --configuration production
 
 FROM nginxinc/nginx-unprivileged:alpine
 

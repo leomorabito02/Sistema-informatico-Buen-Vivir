@@ -1,0 +1,85 @@
+/* ── Roles Section ── */
+.roles-section {
+  background: var(--bg-white);
+  padding: 5rem 0;
+}
+
+.section-title {
+  font-size: var(--font-size-4xl);
+  font-weight: 600;
+  margin: 0 0 1rem;
+  color: var(--text-main);
+}
+
+.section-subtitle {
+  font-size: var(--font-size-base);
+  color: var(--text-muted);
+  max-width: 38rem;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+
+.roles-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin-top: 3rem;
+}
+
+@media (min-width: 640px) {
+  .roles-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .roles-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.role-card {
+  background: var(--neutral-50);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 2rem 1.5rem;
+  text-align: center;
+  transition: var(--transition-interactive);
+}
+
+.role-card:hover {
+  border-color: var(--primary);
+  box-shadow: 0 8px 24px rgba(72, 88, 57, 0.12);
+  transform: translateY(-2px);
+}
+
+.role-icon {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: var(--primary-10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 1.25rem;
+}
+
+.role-icon lucide-angular {
+  color: var(--primary);
+  width: 2rem;
+  height: 2rem;
+}
+
+.role-card h3 {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  margin: 0 0 0.75rem;
+  color: var(--text-main);
+}
+
+.role-card p {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+  line-height: 1.6;
+  margin: 0;
+}

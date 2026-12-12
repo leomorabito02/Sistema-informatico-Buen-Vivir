@@ -1,0 +1,22 @@
+# Buen Vivir
+
+> Plataforma pública y gratuita de acompañamiento integral para personas en situación de vulnerabilidad y el cuidado de la casa común del Centro de Ecología Integral "La Otra Orilla" (Alta Gracia, Córdoba, Argentina).
+
+Buen Vivir ofrece formación gratuita en cursos y talleres, acompañamiento en desarrollo personal, campañas de concientización ambiental, biblioteca abierta de recursos comunitarios y vinculación con oportunidades de trabajo digno.
+
+## Páginas públicas
+
+- [Inicio](https://ceibuenvivir.org/): Presentación institucional, pilares de trabajo, roles de la comunidad, biblioteca abierta y ubicación del centro.
+- [Campañas y concientización](https://ceibuenvivir.org/campanas-publico): Campañas públicas ambientales y comunitarias activas.
+- [Contacto](https://ceibuenvivir.org/contacto): Canales de contacto institucional del centro barrial.
+
+## Documentación legal
+
+- [Política de privacidad](https://ceibuenvivir.org/privacidad): Tratamiento de datos personales (Ley 25.326), Google OAuth, derechos ARCO y eliminación de cuenta.
+- [Términos y condiciones](https://ceibuenvivir.org/terminos): Normas de uso, gratuidad comunitaria y jurisdicción aplicable.
+- [Política de cookies](https://ceibuenvivir.org/cookies): Uso de cookies técnicas y almacenamiento local bajo estándares OWASP.
+
+## Acceso a la plataforma
+
+- [Iniciar sesión](https://ceibuenvivir.org/login): Acceso para participantes, voluntarios, docentes, empresas y responsables.
+- [Crear cuenta](https://ceibuenvivir.org/register): Registro según rol comunitario.

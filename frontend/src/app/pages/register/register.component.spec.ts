@@ -7,6 +7,7 @@ import { AuthService } from "../../services/auth.service";
 import { ActivatedRoute } from "@angular/router";
 import { of, throwError } from "rxjs";
 import { FormControl, FormGroup, ReactiveFormsModule } from "@angular/forms";
+import { NoopAnimationsModule } from "@angular/platform-browser/animations";
 
 describe("RegisterComponent", () => {
   let component: RegisterComponent;
@@ -17,7 +18,7 @@ describe("RegisterComponent", () => {
     authServiceSpy = jasmine.createSpyObj("AuthService", ["registerWithEmail"]);
 
     await TestBed.configureTestingModule({
-      imports: [RegisterComponent, ReactiveFormsModule],
+      imports: [RegisterComponent, ReactiveFormsModule, NoopAnimationsModule],
       providers: [
         { provide: AuthService, useValue: authServiceSpy },
         {
@@ -186,6 +187,115 @@ describe("RegisterComponent", () => {
       expect(component.registerError).toBe("API Error");
       expect(component.registered).toBeFalse();
       expect(component.loading).toBeFalse();
+    });
+
+    it("should render the login button inside the register card", () => {
+      // Arrange
+      const cardElement = fixture.nativeElement.querySelector(".auth-card");
+
+      // Act
+      const loginButton = cardElement?.querySelector(
+        "a.btn-login-link",
+      ) as HTMLAnchorElement | null;
+
+      // Assert
+      expect(loginButton).toBeTruthy();
+      expect(loginButton?.textContent?.trim()).toBe("Iniciá sesión");
+    });
+
+    it("should open legal modal for terms, privacy, and cookies and accept on acceptLegalAndClose", () => {
+      // Arrange
+      expect(component.legalModalVisible).toBeFalse();
+
+      // Act
+      component.openLegalModal("cookies");
+
+      // Assert
+      expect(component.legalModalVisible).toBeTrue();
+      expect(component.legalModalType).toBe("cookies");
+      expect(component.activeLegalDocument.title).toContain(
+        "Política de cookies",
+      );
+
+      // Act
+      component.acceptLegalAndClose();
+
+      // Assert
+      expect(component.legalModalVisible).toBeFalse();
+      expect(component.registerForm.controls["terms"].value).toBeTrue();
+    });
+
+    it("should cycle role carousel slides and select the active carousel role", () => {
+      // Arrange
+      component.goToRoleSlide(0);
+
+      // Act
+      component.nextRoleSlide();
+
+      // Assert
+      expect(component.activeRoleSlide.value).toBe("volunteer");
+
+      // Act
+      component.selectCarouselRole();
+
+      // Assert
+      expect(component.registerForm.controls["role"].value).toBe("volunteer");
+
+      // Act
+      component.prevRoleSlide();
+
+      // Assert
+      expect(component.activeRoleSlide.value).toBe("participant");
+    });
+
+    it("should sanitize register inputs and enforce backend character limits", () => {
+      // Arrange
+      authServiceSpy.registerWithEmail.and.returnValue(of({} as any));
+      component.registerForm.patchValue({
+        firstName: "  María  <script>  José ",
+        lastName: "  Pérez  ",
+        email: "  MARIA@Test.COM  ",
+        phone: " +54 9 3547 45-6184 ",
+        role: "teacher",
+        password: "Password1!",
+        confirmPassword: "Password1!",
+        terms: true,
+      });
+
+      // Act
+      component.onSubmit();
+
+      // Assert
+      expect(authServiceSpy.registerWithEmail).toHaveBeenCalledWith({
+        first_name: "María script José",
+        last_name: "Pérez",
+        email: "maria@test.com",
+        phone: "+54 9 3547 45-6184",
+        password: "Password1!",
+        role: "teacher",
+      });
+    });
+
+    it("should reject firstName exceeding 50 characters", () => {
+      // Arrange
+      component.registerForm.patchValue({
+        firstName: "A".repeat(51),
+        lastName: "Pérez",
+        email: "maria@test.com",
+        phone: "123456",
+        role: "teacher",
+        password: "Password1!",
+        confirmPassword: "Password1!",
+        terms: true,
+      });
+
+      // Act
+      component.onSubmit();
+
+      // Assert
+      expect(component.registerForm.invalid).toBeTrue();
+      expect(component.registerError).toContain("50 caracteres");
+      expect(authServiceSpy.registerWithEmail).not.toHaveBeenCalled();
     });
   });
 });
