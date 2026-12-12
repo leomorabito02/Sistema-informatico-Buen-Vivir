@@ -544,3 +544,50 @@ func TestDeliveryWorker_Flush_IsolatesDecryptErrorAndDeliversPasswordRecovery(t 
 		t.Errorf("expected rendered password recovery email with action link, got: %s", emailSvc.sentMsgs[0].Html)
 	}
 }
+
+func TestDeliveryWorker_Flush_RendersSpanishCategoryInCampaignEmail(t *testing.T) {
+	// Arrange
+	repo := repositories.NewMemoryNotificationRepository()
+	emailSvc := &mockEmailService{}
+	authCl := &mockAuthClient{}
+
+	notif := &models.Notification{
+		ID:            "ntf-camp-es",
+		SourceService: "campaigns",
+		Category:      models.CategoryCampaigns,
+		Title:         "Nueva campaña comunitaria",
+		Message:       "Se ha registrado una nueva campaña comunitaria.",
+		SendEmail:     true,
+	}
+	_ = repo.CreateNotification(context.Background(), notif)
+	_ = repo.CreateRecipients(context.Background(), []models.NotificationRecipient{{
+		RecipientID:    "rcp-camp-es",
+		NotificationID: notif.ID,
+		UserID:         "usr-camp-es",
+		EmailStatus:    models.DeliveryStatusPending,
+	}})
+
+	tmplEngine, err := templates.NewTemplateEngine()
+	if err != nil {
+		t.Fatalf("failed to create template engine: %v", err)
+	}
+	worker := delivery.NewWorker(repo, emailSvc, nil, authCl, tmplEngine, nil)
+	worker.EmailInterval = 0
+
+	// Act
+	processed, err := worker.Flush(context.Background())
+
+	// Assert
+	if err != nil || processed != 1 {
+		t.Fatalf("expected 1 processed recipient, got %d, err=%v", processed, err)
+	}
+	if len(emailSvc.sentMsgs) != 1 {
+		t.Fatalf("expected 1 email sent, got %d", len(emailSvc.sentMsgs))
+	}
+	if !strings.Contains(emailSvc.sentMsgs[0].Html, "Campañas") {
+		t.Errorf("expected rendered email to contain Spanish category 'Campañas'")
+	}
+	if strings.Contains(emailSvc.sentMsgs[0].Html, "&#9888; campaigns") {
+		t.Errorf("expected rendered email not to contain raw category 'campaigns'")
+	}
+}

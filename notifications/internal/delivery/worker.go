@@ -582,12 +582,16 @@ func (w *Worker) renderEmailBody(notif *models.Notification, dataMap map[string]
 			Year:          templates.CurrentYear(),
 		})
 	default:
+		category := string(notif.Category)
+		if category == "" {
+			category = notif.SourceService
+		}
 		alertHTML, err = w.tmplEngine.RenderEmail(templates.TemplateGeneralAlert, templates.GeneralAlertData{
 			RecipientName: recipientName,
 			Title:         notif.Title,
 			Message:       notif.Message,
 			ActionURL:     actionURL,
-			Category:      string(notif.Category),
+			Category:      category,
 			IsCritical:    notif.IsCritical,
 			Year:          templates.CurrentYear(),
 		})

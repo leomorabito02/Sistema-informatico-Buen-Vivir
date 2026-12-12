@@ -5,6 +5,7 @@ import (
 	"embed"
 	"fmt"
 	"html/template"
+	"strings"
 	"time"
 )
 
@@ -129,6 +130,42 @@ type encabezadoMarca struct {
 	Subtitulo string
 }
 
+var categoryLabelsES = map[string]string{
+	"security":          "Seguridad",
+	"auth":              "Seguridad",
+	"education":         "Educación",
+	"educacion":         "Educación",
+	"labor":             "Inserción laboral",
+	"labor-integration": "Inserción laboral",
+	"labor_integration": "Inserción laboral",
+	"insercion_laboral": "Inserción laboral",
+	"insercion-laboral": "Inserción laboral",
+	"campaigns":         "Campañas",
+	"campanas":          "Campañas",
+	"human_promotion":   "Promoción humana",
+	"human-promotion":   "Promoción humana",
+	"promocion_humana":  "Promoción humana",
+	"promocion-humana":  "Promoción humana",
+	"calendar":          "Calendario",
+	"calendario":        "Calendario",
+	"system":            "Sistema",
+	"sistema":           "Sistema",
+	"contact":           "Contacto",
+	"contacto":          "Contacto",
+}
+
+// CategoryLabel maps internal category or source service identifiers to Spanish display labels.
+func CategoryLabel(category string) string {
+	trimmed := strings.TrimSpace(category)
+	if trimmed == "" {
+		return ""
+	}
+	if label, ok := categoryLabelsES[strings.ToLower(trimmed)]; ok {
+		return label
+	}
+	return trimmed
+}
+
 var funcionesMarca = template.FuncMap{
 	"logoURL": func() template.URL {
 		return template.URL(LogoCID)
@@ -136,4 +173,5 @@ var funcionesMarca = template.FuncMap{
 	"marca": func(color, subtitulo string) encabezadoMarca {
 		return encabezadoMarca{Color: color, Subtitulo: subtitulo}
 	},
+	"categoryLabel": CategoryLabel,
 }

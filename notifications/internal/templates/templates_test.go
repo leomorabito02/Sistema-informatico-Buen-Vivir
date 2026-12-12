@@ -150,3 +150,79 @@ func TestRenderEmail_NotFound(t *testing.T) {
 		t.Fatalf("expected error for non-existent template, got nil")
 	}
 }
+
+func TestCategoryLabel_MapsServicesAndCategoriesToSpanish(t *testing.T) {
+	// Arrange
+	cases := []struct {
+		input string
+		want  string
+	}{
+		{"campaigns", "Campañas"},
+		{"education", "Educación"},
+		{"labor", "Inserción laboral"},
+		{"labor-integration", "Inserción laboral"},
+		{"human_promotion", "Promoción humana"},
+		{"human-promotion", "Promoción humana"},
+		{"calendar", "Calendario"},
+		{"security", "Seguridad"},
+		{"auth", "Seguridad"},
+		{"system", "Sistema"},
+		{"contacto", "Contacto"},
+		{"Aviso personalizado", "Aviso personalizado"},
+		{"", ""},
+	}
+
+	// Act & Assert
+	for _, tc := range cases {
+		if got := CategoryLabel(tc.input); got != tc.want {
+			t.Errorf("CategoryLabel(%q) = %q, want %q", tc.input, got, tc.want)
+		}
+	}
+}
+
+func TestRenderEmail_GeneralAlert_TranslatesCategoryBadge(t *testing.T) {
+	// Arrange
+	engine, err := NewTemplateEngine()
+	if err != nil {
+		t.Fatalf("init error: %v", err)
+	}
+
+	cases := []struct {
+		name       string
+		category   string
+		isCritical bool
+		wantLabel  string
+	}{
+		{"campaigns non-critical", "campaigns", false, "Campañas"},
+		{"education non-critical", "education", false, "Educación"},
+		{"labor non-critical", "labor", false, "Inserción laboral"},
+		{"human_promotion non-critical", "human_promotion", false, "Promoción humana"},
+		{"calendar non-critical", "calendar", false, "Calendario"},
+		{"security critical", "security", true, "Seguridad"},
+		{"system critical", "system", true, "Sistema"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			html, err := engine.RenderEmail(TemplateGeneralAlert, GeneralAlertData{
+				Title:      "Título",
+				Message:    "Mensaje",
+				Category:   tc.category,
+				IsCritical: tc.isCritical,
+				Year:       2026,
+			})
+
+			// Assert
+			if err != nil {
+				t.Fatalf("unexpected render error: %v", err)
+			}
+			if !strings.Contains(html, tc.wantLabel) {
+				t.Errorf("expected rendered html to contain %q for category %q", tc.wantLabel, tc.category)
+			}
+			if tc.category != "" && strings.Contains(html, "&#9888; "+tc.category) {
+				t.Errorf("expected rendered html not to expose raw category %q", tc.category)
+			}
+		})
+	}
+}

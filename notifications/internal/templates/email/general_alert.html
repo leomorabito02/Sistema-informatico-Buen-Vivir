@@ -27,13 +27,13 @@
         {{if .IsCritical}}
         <div style="display: inline-block; padding: 6px 12px; background-color: #f9eeed; border: 1px solid #e7bab7; border-radius: 6px; margin-bottom: 16px;">
           <span style="font-size: 13px; font-weight: 600; color: #951f19;">
-            &#9888; {{if .Category}}{{.Category}}{{else}}Alerta de Sistema{{end}}
+            &#9888; {{if .Category}}{{categoryLabel .Category}}{{else}}Alerta de Sistema{{end}}
           </span>
         </div>
         {{else}}
         <div style="display: inline-block; padding: 6px 12px; background-color: #f6f2eb; border: 1px solid #dacaad; border-radius: 6px; margin-bottom: 16px;">
           <span style="font-size: 13px; font-weight: 600; color: #744b00;">
-            &#9888; {{if .Category}}{{.Category}}{{else}}Alerta de Sistema{{end}}
+            &#9888; {{if .Category}}{{categoryLabel .Category}}{{else}}Alerta de Sistema{{end}}
           </span>
         </div>
         {{end}}
