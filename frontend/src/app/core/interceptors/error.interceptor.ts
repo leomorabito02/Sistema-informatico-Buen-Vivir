@@ -1,4 +1,5 @@
 import {
+  HttpContextToken,
   HttpInterceptorFn,
   HttpErrorResponse,
   HttpHeaders,
@@ -11,6 +12,12 @@ import { NetworkStatusService } from "../../services/network-status.service";
 import { resolveHttpErrorMessage } from "../../shared/utils/error-messages.util";
 
 export const SKIP_GLOBAL_ERROR_HEADER = "X-Skip-Global-Error";
+export const SKIP_GLOBAL_ERROR_CONTEXT = new HttpContextToken<boolean>(
+  () => false,
+);
+export const SKIP_500_REDIRECT_CONTEXT = new HttpContextToken<boolean>(
+  () => false,
+);
 
 /**
  * Utility helper to create headers with the skip-global-error flag.
@@ -110,7 +117,10 @@ function handleServerStatusError(
   router: Router,
   alertService: AlertService,
 ): void {
-  if (req.method === "GET" && !req.headers.has("X-Skip-500-Redirect")) {
+  const skip500Redirect =
+    req.headers.has("X-Skip-500-Redirect") ||
+    req.context.get(SKIP_500_REDIRECT_CONTEXT);
+  if (req.method === "GET" && !skip500Redirect) {
     navigateToServerError(router);
     return;
   }
@@ -167,7 +177,10 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (!req.headers.has(SKIP_GLOBAL_ERROR_HEADER)) {
+      const skipGlobalError =
+        req.headers.has(SKIP_GLOBAL_ERROR_HEADER) ||
+        req.context.get(SKIP_GLOBAL_ERROR_CONTEXT);
+      if (!skipGlobalError) {
         handleHttpError(req, error, router, alertService, networkStatus);
       }
       return throwError(() => error);

@@ -1,6 +1,7 @@
 import { TestBed } from "@angular/core/testing";
 import {
   HttpClient,
+  HttpContext,
   provideHttpClient,
   withInterceptors,
 } from "@angular/common/http";
@@ -11,6 +12,7 @@ import {
 import { Router } from "@angular/router";
 import {
   errorInterceptor,
+  SKIP_GLOBAL_ERROR_CONTEXT,
   SKIP_GLOBAL_ERROR_HEADER,
   withSkipGlobalError,
 } from "./error.interceptor";
@@ -254,6 +256,28 @@ describe("errorInterceptor", () => {
       .subscribe({
         next: () => fail("should have failed"),
         error: () => {
+          expect(alertServiceSpy.showServerErrorDialog).not.toHaveBeenCalled();
+          expect(routerSpy.navigate).not.toHaveBeenCalled();
+        },
+      });
+
+    const req = httpMock.expectOne("/test");
+    req.flush(
+      { message: "Server error" },
+      { status: 500, statusText: "Server Error" },
+    );
+  });
+
+  it("should skip handling if SKIP_GLOBAL_ERROR_CONTEXT token is set", () => {
+    // Arrange & Act
+    httpClient
+      .get("/test", {
+        context: new HttpContext().set(SKIP_GLOBAL_ERROR_CONTEXT, true),
+      })
+      .subscribe({
+        next: () => fail("should have failed"),
+        error: () => {
+          // Assert
           expect(alertServiceSpy.showServerErrorDialog).not.toHaveBeenCalled();
           expect(routerSpy.navigate).not.toHaveBeenCalled();
         },
