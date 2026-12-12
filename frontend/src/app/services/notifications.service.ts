@@ -1,5 +1,6 @@
-import { Injectable, signal } from "@angular/core";
+import { Injectable, inject, signal } from "@angular/core";
 import { environment } from "../../environments/environment";
+import { AppBadgeService } from "./app-badge.service";
 
 export interface NotificationItem {
   recipient_id: string;
@@ -37,6 +38,8 @@ export interface NotificationPreference {
   providedIn: "root",
 })
 export class NotificationsService {
+  private readonly appBadge = inject(AppBadgeService, { optional: true });
+
   private get baseUrl(): string {
     const base = environment.apiUrl ?? "";
     return `${base}/api/v1/notifications`;
@@ -162,6 +165,7 @@ export class NotificationsService {
   async refreshUnread(): Promise<number> {
     const n = await this.getUnreadCount();
     this.unread.set(n);
+    void this.appBadge?.setCount(n);
     return n;
   }
 

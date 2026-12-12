@@ -21,6 +21,7 @@ import {
 import { SKIP_GLOBAL_ERROR_HEADER } from "../core/interceptors/error.interceptor";
 
 import { PushNotificationService } from "./push-notification.service";
+import { AppBadgeService } from "./app-badge.service";
 
 @Injectable({
   providedIn: "root",
@@ -29,6 +30,7 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly pushService = inject(PushNotificationService);
+  private readonly appBadge = inject(AppBadgeService, { optional: true });
 
   private readonly apiUrl = environment.apiUrl;
 
@@ -250,6 +252,8 @@ export class AuthService {
    */
   logout(): void {
     this.clearLocallyAuthenticated();
+    void this.appBadge?.clear();
+    void this.purgeCachedApiData();
     try {
       localStorage.removeItem(REFRESH_AT_KEY);
     } catch {
@@ -344,6 +348,21 @@ export class AuthService {
         },
       )
       .pipe(catchError(this.handleError));
+  }
+
+  private async purgeCachedApiData(): Promise<void> {
+    if (typeof caches === "undefined") {
+      return;
+    }
+    try {
+      const keys = await caches.keys();
+      const dataCaches = keys.filter(
+        (key) => key.startsWith("ngsw:") && key.includes(":data:"),
+      );
+      await Promise.all(dataCaches.map((key) => caches.delete(key)));
+    } catch {
+      // Ignore cache purge errors in restricted browser contexts.
+    }
   }
 
   private readonly handleError = (error: HttpErrorResponse) => {

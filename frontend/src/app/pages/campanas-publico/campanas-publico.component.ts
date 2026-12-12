@@ -23,11 +23,13 @@ import {
   ArrowLeft,
   Megaphone,
   Search,
+  Share2,
   Calendar,
   X,
 } from "lucide-angular";
 import { FooterComponent } from "../../components/layout/footer/footer.component";
 import { CampaignsService } from "../../services/campaigns.service";
+import { WebShareService } from "../../services/web-share.service";
 import {
   Campana,
   DEFAULT_CAMPAIGN_PLACEHOLDER,
@@ -60,10 +62,12 @@ export class CampanasPublicoComponent implements OnInit {
   readonly ArrowLeftIcon = ArrowLeft;
   readonly MegaphoneIcon = Megaphone;
   readonly SearchIcon = Search;
+  readonly ShareIcon = Share2;
   readonly CalendarIcon = Calendar;
   readonly XIcon = X;
 
   private readonly service = inject(CampaignsService);
+  private readonly webShare = inject(WebShareService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly busqueda$ = new Subject<string>();
 
@@ -148,6 +152,17 @@ export class CampanasPublicoComponent implements OnInit {
   @HostListener("document:keydown.escape")
   cerrarDetalle(): void {
     this.seleccionada = null;
+  }
+
+  async compartirCampana(c: Campana): Promise<void> {
+    if (typeof window === "undefined") {
+      return;
+    }
+    await this.webShare.share({
+      title: `${c.titulo} — Buen Vivir`,
+      text: c.texto?.slice(0, 140),
+      url: `${window.location.origin}/campanas-publico`,
+    });
   }
 
   onImageError(event: Event): void {

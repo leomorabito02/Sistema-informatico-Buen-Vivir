@@ -23,6 +23,37 @@
     </div>
   </div>
 
+  <!-- Contextual Push Notification Opt-In (user gesture required on iOS PWA) -->
+  <div *ngIf="showPushOptIn" class="push-optin-banner mb-4">
+    <div class="push-optin-info">
+      <i class="pi pi-bell push-optin-icon" aria-hidden="true"></i>
+      <div>
+        <strong class="push-optin-title"
+          >Activá las notificaciones en este dispositivo</strong
+        >
+        <p class="push-optin-desc">
+          Recibí avisos inmediatos de cursos, ofertas laborales y recordatorios
+          del calendario aunque la app esté cerrada.
+        </p>
+      </div>
+    </div>
+    <div class="push-optin-actions">
+      <p-button
+        label="Ahora no"
+        styleClass="p-button-text p-button-secondary p-button-sm"
+        [disabled]="pushEnabling"
+        (onClick)="dismissPushBanner()"
+      ></p-button>
+      <p-button
+        label="Activar avisos"
+        icon="pi pi-bell"
+        styleClass="p-button-sm"
+        [loading]="pushEnabling"
+        (onClick)="enablePushNotifications()"
+      ></p-button>
+    </div>
+  </div>
+
   <!-- Navigation Tabs: Inbox vs Preferences -->
   <div class="view-tabs mb-4">
     <button

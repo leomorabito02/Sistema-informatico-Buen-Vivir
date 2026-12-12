@@ -2,6 +2,7 @@ import { DOCUMENT } from "@angular/common";
 import {
   Component,
   DestroyRef,
+  HostListener,
   inject,
   isDevMode,
   OnInit,
@@ -14,6 +15,8 @@ import { ToastModule } from "primeng/toast";
 import { CookieConsentComponent } from "./components/layout/cookie-consent/cookie-consent.component";
 import { SessionExpiredDialogComponent } from "./components/layout/session-expired-dialog/session-expired-dialog.component";
 import { GlobalErrorDialogComponent } from "./components/layout/global-error-dialog/global-error-dialog.component";
+import { NetworkStatusService } from "./services/network-status.service";
+import { PwaInstallService } from "./services/pwa-install.service";
 
 @Component({
   selector: "app-root",
@@ -33,9 +36,18 @@ export class AppComponent implements OnInit {
   readonly updateAvailable = signal(false);
   readonly isUpdating = signal(false);
 
+  readonly networkStatus = inject(NetworkStatusService);
+  readonly pwaInstall = inject(PwaInstallService);
   private readonly swUpdate = inject(SwUpdate, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
+
+  @HostListener("document:keydown.escape")
+  onEscapeKey(): void {
+    if (this.pwaInstall.iosGuideVisible()) {
+      this.pwaInstall.closeIosGuide();
+    }
+  }
 
   ngOnInit(): void {
     if (isDevMode()) {

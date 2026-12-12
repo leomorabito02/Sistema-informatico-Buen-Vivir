@@ -118,3 +118,118 @@
     justify-content: flex-end;
   }
 }
+
+.connectivity-banner {
+  position: fixed;
+  top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9997;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.5rem 1rem;
+  border-radius: 9999px;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+}
+
+.connectivity-banner--offline {
+  background: #7f1d1d;
+  color: #ffffff;
+}
+
+.connectivity-banner--online {
+  background: #166534;
+  color: #ffffff;
+}
+
+.ios-install-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.ios-install-backdrop {
+  position: fixed;
+  inset: 0;
+  border: none;
+  padding: 0;
+  background: rgba(29, 29, 27, 0.55);
+  cursor: default;
+}
+
+.ios-install-dialog {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 26rem;
+  margin: 0;
+  background: var(--bg-white);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
+}
+
+.ios-install-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.875rem;
+}
+
+.ios-install-title {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.ios-install-close {
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ios-install-close:hover {
+  background: var(--bg-cream);
+  color: var(--text-main);
+}
+
+.ios-install-steps {
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+  color: var(--text-main);
+}
+
+.ios-install-steps li + li {
+  margin-top: 0.5rem;
+}
+
+.ios-step-icon {
+  color: var(--primary);
+  margin: 0 0.15rem;
+}
+
+.ios-install-actions {
+  display: flex;
+  justify-content: flex-end;
+}
