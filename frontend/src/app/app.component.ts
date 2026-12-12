@@ -15,7 +15,9 @@ import { ToastModule } from "primeng/toast";
 import { CookieConsentComponent } from "./components/layout/cookie-consent/cookie-consent.component";
 import { SessionExpiredDialogComponent } from "./components/layout/session-expired-dialog/session-expired-dialog.component";
 import { GlobalErrorDialogComponent } from "./components/layout/global-error-dialog/global-error-dialog.component";
+import { PushBannerStackComponent } from "./components/layout/push-banner-stack/push-banner-stack.component";
 import { NetworkStatusService } from "./services/network-status.service";
+import { PushNotificationService } from "./services/push-notification.service";
 import { PwaInstallService } from "./services/pwa-install.service";
 
 @Component({
@@ -27,6 +29,7 @@ import { PwaInstallService } from "./services/pwa-install.service";
     CookieConsentComponent,
     SessionExpiredDialogComponent,
     GlobalErrorDialogComponent,
+    PushBannerStackComponent,
   ],
   templateUrl: "./app.component.html",
   styleUrl: "./app.component.css",
@@ -38,6 +41,9 @@ export class AppComponent implements OnInit {
 
   readonly networkStatus = inject(NetworkStatusService);
   readonly pwaInstall = inject(PwaInstallService);
+  private readonly pushNotifications = inject(PushNotificationService, {
+    optional: true,
+  });
   private readonly swUpdate = inject(SwUpdate, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
@@ -50,6 +56,8 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.pushNotifications?.initServiceWorkerNavigationBridge();
+
     if (isDevMode()) {
       void this.cleanupDevServiceWorker();
       return;

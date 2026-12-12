@@ -1,6 +1,11 @@
 import { Injectable, inject, signal } from "@angular/core";
 import { environment } from "../../environments/environment";
 import { AppBadgeService } from "./app-badge.service";
+import { InAppNotificationService } from "./in-app-notification.service";
+import {
+  buildFetchSpanishError,
+  resolveHttpErrorMessage,
+} from "../shared/utils/error-messages.util";
 
 export interface NotificationItem {
   recipient_id: string;
@@ -39,6 +44,12 @@ export interface NotificationPreference {
 })
 export class NotificationsService {
   private readonly appBadge = inject(AppBadgeService, { optional: true });
+  private readonly inAppNotifications = inject(InAppNotificationService, {
+    optional: true,
+  });
+
+  private lastKnownUnread: number | null = null;
+  private readonly notifiedPollingIds = new Set<string>();
 
   private get baseUrl(): string {
     const base = environment.apiUrl ?? "";
@@ -57,13 +68,19 @@ export class NotificationsService {
       });
 
       if (!res.ok) {
-        throw new Error(`Failed to load notifications: HTTP ${res.status}`);
+        throw await buildFetchSpanishError(
+          res,
+          "No pudimos cargar tus notificaciones",
+        );
       }
 
       return (await res.json()) as NotificationItem[];
     } catch (err) {
       console.error("[NotificationsService] Error loading notifications:", err);
-      throw err;
+      throw this.ensureSpanishError(
+        err,
+        "No pudimos cargar tus notificaciones",
+      );
     }
   }
 
@@ -79,8 +96,9 @@ export class NotificationsService {
       });
 
       if (!res.ok) {
-        throw new Error(
-          `Failed to fetch notification detail: HTTP ${res.status}`,
+        throw await buildFetchSpanishError(
+          res,
+          "No pudimos abrir la notificación",
         );
       }
 
@@ -90,7 +108,7 @@ export class NotificationsService {
         `[NotificationsService] Error fetching detail for ${id}:`,
         err,
       );
-      throw err;
+      throw this.ensureSpanishError(err, "No pudimos abrir la notificación");
     }
   }
 
@@ -106,13 +124,17 @@ export class NotificationsService {
       });
 
       if (!res.ok) {
-        throw new Error(
-          `Failed to mark notification as read: HTTP ${res.status}`,
+        throw await buildFetchSpanishError(
+          res,
+          "No pudimos marcar la notificación como leída",
         );
       }
     } catch (err) {
       console.error(`[NotificationsService] Error marking as read ${id}:`, err);
-      throw err;
+      throw this.ensureSpanishError(
+        err,
+        "No pudimos marcar la notificación como leída",
+      );
     }
   }
 
@@ -128,11 +150,14 @@ export class NotificationsService {
       });
 
       if (!res.ok) {
-        throw new Error(`Failed to mark all as read: HTTP ${res.status}`);
+        throw await buildFetchSpanishError(
+          res,
+          "No pudimos marcar todas como leídas",
+        );
       }
     } catch (err) {
       console.error("[NotificationsService] Error marking all as read:", err);
-      throw err;
+      throw this.ensureSpanishError(err, "No pudimos marcar todas como leídas");
     }
   }
 
@@ -145,28 +170,45 @@ export class NotificationsService {
       });
 
       if (!res.ok && res.status !== 204) {
-        throw new Error(`Failed to delete notification: HTTP ${res.status}`);
+        throw await buildFetchSpanishError(
+          res,
+          "No pudimos eliminar la notificación",
+        );
       }
     } catch (err) {
       console.error(
         `[NotificationsService] Error deleting notification ${id}:`,
         err,
       );
-      throw err;
+      throw this.ensureSpanishError(err, "No pudimos eliminar la notificación");
     }
   }
 
   /**
-   * Cantidad de no leídas que muestra la campana del encabezado. La refrescan el
-   * encabezado (cada minuto y al cambiar de pantalla) y la pantalla de notificaciones.
+   * Unread count displayed on the header bell. Refreshed periodically by the
+   * header and whenever a push arrives or an item is read/deleted.
    */
   readonly unread = signal(0);
 
   async refreshUnread(): Promise<number> {
+    const previous = this.lastKnownUnread;
     const n = await this.getUnreadCount();
     this.unread.set(n);
+    this.lastKnownUnread = n;
     void this.appBadge?.setCount(n);
+
+    // Fallback in-app slide-down delivery when browser push permission is not enabled.
+    if (previous !== null && n > previous && this.inAppNotifications) {
+      void this.emitLatestUnreadAsBanners(Math.min(3, n - previous));
+    }
+
     return n;
+  }
+
+  resetSessionState(): void {
+    this.lastKnownUnread = null;
+    this.notifiedPollingIds.clear();
+    this.unread.set(0);
   }
 
   async getUnreadCount(): Promise<number> {
@@ -204,14 +246,17 @@ export class NotificationsService {
       });
 
       if (!res.ok) {
-        throw new Error(`Failed to load preferences: HTTP ${res.status}`);
+        throw await buildFetchSpanishError(
+          res,
+          "No pudimos cargar las preferencias",
+        );
       }
 
       const data = (await res.json()) as NotificationPreference[];
       return Array.isArray(data) ? data : [];
     } catch (err) {
       console.error("[NotificationsService] Error fetching preferences:", err);
-      throw err;
+      throw this.ensureSpanishError(err, "No pudimos cargar las preferencias");
     }
   }
 
@@ -229,8 +274,9 @@ export class NotificationsService {
       });
 
       if (!res.ok) {
-        throw new Error(
-          `Failed to initialize default preferences: HTTP ${res.status}`,
+        throw await buildFetchSpanishError(
+          res,
+          "No pudimos restablecer las preferencias",
         );
       }
 
@@ -241,7 +287,10 @@ export class NotificationsService {
         "[NotificationsService] Error initializing preferences:",
         err,
       );
-      throw err;
+      throw this.ensureSpanishError(
+        err,
+        "No pudimos restablecer las preferencias",
+      );
     }
   }
 
@@ -266,7 +315,10 @@ export class NotificationsService {
       });
 
       if (!res.ok) {
-        throw new Error(`Failed to update preference: HTTP ${res.status}`);
+        throw await buildFetchSpanishError(
+          res,
+          "No pudimos actualizar la preferencia",
+        );
       }
 
       return (await res.json()) as NotificationPreference;
@@ -275,7 +327,10 @@ export class NotificationsService {
         `[NotificationsService] Error updating preference for ${category}:`,
         err,
       );
-      throw err;
+      throw this.ensureSpanishError(
+        err,
+        "No pudimos actualizar la preferencia",
+      );
     }
   }
 
@@ -295,13 +350,59 @@ export class NotificationsService {
       });
 
       if (!res.ok) {
-        throw new Error(`Failed to save preferences: HTTP ${res.status}`);
+        throw await buildFetchSpanishError(
+          res,
+          "No pudimos guardar las preferencias",
+        );
       }
 
       return (await res.json()) as NotificationPreference[];
     } catch (err) {
       console.error("[NotificationsService] Error saving preferences:", err);
-      throw err;
+      throw this.ensureSpanishError(err, "No pudimos guardar las preferencias");
     }
+  }
+
+  private async emitLatestUnreadAsBanners(maxItems: number): Promise<void> {
+    if (!this.inAppNotifications) {
+      return;
+    }
+    try {
+      const items = await this.getNotifications(Math.max(5, maxItems), 0);
+      const unreadItems = items
+        .filter((item) => !item.is_read)
+        .slice(0, maxItems);
+      for (const item of unreadItems.reverse()) {
+        const key = item.notification_id || item.recipient_id;
+        if (this.notifiedPollingIds.has(key)) {
+          continue;
+        }
+        this.notifiedPollingIds.add(key);
+        this.inAppNotifications.push({
+          dedupeKey: key,
+          recipientId: item.recipient_id,
+          title: item.title,
+          message: item.message,
+          variant: item.category,
+          priority: item.priority,
+          isCritical: item.is_critical,
+          actionUrl: item.action_url,
+          actionLabel: item.action_url ? "Ver detalle" : undefined,
+          source: "polling",
+        });
+      }
+    } catch {
+      // Non-blocking fallback: do not disrupt polling when fetching previews fails.
+    }
+  }
+
+  private ensureSpanishError(err: unknown, fallbackTitle: string): Error {
+    if (err instanceof Error && "title" in err && "status" in err) {
+      return err;
+    }
+    const resolved = resolveHttpErrorMessage(err, fallbackTitle);
+    return Object.assign(new Error(resolved.message), {
+      title: resolved.title,
+    });
   }
 }

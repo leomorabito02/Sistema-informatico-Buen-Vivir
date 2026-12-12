@@ -28,12 +28,17 @@
     <div class="push-optin-info">
       <i class="pi pi-bell push-optin-icon" aria-hidden="true"></i>
       <div>
-        <strong class="push-optin-title"
-          >Activá las notificaciones en este dispositivo</strong
-        >
+        <strong class="push-optin-title">{{
+          isIosInstallRequired
+            ? "Instalá Buen Vivir para activar avisos del dispositivo"
+            : "Activá las notificaciones en este dispositivo"
+        }}</strong>
         <p class="push-optin-desc">
-          Recibí avisos inmediatos de cursos, ofertas laborales y recordatorios
-          del calendario aunque la app esté cerrada.
+          {{
+            isIosInstallRequired
+              ? "En iPhone o iPad primero agregá la app a tu pantalla de inicio. Mientras tanto, igual verás todos los avisos dentro del sistema."
+              : "Recibí avisos en pantalla mientras usás la app y notificaciones del navegador aunque esté en segundo plano."
+          }}
         </p>
       </div>
     </div>
@@ -45,6 +50,14 @@
         (onClick)="dismissPushBanner()"
       ></p-button>
       <p-button
+        *ngIf="isIosInstallRequired"
+        label="Cómo instalar"
+        icon="pi pi-mobile"
+        styleClass="p-button-sm"
+        (onClick)="openIosInstallGuide()"
+      ></p-button>
+      <p-button
+        *ngIf="!isIosInstallRequired"
         label="Activar avisos"
         icon="pi pi-bell"
         styleClass="p-button-sm"
@@ -53,6 +66,46 @@
       ></p-button>
     </div>
   </div>
+
+  <!-- Push Permission Blocked Notice -->
+  <output *ngIf="showPushBlockedNotice" class="push-blocked-banner mb-4">
+    <div class="push-optin-info">
+      <i
+        class="pi pi-exclamation-triangle push-blocked-icon"
+        aria-hidden="true"
+      ></i>
+      <div>
+        <strong class="push-optin-title"
+          >Las notificaciones del navegador están bloqueadas</strong
+        >
+        <p class="push-optin-desc">
+          Podés habilitarlas desde el ícono de candado o configuración junto a
+          la barra de direcciones. Igual vas a seguir recibiendo los avisos
+          dentro del sistema.
+        </p>
+      </div>
+    </div>
+    <div class="push-optin-actions">
+      <p-button
+        label="Entendido"
+        styleClass="p-button-text p-button-secondary p-button-sm"
+        (onClick)="dismissPushBanner()"
+      ></p-button>
+    </div>
+  </output>
+
+  <div *ngIf="pushFeedbackError" class="error-banner mb-3" role="alert">
+    <i class="pi pi-exclamation-circle mr-2" aria-hidden="true"></i>
+    <span>{{ pushFeedbackError }}</span>
+  </div>
+
+  <output
+    *ngIf="pushFeedbackSuccess"
+    class="feedback-banner success mb-3 p-3 border-round"
+  >
+    <i class="pi pi-check-circle mr-2" aria-hidden="true"></i>
+    <span>{{ pushFeedbackSuccess }}</span>
+  </output>
 
   <!-- Navigation Tabs: Inbox vs Preferences -->
   <div class="view-tabs mb-4">

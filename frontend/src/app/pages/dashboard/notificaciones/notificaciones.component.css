@@ -452,6 +452,24 @@
   color: var(--color-primary, #485839);
 }
 
+.push-blocked-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.9rem 1.15rem;
+  border-radius: 10px;
+  border: 1px solid var(--ochre-200);
+  background: var(--color-warning-soft);
+}
+
+.push-blocked-icon {
+  margin-top: 0.15rem;
+  font-size: 1.2rem;
+  color: var(--color-warning);
+}
+
 .push-optin-title {
   display: block;
   font-size: 0.95rem;
