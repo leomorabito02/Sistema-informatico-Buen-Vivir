@@ -145,6 +145,7 @@ for (const { slug, doc } of routes) {
   const pageDesc = `${escapeHtml(doc.title)} (${escapeHtml(doc.badge)}) — Buen Vivir`;
   const renderedHtml = renderLegalDocumentHtml(doc);
 
+  const canonicalUrl = `https://ceibuenvivir.org/${escapeHtml(slug)}`;
   let html = baseHtml.replace(
     /<title>[\s\S]*?<\/title>/,
     `<title>${pageTitle}</title>`,
@@ -155,7 +156,19 @@ for (const { slug, doc } of routes) {
   );
   html = html.replace(
     /<link\s+rel="canonical"[\s\S]*?\/>/,
-    `<link rel="canonical" href="https://ceibuenvivir.org/${escapeHtml(slug)}" />`,
+    `<link rel="canonical" href="${canonicalUrl}" />`,
+  );
+  html = html.replace(
+    /<meta\s+property="og:title"[\s\S]*?\/>/,
+    `<meta property="og:title" content="${pageTitle}" />`,
+  );
+  html = html.replace(
+    /<meta\s+property="og:description"[\s\S]*?\/>/,
+    `<meta property="og:description" content="${pageDesc}" />`,
+  );
+  html = html.replace(
+    /<meta\s+property="og:url"[\s\S]*?\/>/,
+    `<meta property="og:url" content="${canonicalUrl}" />`,
   );
   html = html.replace(
     /<app-root>[\s\S]*?<\/app-root>/,

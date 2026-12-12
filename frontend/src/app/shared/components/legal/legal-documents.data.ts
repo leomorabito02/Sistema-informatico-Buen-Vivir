@@ -301,7 +301,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
               {
                 text: "La aplicación web ",
               },
-              { strong: "Buen Vivir (Sistema Informático Buen Vivir)" },
+              { strong: "Buen Vivir" },
               { text: ", accesible en " },
               {
                 link: {
@@ -382,7 +382,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
                     "Datos obtenidos mediante Inicio de Sesión con Google (Google OAuth / Firebase Authentication):",
                 },
                 {
-                  text: " Cuando el usuario elige vincular o iniciar sesión con su cuenta de Google, accedemos exclusivamente a su dirección de correo electrónico verificada y a su identificador único de cuenta de Google (UID) con el único fin de autenticar su identidad y asociar su acceso sin almacenar su contraseña de Google.",
+                  text: " Cuando el usuario elige vincular o iniciar sesión con su cuenta de Google, solicitamos únicamente los permisos básicos de identidad (openid, email y profile) para acceder a su dirección de correo electrónico verificada, nombre visible (y foto de perfil si corresponde) e identificador único de cuenta (UID), con el único fin de autenticar su identidad y asociar su cuenta en Buen Vivir sin almacenar su contraseña de Google.",
                 },
               ],
               [
@@ -436,7 +436,18 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
             runs: [
               { strong: "Uso limitado y no comercialización de datos: " },
               {
-                text: "Buen Vivir no vende, alquila ni cede datos personales ni datos de usuario de Google a terceros, redes publicitarias o corredores de datos, ni los utiliza para publicidad dirigida o entrenamiento de modelos de inteligencia artificial.",
+                text: "Buen Vivir no vende, alquila ni cede datos personales ni datos de usuario de Google a terceros, redes publicitarias o corredores de datos, ni los utiliza para publicidad dirigida o entrenamiento de modelos de inteligencia artificial. El uso y la transferencia a cualquier otra aplicación de la información recibida de las API de Google cumplirá con la ",
+              },
+              {
+                link: {
+                  label:
+                    "Política de Datos de Usuario de los Servicios de API de Google",
+                  href: "https://developers.google.com/terms/api-services-user-data-policy",
+                  external: true,
+                },
+              },
+              {
+                text: ", incluidos los requisitos de Uso Limitado.",
               },
             ],
           },
@@ -458,7 +469,17 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
               [
                 { strong: "Desvinculación y eliminación de datos:" },
                 {
-                  text: " El usuario puede desvincular su cuenta de Google en cualquier momento desde la sección Mi Perfil o solicitar la baja y eliminación de su cuenta y datos asociados escribiendo a ",
+                  text: " El usuario puede desvincular su cuenta de Google en cualquier momento desde la sección Mi Perfil, revocar el acceso desde ",
+                },
+                {
+                  link: {
+                    label: "los permisos de su cuenta de Google",
+                    href: "https://myaccount.google.com/permissions",
+                    external: true,
+                  },
+                },
+                {
+                  text: ", o solicitar la baja y eliminación total de su cuenta y datos asociados escribiendo a ",
                 },
                 {
                   link: {
