@@ -24,7 +24,7 @@ export const FIREBASE_SW_SCOPE = "/firebase-cloud-messaging-push-scope";
   providedIn: "root",
 })
 export class PushNotificationService {
-  private readonly http = inject(HttpClient);
+  private readonly http = inject(HttpClient, { optional: true });
   private readonly apiUrl = environment.apiUrl ?? "";
   private listening = false;
 
@@ -153,6 +153,9 @@ export class PushNotificationService {
   registerDeviceToken(
     token: string,
   ): Observable<DeviceRegistrationResponse | null> {
+    if (!this.http) {
+      return of(null);
+    }
     return this.http
       .post<DeviceRegistrationResponse>(
         `${this.apiUrl}/api/v1/users/me/devices`,

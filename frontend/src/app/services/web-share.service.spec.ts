@@ -31,24 +31,44 @@ describe("WebShareService", () => {
   it("should fall back to clipboard when navigator.share is unavailable", async () => {
     // Arrange
     const writeTextSpy = jasmine.createSpy("writeText").and.resolveTo();
-    spyOnProperty(navigator, "share", "get").and.returnValue(
-      undefined as unknown as typeof navigator.share,
+    const originalShare = Object.getOwnPropertyDescriptor(navigator, "share");
+    const originalClipboard = Object.getOwnPropertyDescriptor(
+      navigator,
+      "clipboard",
     );
-    spyOnProperty(navigator, "clipboard", "get").and.returnValue({
-      writeText: writeTextSpy,
-    } as unknown as Clipboard);
-
-    // Act
-    const result = await service.share({
-      title: "CV Buen Vivir",
-      url: "https://ceibuenvivir.org/cv-public/123",
+    Object.defineProperty(navigator, "share", {
+      value: undefined,
+      configurable: true,
+    });
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: writeTextSpy },
+      configurable: true,
     });
 
-    // Assert
-    expect(result).toBe("copied");
-    expect(writeTextSpy).toHaveBeenCalledWith(
-      "https://ceibuenvivir.org/cv-public/123",
-    );
-    expect(alertSpy.showSuccess).toHaveBeenCalled();
+    try {
+      // Act
+      const result = await service.share({
+        title: "CV Buen Vivir",
+        url: "https://ceibuenvivir.org/cv-public/123",
+      });
+
+      // Assert
+      expect(result).toBe("copied");
+      expect(writeTextSpy).toHaveBeenCalledWith(
+        "https://ceibuenvivir.org/cv-public/123",
+      );
+      expect(alertSpy.showSuccess).toHaveBeenCalled();
+    } finally {
+      if (originalShare) {
+        Object.defineProperty(navigator, "share", originalShare);
+      } else {
+        delete (navigator as { share?: unknown }).share;
+      }
+      if (originalClipboard) {
+        Object.defineProperty(navigator, "clipboard", originalClipboard);
+      } else {
+        delete (navigator as { clipboard?: unknown }).clipboard;
+      }
+    }
   });
 });
