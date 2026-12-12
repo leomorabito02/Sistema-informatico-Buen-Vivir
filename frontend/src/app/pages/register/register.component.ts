@@ -445,7 +445,7 @@ export class RegisterComponent implements OnInit {
     this.roleTrackBasePercent = startPercent;
     this.roleDragOffset = startOffsetPx;
     this.cdr.detectChanges();
-    void this.roleTrackRef?.nativeElement.offsetWidth;
+    this.roleTrackRef?.nativeElement.getBoundingClientRect();
 
     const triggerSlide = () => {
       this.roleAnimFrameId = null;
