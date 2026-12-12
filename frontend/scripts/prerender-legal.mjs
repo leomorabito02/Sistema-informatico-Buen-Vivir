@@ -106,21 +106,28 @@ function renderLegalDocumentHtml(doc) {
     )
     .join("");
 
-  return `<main style="max-width: 840px; margin: 2rem auto; padding: 0 1.25rem; font-family: system-ui, sans-serif; color: #1d1d1b; line-height: 1.6">
-      <nav aria-label="Navegación institucional">
-        <a href="/">Inicio — Buen Vivir</a> ·
-        <a href="/privacidad">Política de privacidad</a> ·
-        <a href="/terminos">Términos y condiciones</a> ·
-        <a href="/cookies">Política de cookies</a>
-      </nav>
-      <header>
-        <p>${escapeHtml(doc.badge)}</p>
-        <h1>${escapeHtml(doc.title)}</h1>
-        <p>${escapeHtml(doc.subtitle)}</p>
-        <p>Última actualización: ${escapeHtml(doc.lastUpdated)}</p>
+  return `<div style="min-height: 100vh; background: #fcfcf9; color: #1d1d1b; font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; line-height: 1.6">
+      <header style="background: linear-gradient(135deg, #485839 0%, #2e3824 100%); color: #ffffff; padding: 2.5rem 1.5rem 3.5rem">
+        <div style="max-width: 1120px; margin: 0 auto">
+          <nav aria-label="Navegación institucional" style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2.25rem; flex-wrap: wrap">
+            <a href="/" style="color: #ffffff; text-decoration: none; background: #1f361a; padding: 0.5rem 1rem; border-radius: 0.375rem; font-size: 0.9375rem; font-weight: 500">Volver al inicio</a>
+            <span style="display: inline-flex; align-items: center; gap: 0.65rem; font-weight: 600; font-size: 1.125rem">
+              <img src="assets/logo.png" alt="Logo Buen Vivir" width="32" height="32" style="width: 2rem; height: 2rem; object-fit: contain" />
+              Buen Vivir
+            </span>
+          </nav>
+          <div style="max-width: 800px">
+            <p style="display: inline-block; margin: 0 0 1rem; padding: 0.35rem 0.85rem; border-radius: 9999px; background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.3); font-size: 0.875rem; font-weight: 500">${escapeHtml(doc.badge)}</p>
+            <h1 style="margin: 0 0 0.75rem; font-size: clamp(1.75rem, 4vw, 2.25rem); font-weight: 700; line-height: 1.2; color: #ffffff">${escapeHtml(doc.title)}</h1>
+            <p style="margin: 0 0 0.75rem; font-size: 1.125rem; opacity: 0.9">${escapeHtml(doc.subtitle)}</p>
+            <p style="margin: 0; font-size: 0.875rem; opacity: 0.75">Última actualización: ${escapeHtml(doc.lastUpdated)}</p>
+          </div>
+        </div>
       </header>
-      <article>${sectionsHtml}</article>
-    </main>`;
+      <main style="max-width: 900px; margin: 2.5rem auto 4rem; padding: 0 1.5rem">
+        <article style="background: #ffffff; border: 1px solid #e7e6da; border-radius: 0.75rem; padding: 2rem">${sectionsHtml}</article>
+      </main>
+    </div>`;
 }
 
 if (!fs.existsSync(indexHtmlPath)) {
@@ -145,6 +152,7 @@ for (const { slug, doc } of routes) {
   const pageDesc = `${escapeHtml(doc.title)} (${escapeHtml(doc.badge)}) — Buen Vivir`;
   const renderedHtml = renderLegalDocumentHtml(doc);
 
+  const canonicalUrl = `https://ceibuenvivir.org/${escapeHtml(slug)}`;
   let html = baseHtml.replace(
     /<title>[\s\S]*?<\/title>/,
     `<title>${pageTitle}</title>`,
@@ -155,7 +163,19 @@ for (const { slug, doc } of routes) {
   );
   html = html.replace(
     /<link\s+rel="canonical"[\s\S]*?\/>/,
-    `<link rel="canonical" href="https://ceibuenvivir.org/${escapeHtml(slug)}" />`,
+    `<link rel="canonical" href="${canonicalUrl}" />`,
+  );
+  html = html.replace(
+    /<meta\s+property="og:title"[\s\S]*?\/>/,
+    `<meta property="og:title" content="${pageTitle}" />`,
+  );
+  html = html.replace(
+    /<meta\s+property="og:description"[\s\S]*?\/>/,
+    `<meta property="og:description" content="${pageDesc}" />`,
+  );
+  html = html.replace(
+    /<meta\s+property="og:url"[\s\S]*?\/>/,
+    `<meta property="og:url" content="${canonicalUrl}" />`,
   );
   html = html.replace(
     /<app-root>[\s\S]*?<\/app-root>/,

@@ -969,6 +969,10 @@ func (s *notificationService) renderNotificationEmail(
 		return renderedHTML
 	}
 
+	category := string(notif.Category)
+	if category == "" {
+		category = notif.SourceService
+	}
 	alertHTML, alertErr := s.tmplEngine.RenderEmail(templates.TemplateGeneralAlert, templates.GeneralAlertData{
 		RecipientName: recipientName,
 		Title:         notif.Title,
@@ -976,7 +980,7 @@ func (s *notificationService) renderNotificationEmail(
 		Details:       extractString(dataMap, "details"),
 		ActionURL:     actionURL,
 		ActionText:    extractString(dataMap, "action_text"),
-		Category:      string(notif.Category),
+		Category:      category,
 		IsCritical:    notif.IsCritical,
 		Year:          year,
 	})

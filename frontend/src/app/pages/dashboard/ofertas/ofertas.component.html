@@ -66,9 +66,8 @@
 
   <!-- Filtro por estado: Empresa / Admin / Voluntario -->
   <div class="history-header mb-4" *ngIf="isCompany || isAdminOrVolunteer">
-    <div
-      class="tabs-container mb-2"
-      role="group"
+    <fieldset
+      class="tabs-container tabs-fieldset mb-2"
       aria-label="Filtrar ofertas por estado"
     >
       <p-button
@@ -82,7 +81,7 @@
         (onClick)="setEstadoFiltro(e.value)"
         class="mr-2"
       ></p-button>
-    </div>
+    </fieldset>
     <p
       class="text-sm text-muted m-0"
       *ngIf="muestraHistorial && estadoFiltro !== 'Todas'"
@@ -446,6 +445,13 @@
               styleClass="w-full p-button-outlined p-button-danger"
               (onClick)="rejectJob(job)"
             ></p-button>
+            <p-button
+              *ngIf="isEstado(job.estado, 'Activa')"
+              label="Compartir"
+              icon="pi pi-share-alt"
+              styleClass="w-full p-button-text p-button-secondary p-button-sm"
+              (onClick)="shareJob(job)"
+            ></p-button>
           </div>
         </ng-template>
       </p-card>
@@ -765,7 +771,7 @@
       </div>
     </div>
 
-    <div
+    <output
       *ngIf="
         currentJob &&
         currentJob.vacantes &&
@@ -774,7 +780,6 @@
         isEstado(currentJob.estado, 'Activa')
       "
       class="cupo-completo-banner mb-3"
-      role="status"
     >
       <p class="text-sm m-0">
         <i class="pi pi-check-circle mr-1"></i>
@@ -790,7 +795,7 @@
         styleClass="p-button-sm p-button-warning"
         (onClick)="confirmCloseOffer(currentJob)"
       ></p-button>
-    </div>
+    </output>
 
     <div
       *ngIf="currentJob && isFollowUpStatus(currentJob.estado)"

@@ -1,5 +1,7 @@
 import { inject, Injectable, signal } from "@angular/core";
 import { MessageService } from "primeng/api";
+import { InAppNotificationService } from "./in-app-notification.service";
+import { resolveHttpErrorMessage } from "../shared/utils/error-messages.util";
 
 export interface GlobalDialogConfig {
   visible: boolean;
@@ -25,6 +27,9 @@ const DEFAULT_DIALOG_CONFIG: GlobalDialogConfig = {
 })
 export class AlertService {
   private readonly messageService = inject(MessageService);
+  private readonly inAppNotifications = inject(InAppNotificationService, {
+    optional: true,
+  });
 
   readonly dialogConfig = signal<GlobalDialogConfig>({
     ...DEFAULT_DIALOG_CONFIG,
@@ -39,16 +44,33 @@ export class AlertService {
     });
   }
 
+  /**
+   * Displays a non-blocking error clearly in Spanish via the top slide-down banner.
+   */
   showError(summary: string, detail?: string): void {
+    const normalized = detail
+      ? resolveHttpErrorMessage(detail, summary)
+      : resolveHttpErrorMessage(summary);
+    if (this.inAppNotifications) {
+      this.inAppNotifications.pushError(normalized.title, normalized.message);
+      return;
+    }
     this.messageService.add({
       severity: "error",
-      summary,
-      detail: detail || "",
+      summary: normalized.title,
+      detail: normalized.message,
       life: 5000,
     });
   }
 
+  /**
+   * Displays a non-blocking warning clearly in Spanish via the top slide-down banner.
+   */
   showWarn(summary: string, detail?: string): void {
+    if (this.inAppNotifications) {
+      this.inAppNotifications.pushWarning(summary, detail || "");
+      return;
+    }
     this.messageService.add({
       severity: "warn",
       summary,
@@ -67,11 +89,20 @@ export class AlertService {
   }
 
   showOfflineToast(): void {
+    const title = "Sin conexión con el servidor";
+    const message =
+      "No se puede establecer comunicación con el servidor. Verificá tu conexión a internet e intentá nuevamente.";
+    if (this.inAppNotifications) {
+      this.inAppNotifications.pushError(title, message, {
+        dedupeKey: "err:offline-server",
+        durationMs: 0,
+      });
+      return;
+    }
     this.messageService.add({
       severity: "error",
-      summary: "Sin conexión con el servidor",
-      detail:
-        "No se puede establecer comunicación con el backend. Por favor, verifica tu conexión a internet.",
+      summary: title,
+      detail: message,
       sticky: true,
     });
   }
@@ -81,31 +112,41 @@ export class AlertService {
       visible: true,
       title: "Límite de solicitudes superado",
       message:
-        "Has realizado demasiadas solicitudes en un corto periodo de tiempo. Por favor, aguarda unos instantes antes de volver a intentar.",
+        "Realizaste demasiadas solicitudes en un corto periodo de tiempo. Aguardá unos instantes antes de volver a intentar.",
       severity: "warn",
       confirmLabel: "Entendido",
     });
   }
 
   showForbiddenDialog(message?: string): void {
+    const resolved = message
+      ? resolveHttpErrorMessage(message, "Acceso denegado")
+      : {
+          title: "Acceso denegado",
+          message:
+            "No contás con los permisos necesarios para realizar esta acción en el sistema.",
+        };
     this.dialogConfig.set({
       visible: true,
-      title: "Acceso denegado",
-      message:
-        message ||
-        "No cuentas con los permisos necesarios para realizar esta acción en el sistema.",
+      title: resolved.title,
+      message: resolved.message,
       severity: "error",
       confirmLabel: "Entendido",
     });
   }
 
   showServerErrorDialog(message?: string, onRetry?: () => void): void {
+    const resolved = message
+      ? resolveHttpErrorMessage(message, "Error inesperado del servidor")
+      : {
+          title: "Error inesperado del servidor",
+          message:
+            "Ocurrió un problema temporal al procesar tu solicitud. Intentá nuevamente en unos instantes.",
+        };
     this.dialogConfig.set({
       visible: true,
-      title: "Error inesperado del servidor",
-      message:
-        message ||
-        "Ocurrió un problema temporal al procesar tu solicitud. Intenta nuevamente en unos instantes.",
+      title: resolved.title,
+      message: resolved.message,
       severity: "error",
       confirmLabel: onRetry ? "Reintentar" : "Cerrar",
       cancelLabel: onRetry ? "Cancelar" : undefined,

@@ -213,4 +213,19 @@ describe("NotificationsService", () => {
       }),
     );
   });
+
+  it("should translate backend English errors into clear Spanish messages", async () => {
+    // Arrange
+    spyOn(window, "fetch").and.resolveTo(
+      new Response(JSON.stringify({ error: "notification not found" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    // Act & Assert
+    await expectAsync(
+      service.getNotificationDetail("missing-id"),
+    ).toBeRejectedWithError(/no existe/);
+  });
 });

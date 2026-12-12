@@ -20,6 +20,8 @@ import { Router } from "@angular/router";
 import { ErrorStateComponent } from "../../../shared/components/error-state.component";
 import { RxResumeService } from "../../../services/rxresume.service";
 import { ImageService } from "../../../services/image.service";
+import { InAppNotificationService } from "../../../services/in-app-notification.service";
+import { resolveHttpErrorMessage } from "../../../shared/utils/error-messages.util";
 import { validarFotoPerfil } from "../../../shared/utils/foto-perfil";
 
 export interface DashboardUser {
@@ -89,6 +91,9 @@ export class UsuariosComponent implements OnInit {
   loadError = "";
   private readonly rxResumeService = inject(RxResumeService);
   private readonly imageService = inject(ImageService);
+  private readonly inAppNotifications = inject(InAppNotificationService, {
+    optional: true,
+  });
 
   searchTerm: string = "";
   /** Mostrar solo las cuentas pendientes de aprobación (HU-12, HU-38). */
@@ -992,12 +997,14 @@ export class UsuariosComponent implements OnInit {
           error: (err) => {
             console.error("Error al subir documento:", err);
             this.uploadingDocument = false;
-            const errorMsg =
-              err.error?.error ||
-              err.error?.message ||
-              err.message ||
-              "Error al subir el documento.";
-            alert(errorMsg);
+            const resolved = resolveHttpErrorMessage(
+              err,
+              "No pudimos subir el documento",
+            );
+            this.inAppNotifications?.pushError(
+              resolved.title,
+              resolved.message,
+            );
           },
         });
     }
@@ -1025,7 +1032,10 @@ export class UsuariosComponent implements OnInit {
     if (!participantId) return;
 
     if (!this.editingDocName.trim()) {
-      alert("El nombre del documento no puede estar vacío.");
+      this.inAppNotifications?.pushWarning(
+        "Nombre obligatorio",
+        "El nombre del documento no puede estar vacío.",
+      );
       return;
     }
 
@@ -1051,12 +1061,11 @@ export class UsuariosComponent implements OnInit {
         error: (err) => {
           console.error("Error al actualizar documento:", err);
           this.uploadingDocument = false;
-          const errorMsg =
-            err.error?.error ||
-            err.error?.message ||
-            err.message ||
-            "Error al actualizar el documento.";
-          alert(errorMsg);
+          const resolved = resolveHttpErrorMessage(
+            err,
+            "No pudimos actualizar el documento",
+          );
+          this.inAppNotifications?.pushError(resolved.title, resolved.message);
         },
       });
   }
@@ -1081,12 +1090,14 @@ export class UsuariosComponent implements OnInit {
           },
           error: (err) => {
             console.error("Error al eliminar documento:", err);
-            const errorMsg =
-              err.error?.error ||
-              err.error?.message ||
-              err.message ||
-              "Error al eliminar el documento.";
-            alert(errorMsg);
+            const resolved = resolveHttpErrorMessage(
+              err,
+              "No pudimos eliminar el documento",
+            );
+            this.inAppNotifications?.pushError(
+              resolved.title,
+              resolved.message,
+            );
           },
         });
     }
@@ -1112,12 +1123,14 @@ export class UsuariosComponent implements OnInit {
           },
           error: (err) => {
             console.error("Error al descargar documento:", err);
-            const errorMsg =
-              err.error?.error ||
-              err.error?.message ||
-              err.message ||
-              "No se pudo descargar el documento.";
-            alert(errorMsg);
+            const resolved = resolveHttpErrorMessage(
+              err,
+              "No pudimos descargar el documento",
+            );
+            this.inAppNotifications?.pushError(
+              resolved.title,
+              resolved.message,
+            );
           },
         });
     }

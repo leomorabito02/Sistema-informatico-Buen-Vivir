@@ -123,14 +123,8 @@ func (s *firebasePushService) SendMulticast(
 			Title: title,
 			Body:  body,
 		},
-		Data: data,
-		Webpush: &messaging.WebpushConfig{
-			Notification: &messaging.WebpushNotification{
-				Title: title,
-				Body:  body,
-				Icon:  "/favicon.ico",
-			},
-		},
+		Data:    data,
+		Webpush: buildWebpushConfig(title, body, data),
 	}
 
 	batchResp, err := s.client.SendEachForMulticast(ctx, multicastMsg)
@@ -138,23 +132,51 @@ func (s *firebasePushService) SendMulticast(
 		return nil, fmt.Errorf("failed to dispatch multicast push notification: %w", err)
 	}
 
-	invalidTokens := make([]string, 0)
-	for idx, resp := range batchResp.Responses {
-		if resp.Success {
-			continue
-		}
-		if resp.Error != nil && isUnregisteredTokenError(resp.Error) {
-			if idx < len(tokens) {
-				invalidTokens = append(invalidTokens, tokens[idx])
-			}
-		}
-	}
-
 	return &MulticastResult{
 		SuccessCount:  batchResp.SuccessCount,
 		FailureCount:  batchResp.FailureCount,
-		InvalidTokens: invalidTokens,
+		InvalidTokens: collectInvalidTokens(tokens, batchResp.Responses),
 	}, nil
+}
+
+func resolveNotificationTag(data map[string]string) string {
+	if id := strings.TrimSpace(data["notification_id"]); id != "" {
+		return id
+	}
+	if rcpID := strings.TrimSpace(data["recipient_id"]); rcpID != "" {
+		return rcpID
+	}
+	return "bv-push"
+}
+
+func buildWebpushConfig(title, body string, data map[string]string) *messaging.WebpushConfig {
+	cfg := &messaging.WebpushConfig{
+		Notification: &messaging.WebpushNotification{
+			Title: title,
+			Body:  body,
+			Icon:  "/assets/icons/icon-192x192.png",
+			Badge: "/assets/icons/icon-72x72.png",
+			Tag:   resolveNotificationTag(data),
+		},
+	}
+	actionURL := strings.TrimSpace(data["action_url"])
+	if strings.HasPrefix(actionURL, "/") && !strings.HasPrefix(actionURL, "//") {
+		cfg.FCMOptions = &messaging.WebpushFCMOptions{Link: actionURL}
+	}
+	return cfg
+}
+
+func collectInvalidTokens(tokens []string, responses []*messaging.SendResponse) []string {
+	invalidTokens := make([]string, 0)
+	for idx, resp := range responses {
+		if resp.Success || resp.Error == nil || idx >= len(tokens) {
+			continue
+		}
+		if isUnregisteredTokenError(resp.Error) {
+			invalidTokens = append(invalidTokens, tokens[idx])
+		}
+	}
+	return invalidTokens
 }
 
 func isUnregisteredTokenError(err error) bool {

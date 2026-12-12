@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -18,8 +19,11 @@ type NotificationController struct {
 }
 
 const (
-	errMissingNotificationID = "missing notification id"
-	errInvalidRequestBody    = "invalid request body"
+	errMissingNotificationID = "falta el identificador de la notificación"
+	errInvalidRequestBody    = "el cuerpo de la solicitud no es válido"
+	errUnauthorized          = "sesión no autorizada"
+	errInternalServer        = "ocurrió un error interno al procesar la solicitud"
+	errCategoryRequired      = "la categoría de notificación es obligatoria"
 )
 
 func NewNotificationController(service services.NotificationService) *NotificationController {
@@ -30,7 +34,7 @@ func NewNotificationController(service services.NotificationService) *Notificati
 func (c *NotificationController) GetNotifications(w http.ResponseWriter, r *http.Request) {
 	userID, err := middlewares.GetUserID(r.Context())
 	if err != nil {
-		c.respondError(w, http.StatusUnauthorized, err.Error())
+		c.respondError(w, http.StatusUnauthorized, errUnauthorized)
 		return
 	}
 
@@ -50,7 +54,8 @@ func (c *NotificationController) GetNotifications(w http.ResponseWriter, r *http
 
 	items, err := c.service.GetNotifications(r.Context(), userID, limit, offset)
 	if err != nil {
-		c.respondError(w, http.StatusInternalServerError, err.Error())
+		slog.Error("failed to list notifications", slog.String("error", err.Error()))
+		c.respondError(w, http.StatusInternalServerError, errInternalServer)
 		return
 	}
 
@@ -61,7 +66,7 @@ func (c *NotificationController) GetNotifications(w http.ResponseWriter, r *http
 func (c *NotificationController) GetNotificationDetail(w http.ResponseWriter, r *http.Request) {
 	userID, err := middlewares.GetUserID(r.Context())
 	if err != nil {
-		c.respondError(w, http.StatusUnauthorized, err.Error())
+		c.respondError(w, http.StatusUnauthorized, errUnauthorized)
 		return
 	}
 
@@ -73,7 +78,7 @@ func (c *NotificationController) GetNotificationDetail(w http.ResponseWriter, r 
 
 	detail, err := c.service.GetNotificationDetail(r.Context(), recipientID, userID)
 	if err != nil {
-		c.respondError(w, http.StatusNotFound, "notification not found")
+		c.respondError(w, http.StatusNotFound, "notificación no encontrada")
 		return
 	}
 
@@ -84,7 +89,7 @@ func (c *NotificationController) GetNotificationDetail(w http.ResponseWriter, r 
 func (c *NotificationController) MarkAsRead(w http.ResponseWriter, r *http.Request) {
 	userID, err := middlewares.GetUserID(r.Context())
 	if err != nil {
-		c.respondError(w, http.StatusUnauthorized, err.Error())
+		c.respondError(w, http.StatusUnauthorized, errUnauthorized)
 		return
 	}
 
@@ -95,7 +100,7 @@ func (c *NotificationController) MarkAsRead(w http.ResponseWriter, r *http.Reque
 	}
 
 	if err := c.service.MarkAsRead(r.Context(), recipientID, userID); err != nil {
-		c.respondError(w, http.StatusNotFound, "notification not found or update failed")
+		c.respondError(w, http.StatusNotFound, "notificación no encontrada o no se pudo actualizar")
 		return
 	}
 
@@ -106,12 +111,13 @@ func (c *NotificationController) MarkAsRead(w http.ResponseWriter, r *http.Reque
 func (c *NotificationController) MarkAllAsRead(w http.ResponseWriter, r *http.Request) {
 	userID, err := middlewares.GetUserID(r.Context())
 	if err != nil {
-		c.respondError(w, http.StatusUnauthorized, err.Error())
+		c.respondError(w, http.StatusUnauthorized, errUnauthorized)
 		return
 	}
 
 	if err := c.service.MarkAllAsRead(r.Context(), userID); err != nil {
-		c.respondError(w, http.StatusInternalServerError, err.Error())
+		slog.Error("failed to mark all notifications as read", slog.String("error", err.Error()))
+		c.respondError(w, http.StatusInternalServerError, errInternalServer)
 		return
 	}
 
@@ -122,7 +128,7 @@ func (c *NotificationController) MarkAllAsRead(w http.ResponseWriter, r *http.Re
 func (c *NotificationController) DeleteNotification(w http.ResponseWriter, r *http.Request) {
 	userID, err := middlewares.GetUserID(r.Context())
 	if err != nil {
-		c.respondError(w, http.StatusUnauthorized, err.Error())
+		c.respondError(w, http.StatusUnauthorized, errUnauthorized)
 		return
 	}
 
@@ -133,7 +139,7 @@ func (c *NotificationController) DeleteNotification(w http.ResponseWriter, r *ht
 	}
 
 	if err := c.service.DeleteNotification(r.Context(), recipientID, userID); err != nil {
-		c.respondError(w, http.StatusNotFound, "notification not found or delete failed")
+		c.respondError(w, http.StatusNotFound, "notificación no encontrada o no se pudo eliminar")
 		return
 	}
 
@@ -144,13 +150,14 @@ func (c *NotificationController) DeleteNotification(w http.ResponseWriter, r *ht
 func (c *NotificationController) GetUnreadCount(w http.ResponseWriter, r *http.Request) {
 	userID, err := middlewares.GetUserID(r.Context())
 	if err != nil {
-		c.respondError(w, http.StatusUnauthorized, err.Error())
+		c.respondError(w, http.StatusUnauthorized, errUnauthorized)
 		return
 	}
 
 	count, err := c.service.GetUnreadCount(r.Context(), userID)
 	if err != nil {
-		c.respondError(w, http.StatusInternalServerError, err.Error())
+		slog.Error("failed to get unread notification count", slog.String("error", err.Error()))
+		c.respondError(w, http.StatusInternalServerError, errInternalServer)
 		return
 	}
 
@@ -169,13 +176,14 @@ func (c *NotificationController) HealthCheck(w http.ResponseWriter, _ *http.Requ
 func (c *NotificationController) GetPreferences(w http.ResponseWriter, r *http.Request) {
 	userID, err := middlewares.GetUserID(r.Context())
 	if err != nil {
-		c.respondError(w, http.StatusUnauthorized, err.Error())
+		c.respondError(w, http.StatusUnauthorized, errUnauthorized)
 		return
 	}
 
 	prefs, err := c.service.GetPreferences(r.Context(), userID)
 	if err != nil {
-		c.respondError(w, http.StatusInternalServerError, err.Error())
+		slog.Error("failed to get notification preferences", slog.String("error", err.Error()))
+		c.respondError(w, http.StatusInternalServerError, errInternalServer)
 		return
 	}
 
@@ -186,19 +194,19 @@ func (c *NotificationController) GetPreferences(w http.ResponseWriter, r *http.R
 func (c *NotificationController) GetPreferenceByCategory(w http.ResponseWriter, r *http.Request) {
 	userID, err := middlewares.GetUserID(r.Context())
 	if err != nil {
-		c.respondError(w, http.StatusUnauthorized, err.Error())
+		c.respondError(w, http.StatusUnauthorized, errUnauthorized)
 		return
 	}
 
 	category := extractPathCategory(r)
 	if category == "" {
-		c.respondError(w, http.StatusBadRequest, "category is required")
+		c.respondError(w, http.StatusBadRequest, errCategoryRequired)
 		return
 	}
 
 	pref, err := c.service.GetPreferenceByCategory(r.Context(), userID, category)
 	if err != nil {
-		c.respondError(w, http.StatusBadRequest, err.Error())
+		c.respondError(w, http.StatusBadRequest, "la categoría de notificación indicada no es válida")
 		return
 	}
 
@@ -209,13 +217,13 @@ func (c *NotificationController) GetPreferenceByCategory(w http.ResponseWriter, 
 func (c *NotificationController) SavePreferences(w http.ResponseWriter, r *http.Request) {
 	userID, err := middlewares.GetUserID(r.Context())
 	if err != nil {
-		c.respondError(w, http.StatusUnauthorized, err.Error())
+		c.respondError(w, http.StatusUnauthorized, errUnauthorized)
 		return
 	}
 
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		c.respondError(w, http.StatusBadRequest, "failed to read request body")
+		c.respondError(w, http.StatusBadRequest, "no se pudo leer el cuerpo de la solicitud")
 		return
 	}
 
@@ -233,7 +241,7 @@ func (c *NotificationController) SavePreferences(w http.ResponseWriter, r *http.
 
 	res, err := c.service.SavePreference(r.Context(), userID, req)
 	if err != nil {
-		c.respondError(w, http.StatusBadRequest, err.Error())
+		c.respondError(w, http.StatusBadRequest, "no se pudo guardar la preferencia de notificación")
 		return
 	}
 
@@ -243,14 +251,14 @@ func (c *NotificationController) SavePreferences(w http.ResponseWriter, r *http.
 func (c *NotificationController) handleSavePreferencesBatch(w http.ResponseWriter, r *http.Request, userID string, raw []byte) {
 	var reqs []dto.UpdatePreferenceRequestDTO
 	if err := json.Unmarshal(raw, &reqs); err != nil {
-		c.respondError(w, http.StatusBadRequest, "invalid request body array")
+		c.respondError(w, http.StatusBadRequest, "la lista de preferencias no es válida")
 		return
 	}
 	results := make([]dto.NotificationPreferenceDTO, 0, len(reqs))
 	for _, req := range reqs {
 		res, err := c.service.SavePreference(r.Context(), userID, req)
 		if err != nil {
-			c.respondError(w, http.StatusBadRequest, err.Error())
+			c.respondError(w, http.StatusBadRequest, "no se pudieron guardar las preferencias de notificación")
 			return
 		}
 		results = append(results, *res)
@@ -262,7 +270,7 @@ func (c *NotificationController) handleSavePreferencesBatch(w http.ResponseWrite
 func (c *NotificationController) PatchPreference(w http.ResponseWriter, r *http.Request) {
 	userID, err := middlewares.GetUserID(r.Context())
 	if err != nil {
-		c.respondError(w, http.StatusUnauthorized, err.Error())
+		c.respondError(w, http.StatusUnauthorized, errUnauthorized)
 		return
 	}
 
@@ -277,13 +285,13 @@ func (c *NotificationController) PatchPreference(w http.ResponseWriter, r *http.
 		category = req.Category
 	}
 	if category == "" {
-		c.respondError(w, http.StatusBadRequest, "category is required")
+		c.respondError(w, http.StatusBadRequest, errCategoryRequired)
 		return
 	}
 
 	res, err := c.service.PatchPreference(r.Context(), userID, category, req)
 	if err != nil {
-		c.respondError(w, http.StatusBadRequest, err.Error())
+		c.respondError(w, http.StatusBadRequest, "no se pudo actualizar la preferencia de notificación")
 		return
 	}
 
@@ -317,7 +325,7 @@ func (c *NotificationController) InitDefaultPreferences(w http.ResponseWriter, r
 	}
 
 	if strings.TrimSpace(userID) == "" {
-		c.respondError(w, http.StatusBadRequest, "user_id is required")
+		c.respondError(w, http.StatusBadRequest, "el identificador de usuario es obligatorio")
 		return
 	}
 
@@ -328,19 +336,20 @@ func (c *NotificationController) InitDefaultPreferences(w http.ResponseWriter, r
 		err = c.service.InitDefaultPreferences(r.Context(), userID)
 	}
 	if err != nil {
-		c.respondError(w, http.StatusInternalServerError, err.Error())
+		slog.Error("failed to initialize preferences", slog.String("error", err.Error()))
+		c.respondError(w, http.StatusInternalServerError, errInternalServer)
 		return
 	}
 
 	prefs, err := c.service.GetPreferences(r.Context(), userID)
 	if err != nil {
-		c.respondError(w, http.StatusInternalServerError, err.Error())
+		slog.Error("failed to load initialized preferences", slog.String("error", err.Error()))
+		c.respondError(w, http.StatusInternalServerError, errInternalServer)
 		return
 	}
 
 	c.respondJSON(w, http.StatusCreated, prefs)
 }
-
 
 func extractPathID(r *http.Request) string {
 	id := r.PathValue("id")

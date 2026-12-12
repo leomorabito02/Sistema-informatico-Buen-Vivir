@@ -21,6 +21,7 @@ import { AuthService } from "../../../services/auth.service";
 import { RxResumeService, Resume } from "../../../services/rxresume.service";
 import { UsersService } from "../../../services/users.service";
 import { ProfileService } from "../../../services/profile.service";
+import { WebShareService } from "../../../services/web-share.service";
 import { User } from "../../../core/models/auth.model";
 import { EmptyStateComponent } from "../../../shared/components/empty-state.component";
 
@@ -37,17 +38,17 @@ export const CENTRO_CONTACTO = {
 type EstadoFiltro =
   "Activa" | "Pendiente" | "Vencida" | "Cerrada" | "Rechazada" | "Todas";
 
-const ESTADOS_FILTRO: readonly string[] = [
+const ESTADOS_FILTRO = new Set<string>([
   "Activa",
   "Pendiente",
   "Vencida",
   "Cerrada",
   "Rechazada",
   "Todas",
-];
+]);
 
 function esEstadoFiltro(valor: string | null): valor is EstadoFiltro {
-  return valor !== null && ESTADOS_FILTRO.includes(valor);
+  return valor !== null && ESTADOS_FILTRO.has(valor);
 }
 
 @Component({
@@ -75,6 +76,7 @@ export class OfertasComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly webShare = inject(WebShareService);
 
   readonly centroContacto = CENTRO_CONTACTO;
 
@@ -1008,6 +1010,36 @@ export class OfertasComponent implements OnInit {
           detail: "Hubo un problema al aprobar.",
         }),
     });
+  }
+
+  async shareJob(job: JobOffer): Promise<void> {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const summary = [job.titulo, job.ubicacion, job.modalidad]
+      .filter(Boolean)
+      .join(" · ");
+    const outcome = await this.webShare.share(
+      {
+        title: `Oferta laboral: ${job.titulo} — Buen Vivir`,
+        text: summary,
+        url: `${window.location.origin}/dashboard/ofertas`,
+      },
+      { notify: false },
+    );
+    if (outcome === "copied") {
+      this.messageService.add({
+        severity: "success",
+        summary: "Enlace copiado",
+        detail: "Ya podés compartir esta oferta laboral.",
+      });
+    } else if (outcome === "failed") {
+      this.messageService.add({
+        severity: "error",
+        summary: "Error",
+        detail: "No se pudo compartir el enlace de la oferta.",
+      });
+    }
   }
 
   rejectJob(job: JobOffer) {

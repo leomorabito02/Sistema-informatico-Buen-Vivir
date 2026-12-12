@@ -1,6 +1,13 @@
 <div class="cv-public-container" *ngIf="!loading && !error && resume">
   <div class="header-actions">
     <p-button
+      label="Compartir"
+      icon="pi pi-share-alt"
+      styleClass="p-button-rounded p-button-outlined p-button-lg"
+      (onClick)="shareCV()"
+    >
+    </p-button>
+    <p-button
       label="Descargar PDF"
       icon="pi pi-download"
       styleClass="p-button-rounded p-button-primary p-button-lg shadow-2"

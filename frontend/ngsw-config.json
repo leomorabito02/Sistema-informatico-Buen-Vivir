@@ -1,6 +1,13 @@
 {
   "$schema": "./node_modules/@angular/service-worker/config/schema.json",
   "index": "/index.html",
+  "navigationUrls": [
+    "/**",
+    "!/**/*.*",
+    "!/**/*__*",
+    "!/**/*__*/**",
+    "!/.well-known/**"
+  ],
   "assetGroups": [
     {
       "name": "app",
@@ -30,11 +37,33 @@
   ],
   "dataGroups": [
     {
+      "name": "public-api-cache",
+      "urls": [
+        "/api/v1/campaigns/public**",
+        "/api/biblioteca/**",
+        "/api/v1/rxresume/public/**",
+        "/api/cursos",
+        "/api/areas-formativas"
+      ],
+      "cacheConfig": {
+        "maxSize": 80,
+        "maxAge": "1d",
+        "timeout": "5s",
+        "strategy": "freshness"
+      }
+    },
+    {
       "name": "api-cache",
-      "urls": ["/api/v1/**"],
+      "urls": [
+        "/api/v1/**",
+        "!/api/v1/auth/**",
+        "!/api/v1/profile/**",
+        "!/api/v1/users/**",
+        "!/api/v1/audit/**"
+      ],
       "cacheConfig": {
         "maxSize": 100,
-        "maxAge": "1d",
+        "maxAge": "1h",
         "timeout": "5s",
         "strategy": "freshness"
       }

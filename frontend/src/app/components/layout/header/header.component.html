@@ -94,12 +94,30 @@
         </li>
       </ul>
     </nav>
+
+    <div class="sidebar-footer" *ngIf="pwaInstall.canShowInstallAction()">
+      <button
+        type="button"
+        class="nav-item sidebar-install-btn"
+        (click)="installApp()"
+      >
+        <span class="nav-icon">
+          <lucide-icon
+            [img]="Download"
+            [size]="20"
+            aria-hidden="true"
+          ></lucide-icon>
+        </span>
+        <span class="nav-label">Instalar aplicación</span>
+      </button>
+    </div>
   </aside>
 
   <div
     class="sidebar-backdrop"
     *ngIf="sidebarOpen"
     (click)="closeSidebar()"
+    (keydown.escape)="closeSidebar()"
     aria-hidden="true"
   ></div>
 

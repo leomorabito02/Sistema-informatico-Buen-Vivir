@@ -149,4 +149,21 @@ describe("authInterceptor", () => {
     expect(prompt.ask).not.toHaveBeenCalled();
     expect(authService.refreshToken).not.toHaveBeenCalled();
   });
+
+  it("should not prompt or log out on 401 for public endpoints", () => {
+    http.get("/api/biblioteca").subscribe({ error: () => undefined });
+    http
+      .get("/api/v1/campaigns/publicas")
+      .subscribe({ error: () => undefined });
+
+    httpMock
+      .expectOne("/api/biblioteca")
+      .flush("", { status: 401, statusText: "Unauthorized" });
+    httpMock
+      .expectOne("/api/v1/campaigns/publicas")
+      .flush("", { status: 401, statusText: "Unauthorized" });
+
+    expect(prompt.ask).not.toHaveBeenCalled();
+    expect(authService.logout).not.toHaveBeenCalled();
+  });
 });

@@ -4,7 +4,10 @@
     <meta charset="utf-8" />
     <title>Buen Vivir — Centro de Ecología Integral</title>
     <base href="/" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
     <meta
       name="description"
       content="Buen Vivir es una plataforma comunitaria gratuita de acompañamiento integral, cursos de capacitación, desarrollo personal, concientización ambiental y vinculación laboral del Centro Barrial La Otra Orilla (Alta Gracia, Córdoba)."
@@ -38,50 +41,252 @@
     </noscript>
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
     <link rel="icon" type="image/png" href="assets/logo.png" />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="assets/icons/apple-touch-icon.png"
+    />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#485839" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Buen Vivir" />
+    <style>
+      body {
+        margin: 0;
+        background: #f3f2eb;
+      }
+      .bv-app-route .bv-shell-landing {
+        display: none;
+      }
+      .bv-shell-landing {
+        min-height: 100vh;
+        background: #f3f2eb;
+        color: #1d1d1b;
+        font-family:
+          "Poppins",
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      .bv-shell-hero {
+        background: linear-gradient(135deg, #485839 0%, #1d1d1b 100%);
+        color: #ffffff;
+      }
+      .bv-shell-nav {
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .bv-shell-nav-inner {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 1rem 1.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+      .bv-shell-brand {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        color: #ffffff;
+        font-size: 1.1875rem;
+        font-weight: 500;
+        text-decoration: none;
+      }
+      .bv-shell-logo {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 0.5rem;
+        background: rgba(255, 255, 255, 0.15);
+        object-fit: contain;
+      }
+      .bv-shell-nav-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+      .bv-shell-btn {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.6rem 1.1rem;
+        border-radius: 0.5rem;
+        font-size: 0.9375rem;
+        font-weight: 500;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .bv-shell-btn-outline {
+        border: 1px solid rgba(255, 255, 255, 0.6);
+        color: #ffffff;
+      }
+      .bv-shell-btn-white {
+        background: #ffffff;
+        color: #485839;
+      }
+      .bv-shell-hero-body {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 5rem 1.5rem;
+      }
+      .bv-shell-hero-text {
+        max-width: 44rem;
+      }
+      .bv-shell-hero-text h1 {
+        margin: 0 0 1rem;
+        font-size: clamp(2rem, 5vw, 3.25rem);
+        font-weight: 700;
+        line-height: 1.2;
+        color: #ffffff;
+      }
+      .bv-shell-subtitle {
+        margin: 0 0 0.75rem;
+        font-size: 1.25rem;
+        color: rgba(255, 255, 255, 0.9);
+      }
+      .bv-shell-desc {
+        margin: 0 0 2rem;
+        font-size: 1.0625rem;
+        line-height: 1.7;
+        color: rgba(255, 255, 255, 0.85);
+      }
+      .bv-shell-main {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 3rem 1.5rem 4rem;
+      }
+      .bv-shell-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 1rem;
+        list-style: none;
+        padding: 0;
+        margin: 1.5rem 0 2rem;
+      }
+      .bv-shell-grid li {
+        background: #ffffff;
+        border: 1px solid #e7e6da;
+        border-radius: 0.75rem;
+        padding: 1.25rem;
+        line-height: 1.6;
+      }
+      .bv-shell-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem 1.25rem;
+        margin-top: 1.5rem;
+        font-size: 0.9375rem;
+      }
+      .bv-shell-links a {
+        color: #3d4a30;
+        text-decoration: underline;
+      }
+      @media (max-width: 480px) {
+        .bv-shell-nav-inner {
+          padding: 1rem;
+        }
+        .bv-shell-btn {
+          padding: 0.5rem 0.75rem;
+          font-size: 0.875rem;
+        }
+      }
+    </style>
+    <script>
+      if (location.pathname !== "/" && location.pathname !== "/index.html") {
+        document.documentElement.classList.add("bv-app-route");
+      }
+    </script>
     <script src="assets/env.js"></script>
   </head>
   <body>
     <app-root>
-      <main
-        style="
-          max-width: 820px;
-          margin: 2rem auto;
-          padding: 0 1.25rem;
-          font-family: system-ui, sans-serif;
-          color: #1d1d1b;
-          line-height: 1.6;
-        "
-      >
-        <h1>Buen Vivir</h1>
-        <p>
-          <strong
-            >Centro de Ecología Integral · Centro Barrial "La Otra
-            Orilla"</strong
-          >
-          — Alta Gracia, Provincia de Córdoba, Argentina.
-        </p>
-        <p>
-          Buen Vivir es una plataforma pública y gratuita de acompañamiento
-          integral para personas en situación de vulnerabilidad y el cuidado de
-          la casa común. Transformamos vidas y protegemos el medioambiente a
-          través de la educación, el trabajo digno y el desarrollo personal.
-        </p>
-        <p>
-          Cualquier visitante puede consultar libremente, sin iniciar sesión, la
-          información institucional, las campañas de concientización ambiental,
-          la biblioteca de recursos comunitarios y las políticas legales del
-          centro.
-        </p>
-        <nav aria-label="Enlaces institucionales">
-          <a href="/campanas-publico">Campañas y concientización</a> ·
-          <a href="/privacidad">Política de privacidad</a> ·
-          <a href="/terminos">Términos y condiciones</a> ·
-          <a href="/cookies">Política de cookies</a> ·
-          <a href="/contacto">Contacto</a>
-        </nav>
-      </main>
+      <div class="bv-shell-landing">
+        <header class="bv-shell-hero">
+          <nav class="bv-shell-nav" aria-label="Navegación principal">
+            <div class="bv-shell-nav-inner">
+              <a href="/" class="bv-shell-brand">
+                <img
+                  src="assets/logo.png"
+                  alt="Logo Buen Vivir"
+                  width="40"
+                  height="40"
+                  class="bv-shell-logo"
+                />
+                <span>Buen Vivir</span>
+              </a>
+              <div class="bv-shell-nav-actions">
+                <a
+                  href="/register?role=company"
+                  class="bv-shell-btn bv-shell-btn-outline"
+                  >Trabajá con nosotros</a
+                >
+                <a href="/login" class="bv-shell-btn bv-shell-btn-white"
+                  >Iniciar sesión</a
+                >
+              </div>
+            </div>
+          </nav>
+          <div class="bv-shell-hero-body">
+            <div class="bv-shell-hero-text">
+              <h1>Buen Vivir</h1>
+              <p class="bv-shell-subtitle">
+                Centro de Ecología Integral · Centro Barrial "La Otra Orilla" -
+                Alta Gracia
+              </p>
+              <p class="bv-shell-desc">
+                Plataforma comunitaria gratuita de acompañamiento integral para
+                personas en situación de vulnerabilidad y el cuidado de la casa
+                común. Transformamos vidas y protegemos el medioambiente a
+                través de la educación, el trabajo digno y el desarrollo
+                personal.
+              </p>
+              <a
+                href="/campanas-publico"
+                class="bv-shell-btn bv-shell-btn-outline"
+                >Campañas y concientización</a
+              >
+            </div>
+          </div>
+        </header>
+        <main class="bv-shell-main">
+          <p>
+            El acceso a la página principal, las campañas de concientización
+            ambiental, la biblioteca de recursos comunitarios, el contacto y las
+            políticas legales es público y no requiere iniciar sesión. El inicio
+            de sesión opcional (con correo electrónico o cuenta de Google)
+            permite a participantes, voluntarios, docentes y empresas gestionar
+            inscripciones, cursos y ofertas laborales.
+          </p>
+          <ul class="bv-shell-grid">
+            <li>
+              <strong>Educación integral:</strong> cursos y talleres gratuitos
+              de capacitación técnica y personal.
+            </li>
+            <li>
+              <strong>Promoción humana:</strong> acompañamiento personalizado en
+              el desarrollo integral de cada participante.
+            </li>
+            <li>
+              <strong>Inserción laboral:</strong> armado de currículum vitae y
+              vinculación con ofertas de trabajo digno y pasantías.
+            </li>
+            <li>
+              <strong>Concientización ambiental:</strong> campañas comunitarias
+              y biblioteca abierta de recursos educativos.
+            </li>
+          </ul>
+          <nav class="bv-shell-links" aria-label="Enlaces institucionales">
+            <a href="/campanas-publico">Campañas y concientización</a>
+            <a href="/privacidad">Política de privacidad</a>
+            <a href="/terminos">Términos y condiciones</a>
+            <a href="/cookies">Política de cookies</a>
+            <a href="/contacto">Contacto</a>
+          </nav>
+        </main>
+      </div>
     </app-root>
     <noscript
       >Por favor activa JavaScript para continuar usando Buen Vivir

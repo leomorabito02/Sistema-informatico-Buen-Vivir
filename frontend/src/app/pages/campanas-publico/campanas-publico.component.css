@@ -22,17 +22,17 @@
 .btn-back {
   display: inline-flex;
   align-items: center;
-  color: rgba(255, 255, 255, 0.9);
+  color: #ffffff;
   text-decoration: none;
   font-size: var(--font-size-sm);
   font-weight: 500;
   padding: 0.5rem 1rem;
-  background: rgba(255, 255, 255, 0.15);
+  background: #35412a;
   border-radius: 0.375rem;
 }
 
 .btn-back:hover {
-  background: rgba(255, 255, 255, 0.25);
+  background: #2b3522;
   color: #ffffff;
 }
 
@@ -120,6 +120,15 @@
   border: 1px solid var(--border, #e5e5e0);
   border-radius: 0.75rem;
   overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  padding: 0;
+  transition:
+    box-shadow 0.15s,
+    transform 0.15s;
 }
 
 .tarjeta-img {
@@ -151,6 +160,7 @@
   white-space: pre-line;
   display: -webkit-box;
   -webkit-line-clamp: 4;
+  line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -163,16 +173,19 @@
   clip: rect(0 0 0 0);
 }
 
-.tarjeta {
-  cursor: pointer;
-  transition:
-    box-shadow 0.15s,
-    transform 0.15s;
-}
-
 .tarjeta:hover {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
   transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta {
+    transition: none;
+  }
+
+  .tarjeta:hover {
+    transform: none;
+  }
 }
 
 .tarjeta:focus-visible {
@@ -199,13 +212,27 @@
   background: rgba(0, 0, 0, 0.55);
 }
 
+.detalle-backdrop {
+  position: fixed;
+  inset: 0;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: default;
+}
+
 .detalle {
   position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 720px;
   max-height: 90vh;
+  margin: 0;
+  padding: 0;
+  border: none;
   overflow-y: auto;
   background: #fff;
+  color: inherit;
   border-radius: 0.75rem;
 }
 
@@ -246,6 +273,30 @@
   margin: 0;
   white-space: pre-line;
   line-height: 1.6;
+}
+
+.detalle-actions {
+  margin-top: 1rem;
+}
+
+.btn-compartir {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--primary);
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--transition-interactive);
+}
+
+.btn-compartir:hover {
+  background: var(--primary-10);
 }
 
 .detalle-subtitulo {

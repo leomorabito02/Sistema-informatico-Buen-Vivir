@@ -1,4 +1,13 @@
-import { Component, NgZone, OnDestroy, OnInit, inject } from "@angular/core";
+import {
+  Component,
+  DestroyRef,
+  NgZone,
+  OnDestroy,
+  OnInit,
+  inject,
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { firstValueFrom } from "rxjs";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { CardModule } from "primeng/card";
@@ -13,6 +22,10 @@ import {
   NotificationDetail,
   NotificationPreference,
 } from "../../../services/notifications.service";
+import { PushNotificationService } from "../../../services/push-notification.service";
+import { InAppNotificationService } from "../../../services/in-app-notification.service";
+import { PwaInstallService } from "../../../services/pwa-install.service";
+import { resolveHttpErrorMessage } from "../../../shared/utils/error-messages.util";
 
 @Component({
   selector: "app-notificaciones",
@@ -51,19 +64,38 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
   preferencesSuccessMessage: string | null = null;
   preferencesErrorMessage: string | null = null;
 
+  pushPermission: NotificationPermission | "unsupported" = "unsupported";
+  pushEnabling = false;
+  pushBannerDismissed = false;
+  pushFeedbackError: string | null = null;
+  pushFeedbackSuccess: string | null = null;
+
   constructor(private readonly notificationsService: NotificationsService) {}
 
-  /** Refresco periódico de la lista (notificaciones nuevas sin recargar). */
+  /** Periodic list refresh to show new notifications without reloading. */
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
   private readonly zone = inject(NgZone);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly pushService = inject(PushNotificationService, {
+    optional: true,
+  });
+  private readonly inAppNotifications = inject(InAppNotificationService, {
+    optional: true,
+  });
+  private readonly pwaInstall = inject(PwaInstallService, { optional: true });
   static readonly REFRESH_MS = 60_000;
 
   ngOnInit(): void {
+    this.pushPermission =
+      this.pushService?.getPermissionState() ?? "unsupported";
     void this.loadNotifications();
     void this.loadPreferences();
-    // Fuera de la zona de Angular: un intervalo dentro de la zona deja la
-    // app siempre "inestable" (whenStable nunca termina). Se vuelve a
-    // entrar solo para cargar los datos.
+    this.pushService?.incomingPush$
+      ?.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        void this.loadNotifications(true);
+      });
+    // Outside Angular zone so the interval never blocks application stability.
     this.zone.runOutsideAngular(() => {
       this.refreshTimer = setInterval(() => {
         if (typeof document === "undefined" || !document.hidden) {
@@ -94,6 +126,78 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
     return this.notifications.filter((n) => !n.is_read).length;
   }
 
+  get showPushOptIn(): boolean {
+    return (
+      !this.pushBannerDismissed &&
+      (this.pushPermission === "default" || this.isIosInstallRequired)
+    );
+  }
+
+  get showPushBlockedNotice(): boolean {
+    return this.pushPermission === "denied" && !this.pushBannerDismissed;
+  }
+
+  get isIosInstallRequired(): boolean {
+    return this.pushService?.isIosInstallRequired?.() ?? false;
+  }
+
+  openIosInstallGuide(): void {
+    if (!this.pwaInstall) {
+      return;
+    }
+    this.pwaInstall.iosGuideVisible.set(true);
+  }
+
+  async enablePushNotifications(): Promise<void> {
+    if (!this.pushService || this.pushEnabling) {
+      return;
+    }
+    this.pushEnabling = true;
+    this.pushFeedbackError = null;
+    this.pushFeedbackSuccess = null;
+    try {
+      const result = await this.pushService.enablePushWithResult(true);
+      this.pushPermission = result.permission;
+      if (!result.ok || !result.token) {
+        const title =
+          result.errorDetail?.title || "No pudimos activar las notificaciones";
+        const message =
+          result.errorDetail?.message ||
+          "No se pudieron activar las notificaciones del navegador.";
+        this.pushFeedbackError = message;
+        this.inAppNotifications?.pushError(title, message);
+        return;
+      }
+
+      await firstValueFrom(
+        this.pushService.registerDeviceToken(result.token, true),
+      );
+      this.pushService.listenForegroundMessages();
+      this.pushFeedbackSuccess =
+        "Notificaciones activadas en este dispositivo.";
+      this.inAppNotifications?.push({
+        title: "Notificaciones activadas",
+        message:
+          "Vas a recibir avisos en pantalla cuando uses la app y notificaciones del navegador en segundo plano.",
+        variant: "success",
+        source: "system",
+      });
+    } catch (err) {
+      const resolved = resolveHttpErrorMessage(
+        err,
+        "No pudimos guardar tu dispositivo",
+      );
+      this.pushFeedbackError = resolved.message;
+      this.inAppNotifications?.pushError(resolved.title, resolved.message);
+    } finally {
+      this.pushEnabling = false;
+    }
+  }
+
+  dismissPushBanner(): void {
+    this.pushBannerDismissed = true;
+  }
+
   get displayedNotifications(): NotificationItem[] {
     if (this.currentFilter === "unread") {
       return this.notifications.filter((n) => !n.is_read);
@@ -116,8 +220,12 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
         "[NotificacionesComponent] Error loading notifications:",
         err,
       );
-      this.error =
-        "No se pudieron cargar las notificaciones. Intenta nuevamente.";
+      const resolved = resolveHttpErrorMessage(
+        err,
+        "No pudimos cargar las notificaciones",
+      );
+      this.error = resolved.message;
+      this.inAppNotifications?.pushError(resolved.title, resolved.message);
     } finally {
       this.loading = false;
     }
@@ -148,6 +256,11 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
       // Rollback on failure
       item.is_read = false;
       item.read_at = undefined;
+      const resolved = resolveHttpErrorMessage(
+        err,
+        "No pudimos marcar la notificación como leída",
+      );
+      this.inAppNotifications?.pushError(resolved.title, resolved.message);
     }
   }
 
@@ -167,6 +280,11 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
         err,
       );
       this.notifications = previousState;
+      const resolved = resolveHttpErrorMessage(
+        err,
+        "No pudimos marcar todas como leídas",
+      );
+      this.inAppNotifications?.pushError(resolved.title, resolved.message);
     }
   }
 
@@ -196,7 +314,11 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
         err,
       );
       this.notifications = previousList;
-      alert("No se pudo eliminar la notificación. Por favor, reintenta.");
+      const resolved = resolveHttpErrorMessage(
+        err,
+        "No pudimos eliminar la notificación",
+      );
+      this.inAppNotifications?.pushError(resolved.title, resolved.message);
     }
   }
 
@@ -221,6 +343,11 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
       this.selectedDetail = fullDetail;
     } catch (err) {
       console.error("[NotificacionesComponent] Error fetching detail:", err);
+      const resolved = resolveHttpErrorMessage(
+        err,
+        "No pudimos cargar el detalle",
+      );
+      this.inAppNotifications?.pushError(resolved.title, resolved.message);
     } finally {
       this.detailLoading = false;
     }
@@ -309,8 +436,12 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
       );
       this.preferences = [];
       this.initialPreferences = [];
-      this.preferencesErrorMessage =
-        "No se pudieron cargar las preferencias de notificaciones.";
+      const resolved = resolveHttpErrorMessage(
+        err,
+        "No pudimos cargar las preferencias",
+      );
+      this.preferencesErrorMessage = resolved.message;
+      this.inAppNotifications?.pushError(resolved.title, resolved.message);
     } finally {
       this.preferencesLoading = false;
     }
@@ -365,8 +496,12 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
       }, 3500);
     } catch (err) {
       console.error("[NotificacionesComponent] Error saving preferences:", err);
-      this.preferencesErrorMessage =
-        "No se pudieron guardar los cambios en las preferencias. Intenta nuevamente.";
+      const resolved = resolveHttpErrorMessage(
+        err,
+        "No pudimos guardar las preferencias",
+      );
+      this.preferencesErrorMessage = resolved.message;
+      this.inAppNotifications?.pushError(resolved.title, resolved.message);
     } finally {
       this.preferencesSaving = false;
     }
@@ -403,8 +538,12 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
         "[NotificacionesComponent] Error resetting preferences:",
         err,
       );
-      this.preferencesErrorMessage =
-        "No se pudieron restablecer las preferencias por defecto.";
+      const resolved = resolveHttpErrorMessage(
+        err,
+        "No pudimos restablecer las preferencias",
+      );
+      this.preferencesErrorMessage = resolved.message;
+      this.inAppNotifications?.pushError(resolved.title, resolved.message);
     } finally {
       this.preferencesSaving = false;
     }

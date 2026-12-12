@@ -13,9 +13,11 @@ import (
 type mockFCMClient struct {
 	batchResp *messaging.BatchResponse
 	err       error
+	lastMsg   *messaging.MulticastMessage
 }
 
 func (m *mockFCMClient) SendEachForMulticast(ctx context.Context, message *messaging.MulticastMessage) (*messaging.BatchResponse, error) {
+	m.lastMsg = message
 	if m.err != nil {
 		return nil, m.err
 	}
@@ -149,5 +151,42 @@ func TestResolveFirebaseClientOptions_InvalidBase64(t *testing.T) {
 	// Assert
 	if err == nil {
 		t.Fatal("expected error for invalid base64")
+	}
+}
+
+func TestSendMulticast_WebpushMetadataAndSafeLink(t *testing.T) {
+	// Arrange
+	mockClient := &mockFCMClient{
+		batchResp: &messaging.BatchResponse{
+			SuccessCount: 1,
+			Responses:    []*messaging.SendResponse{{Success: true, MessageID: "m1"}},
+		},
+	}
+	svc, err := NewPushServiceWithClient(mockClient)
+	if err != nil {
+		t.Fatalf("unexpected init error: %v", err)
+	}
+
+	// Act
+	_, err = svc.SendMulticast(context.Background(), []string{"tok-1"}, "Título", "Cuerpo", map[string]string{
+		"notification_id": "ntf-77",
+		"action_url":      "/dashboard/cursos/1",
+	})
+
+	// Assert
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if mockClient.lastMsg == nil || mockClient.lastMsg.Webpush == nil || mockClient.lastMsg.Webpush.Notification == nil {
+		t.Fatal("expected Webpush notification payload")
+	}
+	if got := mockClient.lastMsg.Webpush.Notification.Icon; got != "/assets/icons/icon-192x192.png" {
+		t.Errorf("expected PWA icon, got %q", got)
+	}
+	if got := mockClient.lastMsg.Webpush.Notification.Tag; got != "ntf-77" {
+		t.Errorf("expected tag ntf-77, got %q", got)
+	}
+	if mockClient.lastMsg.Webpush.FCMOptions == nil || mockClient.lastMsg.Webpush.FCMOptions.Link != "/dashboard/cursos/1" {
+		t.Errorf("expected safe relative FCMOptions.Link, got %+v", mockClient.lastMsg.Webpush.FCMOptions)
 	}
 }

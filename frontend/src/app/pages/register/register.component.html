@@ -192,6 +192,7 @@
                   >
                     <lucide-angular
                       [img]="ChevronLeftIcon"
+                      [size]="16"
                       class="role-nav-icon"
                     ></lucide-angular>
                   </button>
@@ -203,66 +204,89 @@
                   >
                     <lucide-angular
                       [img]="ChevronRightIcon"
+                      [size]="16"
                       class="role-nav-icon"
                     ></lucide-angular>
                   </button>
                 </div>
               </div>
 
-              <div class="role-slide-card">
-                <div class="role-slide-top">
-                  <div class="role-slide-title-row">
-                    <span class="role-slide-icon">
-                      <lucide-angular
-                        [img]="activeRoleSlide.icon"
-                        class="role-icon-svg"
-                      ></lucide-angular>
-                    </span>
-                    <div>
-                      <h3 class="role-slide-title">
-                        {{ activeRoleSlide.label }}
-                      </h3>
-                      <p class="role-slide-summary">
-                        {{ activeRoleSlide.summary }}
-                      </p>
+              <div class="role-carousel-viewport">
+                <div
+                  #roleTrack
+                  class="role-carousel-track"
+                  [class.is-dragging]="isDraggingRole"
+                  [class.is-animating]="isAnimatingRole"
+                  [style.transform]="roleTrackTransform"
+                  (pointerdown)="onRolePointerDown($event)"
+                  (pointermove)="onRolePointerMove($event)"
+                  (pointerup)="onRolePointerEnd($event)"
+                  (pointercancel)="onRolePointerEnd($event)"
+                >
+                  <div
+                    *ngFor="
+                      let slide of visibleRoleSlides;
+                      let idx = index;
+                      trackBy: trackByRoleValue
+                    "
+                    class="role-slide-card"
+                    [attr.aria-hidden]="idx !== 1"
+                  >
+                    <div class="role-slide-top">
+                      <div class="role-slide-title-row">
+                        <span class="role-slide-icon">
+                          <lucide-angular
+                            [img]="slide.icon"
+                            class="role-icon-svg"
+                          ></lucide-angular>
+                        </span>
+                        <div>
+                          <h3 class="role-slide-title">
+                            {{ slide.label }}
+                          </h3>
+                          <p class="role-slide-summary">
+                            {{ slide.summary }}
+                          </p>
+                        </div>
+                      </div>
+                      <span class="role-slide-badge">{{ slide.badge }}</span>
+                    </div>
+
+                    <ul class="role-slide-list">
+                      <li *ngFor="let item of slide.capabilities">
+                        {{ item }}
+                      </li>
+                    </ul>
+
+                    <div class="role-slide-footer">
+                      <div class="role-dots" role="tablist" aria-label="Roles">
+                        <button
+                          *ngFor="let r of roles; let i = index"
+                          type="button"
+                          class="role-dot"
+                          [class.active]="i === roleSlideIndex"
+                          [attr.tabindex]="idx === 1 ? 0 : -1"
+                          [attr.aria-label]="'Ver rol ' + r.label"
+                          (click)="goToRoleSlide(i)"
+                        ></button>
+                      </div>
+                      <button
+                        type="button"
+                        class="role-choose-btn"
+                        [attr.tabindex]="idx === 1 ? 0 : -1"
+                        [class.selected]="
+                          registerForm.get('role')?.value === slide.value
+                        "
+                        (click)="selectCarouselRole()"
+                      >
+                        {{
+                          registerForm.get("role")?.value === slide.value
+                            ? "Rol seleccionado"
+                            : "Elegir este rol"
+                        }}
+                      </button>
                     </div>
                   </div>
-                  <span class="role-slide-badge">{{
-                    activeRoleSlide.badge
-                  }}</span>
-                </div>
-
-                <ul class="role-slide-list">
-                  <li *ngFor="let item of activeRoleSlide.capabilities">
-                    {{ item }}
-                  </li>
-                </ul>
-
-                <div class="role-slide-footer">
-                  <div class="role-dots" role="tablist" aria-label="Roles">
-                    <button
-                      *ngFor="let r of roles; let i = index"
-                      type="button"
-                      class="role-dot"
-                      [class.active]="i === roleSlideIndex"
-                      [attr.aria-label]="'Ver rol ' + r.label"
-                      (click)="goToRoleSlide(i)"
-                    ></button>
-                  </div>
-                  <button
-                    type="button"
-                    class="role-choose-btn"
-                    [class.selected]="
-                      registerForm.get('role')?.value === activeRoleSlide.value
-                    "
-                    (click)="selectCarouselRole()"
-                  >
-                    {{
-                      registerForm.get("role")?.value === activeRoleSlide.value
-                        ? "Rol seleccionado"
-                        : "Elegir este rol"
-                    }}
-                  </button>
                 </div>
               </div>
             </div>

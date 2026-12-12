@@ -226,6 +226,7 @@ func main() {
 				r.With(middlewares.RequireRole("role_admin", "role_dev", "role_volunteer", "role_teacher")).
 					Get("/invitables", invitadoController.Buscar)
 				r.Post("/me/devices", deviceController.RegisterDevice)
+				r.Delete("/me/devices", deviceController.UnregisterDevice)
 				r.With(middlewares.RequireRole("role_admin", "role_dev", "role_volunteer")).
 					Post("/{id}/approve", userController.ApproveUser)
 				r.With(middlewares.RequireRole("role_admin", "role_dev", "role_volunteer")).

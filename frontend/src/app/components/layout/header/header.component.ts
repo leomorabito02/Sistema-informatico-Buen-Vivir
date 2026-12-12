@@ -5,6 +5,7 @@ import {
   NgZone,
   OnInit,
   ViewEncapsulation,
+  effect,
   inject,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
@@ -32,6 +33,7 @@ import {
   CircleQuestionMark,
   CircleUserRound,
   ClipboardList,
+  Download,
   FileText,
   LayoutDashboard,
   Megaphone,
@@ -46,6 +48,7 @@ import { AuthService } from "../../../services/auth.service";
 import { ProfileService } from "../../../services/profile.service";
 import { ImageService } from "../../../services/image.service";
 import { NotificationsService } from "../../../services/notifications.service";
+import { PwaInstallService } from "../../../services/pwa-install.service";
 import { MeResponse } from "../../../core/models/auth.model";
 
 /**
@@ -238,6 +241,7 @@ export class HeaderComponent implements OnInit {
   private readonly notifications = inject(NotificationsService, {
     optional: true,
   });
+  readonly pwaInstall = inject(PwaInstallService);
   /** No leídas de la campana. */
   readonly unread = () => this.notifications?.unread() ?? 0;
   private unreadTimer: ReturnType<typeof setInterval> | null = null;
@@ -255,19 +259,47 @@ export class HeaderComponent implements OnInit {
   /** Grupos desplegados, por etiqueta. */
   readonly expanded = new Set<string>();
 
-  readonly userItems: MenuItem[] = [
-    { label: "Mi perfil", routerLink: "/dashboard/mi-perfil" },
-    { label: "Ayuda", routerLink: "/dashboard/ayuda" },
-    { separator: true },
-    { label: "Cerrar sesión", command: () => this.logout() },
-  ];
+  userItems: MenuItem[] = this.buildUserItems(false);
 
   readonly Bell = Bell;
   readonly ChevronDown = ChevronDown;
   readonly CircleUserRound = CircleUserRound;
   readonly CircleQuestionMark = CircleQuestionMark;
+  readonly Download = Download;
   readonly Menu = Menu;
   readonly X = X;
+
+  constructor() {
+    effect(() => {
+      this.userItems = this.buildUserItems(
+        this.pwaInstall.canShowInstallAction(),
+      );
+    });
+  }
+
+  private buildUserItems(showInstall: boolean): MenuItem[] {
+    const baseItems: MenuItem[] = [
+      { label: "Mi perfil", routerLink: "/dashboard/mi-perfil" },
+      { label: "Ayuda", routerLink: "/dashboard/ayuda" },
+    ];
+    if (showInstall) {
+      baseItems.push({
+        label: "Instalar aplicación",
+        icon: "pi pi-download",
+        command: () => void this.installApp(),
+      });
+    }
+    baseItems.push(
+      { separator: true },
+      { label: "Cerrar sesión", command: () => this.logout() },
+    );
+    return baseItems;
+  }
+
+  async installApp(): Promise<void> {
+    this.sidebarOpen = false;
+    await this.pwaInstall.promptInstall();
+  }
 
   /**
    * Contador de no leídas: al entrar y cada minuto (si la pestaña está

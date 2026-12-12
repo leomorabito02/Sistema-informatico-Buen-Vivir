@@ -108,4 +108,81 @@ describe("PushNotificationService - permiso", () => {
     });
     expect(pedirPermiso).not.toHaveBeenCalled();
   });
+
+  it("devuelve error claro en español cuando el permiso está denegado", async () => {
+    // Arrange
+    permisoActual("denied");
+
+    // Act
+    const result = await service.enablePushWithResult(true);
+
+    // Assert
+    expect(result.ok).toBeFalse();
+    expect(result.errorCode).toBe("permission_denied");
+    expect(result.errorDetail?.message).toContain("candado");
+  });
+});
+
+describe("PushNotificationService - primer plano vs segundo plano", () => {
+  let service: PushNotificationService;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule],
+      providers: [PushNotificationService],
+    });
+    service = TestBed.inject(PushNotificationService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  it("muestra notificación in-app cuando el documento está visible", () => {
+    // Arrange
+    spyOnProperty(document, "visibilityState", "get").and.returnValue(
+      "visible",
+    );
+    const received: unknown[] = [];
+    const sub = service.incomingPush$.subscribe((p) => received.push(p));
+
+    // Act
+    service.handleIncomingPayload({
+      notification: { title: "Nuevo curso", body: "Inscripción confirmada" },
+      data: {
+        notification_id: "ntf-10",
+        recipient_id: "rcp-10",
+        category: "education",
+        action_url: "/dashboard/cursos",
+      },
+    });
+
+    // Assert
+    expect(received).toHaveSize(1);
+    sub.unsubscribe();
+  });
+
+  it("desregistra el token actual al cerrar sesión vía DELETE /api/v1/users/me/devices", () => {
+    // Arrange
+    service.registerDeviceToken("fcm-abc").subscribe();
+    httpMock
+      .expectOne(
+        (r) =>
+          r.method === "POST" && r.url.endsWith("/api/v1/users/me/devices"),
+      )
+      .flush({ message: "dispositivo registrado" });
+
+    // Act
+    service.unregisterCurrentDeviceToken().subscribe();
+
+    // Assert
+    const req = httpMock.expectOne(
+      (r) =>
+        r.method === "DELETE" && r.url.endsWith("/api/v1/users/me/devices"),
+    );
+    expect(req.request.body).toEqual({ token: "fcm-abc" });
+    req.flush({});
+  });
 });
