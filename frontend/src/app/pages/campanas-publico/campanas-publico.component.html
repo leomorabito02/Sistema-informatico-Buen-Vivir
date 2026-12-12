@@ -65,15 +65,12 @@
     </p>
 
     <div class="grid" *ngIf="!cargando && campanas.length">
-      <article
+      <button
         *ngFor="let c of campanas"
+        type="button"
         class="tarjeta"
-        role="button"
-        tabindex="0"
         [attr.aria-label]="'Ver detalle de ' + c.titulo"
         (click)="verDetalle(c)"
-        (keydown.enter)="verDetalle(c)"
-        (keydown.space)="$event.preventDefault(); verDetalle(c)"
       >
         <img
           [src]="c.imagen_url"
@@ -95,7 +92,7 @@
           <p class="tarjeta-texto">{{ c.texto }}</p>
           <span class="tarjeta-ver-mas">Ver detalle y comentarios</span>
         </div>
-      </article>
+      </button>
     </div>
     <div class="ver-mas" *ngIf="!cargando && hayMas">
       <button
@@ -109,18 +106,14 @@
     </div>
   </main>
 
-  <div
-    *ngIf="seleccionada as s"
-    class="detalle-fondo"
-    (click)="cerrarDetalle()"
-  >
-    <div
-      class="detalle"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="detalle-titulo"
-      (click)="$event.stopPropagation()"
-    >
+  <div *ngIf="seleccionada as s" class="detalle-fondo">
+    <button
+      type="button"
+      class="detalle-backdrop"
+      aria-label="Cerrar detalle"
+      (click)="cerrarDetalle()"
+    ></button>
+    <dialog open class="detalle" aria-labelledby="detalle-titulo">
       <button
         type="button"
         class="detalle-cerrar"
@@ -146,13 +139,28 @@
           {{ fechaDMY(s.fecha) }}
         </p>
         <p class="detalle-texto">{{ s.texto }}</p>
+        <div class="detalle-actions">
+          <button
+            type="button"
+            class="btn-compartir"
+            (click)="compartirCampana(s)"
+          >
+            <lucide-angular
+              [img]="ShareIcon"
+              [size]="16"
+              class="icon-sm icon-mr"
+              aria-hidden="true"
+            ></lucide-angular>
+            Compartir campaña
+          </button>
+        </div>
         <h3 class="detalle-subtitulo">Comentarios</h3>
         <app-comentarios
           entidadTipo="campana"
           [entidadId]="s.id"
         ></app-comentarios>
       </div>
-    </div>
+    </dialog>
   </div>
 
   <app-footer></app-footer>

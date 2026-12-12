@@ -248,6 +248,72 @@ describe("RegisterComponent", () => {
       expect(component.activeRoleSlide.value).toBe("participant");
     });
 
+    it("should navigate role carousel slides via pointer swipe/drag", () => {
+      // Arrange
+      component.goToRoleSlide(0);
+      fixture.detectChanges();
+      const track = fixture.nativeElement.querySelector(
+        ".role-carousel-track",
+      ) as HTMLElement;
+      expect(component.visibleRoleSlides.map((r) => r.value)).toEqual([
+        "company",
+        "participant",
+        "volunteer",
+      ]);
+
+      // Act - swipe left to next role
+      track.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          pointerId: 1,
+          clientX: 200,
+          clientY: 100,
+        }),
+      );
+      track.dispatchEvent(
+        new PointerEvent("pointermove", {
+          pointerId: 1,
+          clientX: 120,
+          clientY: 100,
+        }),
+      );
+      track.dispatchEvent(
+        new PointerEvent("pointerup", {
+          pointerId: 1,
+          clientX: 120,
+          clientY: 100,
+        }),
+      );
+
+      // Assert
+      expect(component.activeRoleSlide.value).toBe("volunteer");
+
+      // Act - swipe right to previous role
+      track.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          pointerId: 2,
+          clientX: 100,
+          clientY: 100,
+        }),
+      );
+      track.dispatchEvent(
+        new PointerEvent("pointermove", {
+          pointerId: 2,
+          clientX: 180,
+          clientY: 100,
+        }),
+      );
+      track.dispatchEvent(
+        new PointerEvent("pointerup", {
+          pointerId: 2,
+          clientX: 180,
+          clientY: 100,
+        }),
+      );
+
+      // Assert
+      expect(component.activeRoleSlide.value).toBe("participant");
+    });
+
     it("should sanitize register inputs and enforce backend character limits", () => {
       // Arrange
       authServiceSpy.registerWithEmail.and.returnValue(of({} as any));

@@ -31,6 +31,7 @@ import { UsersService } from "../../../services/users.service";
 import { ImageService } from "../../../services/image.service";
 import { CvPdfService } from "../../../services/cv-pdf.service";
 import { SkillsService } from "../../../services/skills.service";
+import { WebShareService } from "../../../services/web-share.service";
 import { User, RoleData } from "../../../core/models/auth.model";
 import { skillKey } from "../../../core/models/skills.model";
 
@@ -92,6 +93,7 @@ export class CvComponent implements OnInit {
   private readonly imageService = inject(ImageService);
   private readonly cvPdfService = inject(CvPdfService);
   private readonly skillsService = inject(SkillsService);
+  private readonly webShare = inject(WebShareService);
   private readonly route = inject(ActivatedRoute);
   private readonly messages = inject(MessageService);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -408,33 +410,37 @@ export class CvComponent implements OnInit {
     }
   }
 
-  shareResume() {
-    if (this.resume?.public_url) {
-      const path = this.resume.public_url;
-      const origin =
-        typeof window !== "undefined" ? window.location.origin : "";
-      let fullUrl = path;
-      if (!path.startsWith("http")) {
-        const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-        fullUrl = `${origin}${normalizedPath}`;
-      }
-
-      navigator.clipboard
-        .writeText(fullUrl)
-        .then(() => {
-          this.avisar("success", "Enlace copiado. Ya podés compartirlo.");
-        })
-        .catch(() => {
-          this.avisar(
-            "error",
-            "No se pudo copiar el enlace. Intentá de nuevo.",
-          );
-        });
-    } else {
+  async shareResume(): Promise<void> {
+    if (!this.resume?.public_url) {
       this.avisar(
         "warn",
         "Primero generá el currículum para poder compartirlo.",
       );
+      return;
+    }
+
+    const path = this.resume.public_url;
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    let fullUrl = path;
+    if (!path.startsWith("http")) {
+      const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+      fullUrl = `${origin}${normalizedPath}`;
+    }
+
+    const name = this.resume.data?.basics?.name?.trim();
+    const outcome = await this.webShare.share(
+      {
+        title: name ? `CV de ${name} — Buen Vivir` : "Currículum — Buen Vivir",
+        text: "Te comparto mi currículum generado en Buen Vivir.",
+        url: fullUrl,
+      },
+      { notify: false },
+    );
+
+    if (outcome === "copied") {
+      this.avisar("success", "Enlace copiado. Ya podés compartirlo.");
+    } else if (outcome === "failed") {
+      this.avisar("error", "No se pudo copiar el enlace. Intentá de nuevo.");
     }
   }
 

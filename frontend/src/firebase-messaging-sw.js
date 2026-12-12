@@ -22,14 +22,19 @@ messaging.onBackgroundMessage((payload) => {
 
   self.registration.showNotification(title, {
     body: notification.body || '',
-    icon: notification.icon || '/favicon.ico',
+    icon: notification.icon || '/assets/icons/icon-192x192.png',
+    badge: '/assets/icons/icon-72x72.png',
     data: payload.data || {}
   });
+
+  if (self.navigator && typeof self.navigator.setAppBadge === 'function') {
+    self.navigator.setAppBadge().catch(() => {});
+  }
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.action_url) ? event.notification.data.action_url : '/dashboard';
+  const targetUrl = event.notification.data?.action_url || '/dashboard';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {

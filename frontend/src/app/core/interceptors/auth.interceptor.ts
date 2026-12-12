@@ -10,6 +10,17 @@ import { environment } from "../../../environments/environment";
 let isRefreshing = false;
 const refreshTokenSubject = new BehaviorSubject<unknown>(null);
 
+const PUBLIC_API_PATH_FRAGMENTS = [
+  "/api/v1/auth/",
+  "/api/biblioteca",
+  "/api/v1/campaigns/publicas",
+  "/api/v1/notifications/contacto",
+];
+
+function isPublicApiRequest(url: string): boolean {
+  return PUBLIC_API_PATH_FRAGMENTS.some((fragment) => url.includes(fragment));
+}
+
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const isApiUrl =
     !!environment.apiUrl && req.url.startsWith(environment.apiUrl);
@@ -30,11 +41,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(clonedReq).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (
-        error.status === 401 &&
-        !req.url.includes("/api/v1/auth/") &&
-        !req.url.includes("/api/biblioteca")
-      ) {
+      if (error.status === 401 && !isPublicApiRequest(req.url)) {
         if (!isRefreshing) {
           isRefreshing = true;
           refreshTokenSubject.next(null);

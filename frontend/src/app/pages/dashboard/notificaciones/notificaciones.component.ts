@@ -13,6 +13,7 @@ import {
   NotificationDetail,
   NotificationPreference,
 } from "../../../services/notifications.service";
+import { PushNotificationService } from "../../../services/push-notification.service";
 
 @Component({
   selector: "app-notificaciones",
@@ -51,14 +52,23 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
   preferencesSuccessMessage: string | null = null;
   preferencesErrorMessage: string | null = null;
 
+  pushPermission: NotificationPermission | "unsupported" = "unsupported";
+  pushEnabling = false;
+  pushBannerDismissed = false;
+
   constructor(private readonly notificationsService: NotificationsService) {}
 
   /** Refresco periódico de la lista (notificaciones nuevas sin recargar). */
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
   private readonly zone = inject(NgZone);
+  private readonly pushService = inject(PushNotificationService, {
+    optional: true,
+  });
   static readonly REFRESH_MS = 60_000;
 
   ngOnInit(): void {
+    this.pushPermission =
+      this.pushService?.getPermissionState() ?? "unsupported";
     void this.loadNotifications();
     void this.loadPreferences();
     // Fuera de la zona de Angular: un intervalo dentro de la zona deja la
@@ -92,6 +102,31 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
 
   get unreadCount(): number {
     return this.notifications.filter((n) => !n.is_read).length;
+  }
+
+  get showPushOptIn(): boolean {
+    return this.pushPermission === "default" && !this.pushBannerDismissed;
+  }
+
+  async enablePushNotifications(): Promise<void> {
+    if (!this.pushService || this.pushEnabling) {
+      return;
+    }
+    this.pushEnabling = true;
+    try {
+      const token = await this.pushService.requestPermissionAndGetToken(true);
+      this.pushPermission = this.pushService.getPermissionState();
+      if (token) {
+        this.pushService.registerDeviceToken(token).subscribe();
+        this.pushService.listenForegroundMessages();
+      }
+    } finally {
+      this.pushEnabling = false;
+    }
+  }
+
+  dismissPushBanner(): void {
+    this.pushBannerDismissed = true;
   }
 
   get displayedNotifications(): NotificationItem[] {

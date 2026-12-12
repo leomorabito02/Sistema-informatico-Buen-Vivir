@@ -129,6 +129,7 @@ jobs:
         with:
           name: angular-build-${{ github.sha }}
           path: frontend/dist/frontend-buen-vivir/browser
+          include-hidden-files: true
           retention-days: 7
 
   ci-pkg:

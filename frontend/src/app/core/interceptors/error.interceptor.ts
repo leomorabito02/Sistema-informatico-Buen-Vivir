@@ -7,6 +7,7 @@ import { inject } from "@angular/core";
 import { Router } from "@angular/router";
 import { catchError, throwError } from "rxjs";
 import { AlertService } from "../../services/alert.service";
+import { NetworkStatusService } from "../../services/network-status.service";
 
 export const SKIP_GLOBAL_ERROR_HEADER = "X-Skip-Global-Error";
 
@@ -97,6 +98,44 @@ function notifyServerError(
   );
 }
 
+function handleHttpError(
+  req: Parameters<HttpInterceptorFn>[0],
+  error: HttpErrorResponse,
+  router: Router,
+  alertService: AlertService,
+  networkStatus: NetworkStatusService,
+): void {
+  if (error.status === 0) {
+    if (networkStatus.isOnline()) {
+      alertService.showOfflineToast();
+    }
+    return;
+  }
+  if (error.status === 403) {
+    handleForbidden(error, router, alertService);
+    return;
+  }
+  if (error.status === 404) {
+    if (req.headers.has("X-Redirect-On-404")) {
+      navigateToNotFound(router);
+    } else {
+      notifyNotFound(error, alertService);
+    }
+    return;
+  }
+  if (error.status === 429) {
+    alertService.showRateLimitDialog();
+    return;
+  }
+  if (error.status >= 500 && error.status <= 504) {
+    if (req.method === "GET" && !req.headers.has("X-Skip-500-Redirect")) {
+      navigateToServerError(router);
+    } else {
+      notifyServerError(error, alertService);
+    }
+  }
+}
+
 /**
  * Global HTTP Error Interceptor.
  * Catches HTTP error statuses and redirects to dedicated views (404, 500, verify-email, etc.)
@@ -105,33 +144,13 @@ function notifyServerError(
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const alertService = inject(AlertService);
+  const networkStatus = inject(NetworkStatusService);
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (req.headers.has(SKIP_GLOBAL_ERROR_HEADER)) {
-        return throwError(() => error);
+      if (!req.headers.has(SKIP_GLOBAL_ERROR_HEADER)) {
+        handleHttpError(req, error, router, alertService, networkStatus);
       }
-
-      if (error.status === 0) {
-        alertService.showOfflineToast();
-      } else if (error.status === 403) {
-        handleForbidden(error, router, alertService);
-      } else if (error.status === 404) {
-        if (req.headers.has("X-Redirect-On-404")) {
-          navigateToNotFound(router);
-        } else {
-          notifyNotFound(error, alertService);
-        }
-      } else if (error.status === 429) {
-        alertService.showRateLimitDialog();
-      } else if (error.status >= 500 && error.status <= 504) {
-        if (req.method === "GET" && !req.headers.has("X-Skip-500-Redirect")) {
-          navigateToServerError(router);
-        } else {
-          notifyServerError(error, alertService);
-        }
-      }
-
       return throwError(() => error);
     }),
   );

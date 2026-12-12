@@ -24,9 +24,20 @@ export const FIREBASE_SW_SCOPE = "/firebase-cloud-messaging-push-scope";
   providedIn: "root",
 })
 export class PushNotificationService {
-  private readonly http = inject(HttpClient);
+  private readonly http = inject(HttpClient, { optional: true });
   private readonly apiUrl = environment.apiUrl ?? "";
   private listening = false;
+
+  getPermissionState(): NotificationPermission | "unsupported" {
+    if (
+      typeof window === "undefined" ||
+      !("Notification" in window) ||
+      !("serviceWorker" in navigator)
+    ) {
+      return "unsupported";
+    }
+    return Notification.permission;
+  }
 
   /**
    * Devuelve el token FCM del navegador.
@@ -125,7 +136,7 @@ export class PushNotificationService {
           ) {
             new Notification(notif.title || "Buen Vivir", {
               body: notif.body || "",
-              icon: notif.icon || "/favicon.ico",
+              icon: notif.icon || "/assets/icons/icon-192x192.png",
             });
           }
         });
@@ -142,6 +153,9 @@ export class PushNotificationService {
   registerDeviceToken(
     token: string,
   ): Observable<DeviceRegistrationResponse | null> {
+    if (!this.http) {
+      return of(null);
+    }
     return this.http
       .post<DeviceRegistrationResponse>(
         `${this.apiUrl}/api/v1/users/me/devices`,

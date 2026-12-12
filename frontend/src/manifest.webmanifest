@@ -1,6 +1,10 @@
 {
+  "id": "/",
   "name": "Buen Vivir",
   "short_name": "Buen Vivir",
+  "description": "Plataforma comunitaria de acompañamiento integral, educación, trabajo digno y cuidado de la casa común del Centro Barrial La Otra Orilla.",
+  "lang": "es-AR",
+  "categories": ["education", "social"],
   "theme_color": "#485839",
   "background_color": "#485839",
   "display": "standalone",
@@ -10,17 +14,76 @@
     {
       "src": "assets/icons/icon-72x72.png",
       "sizes": "72x72",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "assets/icons/icon-192x192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "assets/icons/icon-512x512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512x512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Cursos",
+      "short_name": "Cursos",
+      "url": "/dashboard/cursos",
+      "icons": [
+        {
+          "src": "assets/icons/icon-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Ofertas laborales",
+      "short_name": "Ofertas",
+      "url": "/dashboard/ofertas",
+      "icons": [
+        {
+          "src": "assets/icons/icon-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Mi CV",
+      "short_name": "Mi CV",
+      "url": "/dashboard/cv",
+      "icons": [
+        {
+          "src": "assets/icons/icon-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Calendario",
+      "short_name": "Calendario",
+      "url": "/dashboard/calendario",
+      "icons": [
+        {
+          "src": "assets/icons/icon-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
