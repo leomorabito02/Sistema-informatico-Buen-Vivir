@@ -12,6 +12,8 @@ type RegisterRequest struct {
 	// IsExternal solo cuenta con role teacher: el docente externo se
 	// registra para subir material a la biblioteca pública (HU-23).
 	IsExternal bool `json:"is_external"`
+	// Cuit es obligatorio con role company; el servicio lo valida.
+	Cuit string `json:"cuit"`
 }
 
 // CheckCredentialsRequest is used in step 1: verify email and password without selecting a role

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import {
   RegisterComponent,
   participantGmailValidator,
+  companyCuitValidator,
 } from "./register.component";
 import { AuthService } from "../../services/auth.service";
 import { ActivatedRoute } from "@angular/router";
@@ -386,5 +387,30 @@ describe("participantGmailValidator (HU-01, decisión 15/11)", () => {
     expect(
       participantGmailValidator(form("company", "rrhh@empresa.com.ar")),
     ).toBeNull();
+  });
+});
+
+describe("companyCuitValidator", () => {
+  const form = (role: string, cuit: string) =>
+    new FormGroup({
+      role: new FormControl(role),
+      cuit: new FormControl(cuit),
+    });
+
+  it("pide el CUIT a las empresas", () => {
+    expect(companyCuitValidator(form("company", " "))).toEqual({
+      cuitRequired: true,
+    });
+  });
+
+  it("rechaza un CUIT con el dígito verificador mal", () => {
+    expect(companyCuitValidator(form("company", "30-71234567-2"))).toEqual({
+      cuitInvalid: true,
+    });
+  });
+
+  it("acepta un CUIT válido y no lo pide a otros roles", () => {
+    expect(companyCuitValidator(form("company", "30712345671"))).toBeNull();
+    expect(companyCuitValidator(form("participant", ""))).toBeNull();
   });
 });

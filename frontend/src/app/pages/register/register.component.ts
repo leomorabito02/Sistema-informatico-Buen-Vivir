@@ -42,6 +42,7 @@ import {
   sanitizeEmailInput,
   sanitizePhoneInput,
   sanitizeTextInput,
+  isValidCuit,
 } from "../../shared/utils/auth-input";
 
 /**
@@ -57,6 +58,16 @@ export function participantGmailValidator(
     .toLowerCase();
   if (role !== "participant" || !email) return null;
   return email.endsWith("@gmail.com") ? null : { participantGmail: true };
+}
+
+/** La empresa se registra con un CUIT válido; el backend valida lo mismo. */
+export function companyCuitValidator(
+  control: AbstractControl,
+): ValidationErrors | null {
+  if (control.get("role")?.value !== "company") return null;
+  const cuit = String(control.get("cuit")?.value ?? "").trim();
+  if (!cuit) return { cuitRequired: true };
+  return isValidCuit(cuit) ? null : { cuitInvalid: true };
 }
 
 function passwordMatchValidator(
@@ -312,6 +323,7 @@ export class RegisterComponent implements OnInit {
           ],
         ],
         role: ["participant", [Validators.required]],
+        cuit: [""],
         password: ["", [Validators.required, passwordComplexityValidator]],
         confirmPassword: [
           "",
@@ -322,7 +334,13 @@ export class RegisterComponent implements OnInit {
         ],
         terms: [false, [Validators.requiredTrue]],
       },
-      { validators: [passwordMatchValidator, participantGmailValidator] },
+      {
+        validators: [
+          passwordMatchValidator,
+          participantGmailValidator,
+          companyCuitValidator,
+        ],
+      },
     );
   }
 
@@ -533,6 +551,12 @@ export class RegisterComponent implements OnInit {
     ) {
       return `El teléfono debe tener entre ${AUTH_INPUT_LIMITS.phoneMin} y ${AUTH_INPUT_LIMITS.phoneMax} caracteres numéricos válidos.`;
     }
+    if (this.registerForm.hasError("cuitRequired")) {
+      return "Las empresas tienen que ingresar su CUIT.";
+    }
+    if (this.registerForm.hasError("cuitInvalid")) {
+      return "El CUIT no es válido. Revisá los 11 dígitos (ej.: 30-12345678-9).";
+    }
     if (c["password"].hasError("invalidChars")) {
       return "La contraseña contiene caracteres inválidos.";
     }
@@ -601,6 +625,9 @@ export class RegisterComponent implements OnInit {
           : this.registerForm.value.role,
       ...(this.registerForm.value.role === "teacher_external"
         ? { is_external: true }
+        : {}),
+      ...(this.registerForm.value.role === "company"
+        ? { cuit: String(this.registerForm.value.cuit ?? "").trim() }
         : {}),
     };
 

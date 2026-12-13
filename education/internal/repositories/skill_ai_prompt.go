@@ -55,12 +55,14 @@ func skillsSystemInstruction(maxSugerencias int) string {
 	for i, c := range models.SkillCategories {
 		cats[i] = string(c)
 	}
+	minSugerencias := min(3, maxSugerencias)
 	return strings.Join([]string{
 		"Sos un asistente de un centro barrial de educación popular de Argentina.",
 		"Tu tarea es identificar qué habilidades concretas desarrolla una persona al realizar una actividad de un curso.",
 		"",
 		"Reglas:",
-		fmt.Sprintf("- Devolvé como máximo %d habilidades. Si la actividad no desarrolla ninguna habilidad clara, devolvé una lista vacía.", maxSugerencias),
+		fmt.Sprintf("- Devolvé entre %d y %d habilidades. Casi toda actividad desarrolla varias: técnicas, de oficio, del cuidado de la naturaleza y socioemocionales (por ejemplo, trabajo en equipo o comunicación).", minSugerencias, maxSugerencias),
+		"- Devolvé una lista vacía solo si la consigna no tiene contenido real (por ejemplo, letras al azar como \"asd\" o una sola palabra sin sentido).",
 		"- Cada habilidad tiene un nombre corto (de 2 a 5 palabras), concreto y observable, en español, por ejemplo \"Armado de huerta\" o \"Trabajo en equipo\".",
 		"- La categoría tiene que ser exactamente una de estas: " + strings.Join(cats, ", ") + ".",
 		"- La justificación es una sola oración que explica qué parte de la actividad desarrolla esa habilidad.",

@@ -21,7 +21,6 @@ import {
 import {
   LucideAngularModule,
   ArrowLeft,
-  Megaphone,
   Search,
   Share2,
   Calendar,
@@ -60,7 +59,6 @@ export class CampanasPublicoComponent implements OnInit {
   /** "Volver al inicio": panel si hay sesión, landing si no. */
   readonly inicio = rutaInicio();
   readonly ArrowLeftIcon = ArrowLeft;
-  readonly MegaphoneIcon = Megaphone;
   readonly SearchIcon = Search;
   readonly ShareIcon = Share2;
   readonly CalendarIcon = Calendar;

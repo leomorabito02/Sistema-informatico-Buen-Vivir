@@ -53,6 +53,43 @@ func SanitizePhone(raw string) string {
 	return strings.Join(strings.Fields(b.String()), " ")
 }
 
+// NormalizeCUIT acepta el CUIT con o sin guiones o espacios, revisa que
+// tenga 11 dígitos y que el dígito verificador sea correcto, y lo devuelve
+// como XX-XXXXXXXX-X. El segundo valor es false si el CUIT no es válido.
+func NormalizeCUIT(raw string) (string, bool) {
+	var d []int
+	for _, r := range raw {
+		switch {
+		case r >= '0' && r <= '9':
+			d = append(d, int(r-'0'))
+		case r == '-' || r == ' ' || r == '.':
+		default:
+			return "", false
+		}
+	}
+	if len(d) != 11 {
+		return "", false
+	}
+	pesos := []int{5, 4, 3, 2, 7, 6, 5, 4, 3, 2}
+	suma := 0
+	for i, p := range pesos {
+		suma += d[i] * p
+	}
+	verificador := 11 - suma%11
+	if verificador == 11 {
+		verificador = 0
+	}
+	if verificador == 10 || verificador != d[10] {
+		return "", false
+	}
+	digitos := make([]byte, 11)
+	for i, n := range d {
+		digitos[i] = byte('0' + n)
+	}
+	s := string(digitos)
+	return s[:2] + "-" + s[2:10] + "-" + s[10:], true
+}
+
 // GenerateRandomString returns a cryptographically secure random alphanumeric string of length n.
 func GenerateRandomString(n int) string {
 	b := make([]byte, n)
