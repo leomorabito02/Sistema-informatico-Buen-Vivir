@@ -25,6 +25,10 @@ async function registrarse(page: Page, rol: "volunteer" | "company", emailOverri
   await page.locator('input[formControlName="email"]').fill(r.email);
   await page.locator('input[formControlName="phone"]').fill("3511234567");
   await page.locator('select[formControlName="role"]').selectOption(rol);
+  if (rol === "company") {
+    // La empresa se registra con CUIT obligatorio (dígito verificador válido).
+    await page.locator("#cuit").fill("30-71234567-1");
+  }
   await page.locator('input[formControlName="password"]').fill(PASSWORD);
   await page.locator('input[formControlName="confirmPassword"]').fill(PASSWORD);
   await page.locator("#terms").check();

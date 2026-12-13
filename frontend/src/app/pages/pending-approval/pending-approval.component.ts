@@ -1,7 +1,12 @@
 import { Component, inject, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { Router, RouterLink } from "@angular/router";
-import { FormBuilder, FormGroup, ReactiveFormsModule } from "@angular/forms";
+import {
+  FormBuilder,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from "@angular/forms";
 import {
   LucideAngularModule,
   Clock,
@@ -103,7 +108,7 @@ export class PendingApprovalComponent implements OnInit {
     } else if (this.roleId === "role_company") {
       this.profileForm = this.fb.group({
         business_name: [""],
-        cuit: [""],
+        cuit: ["", Validators.required],
       });
     } else if (this.roleId === "role_teacher") {
       this.profileForm = this.fb.group({
@@ -136,7 +141,11 @@ export class PendingApprovalComponent implements OnInit {
   }
 
   onSubmit() {
-    if (!this.profileForm || this.profileForm.invalid) return;
+    if (!this.profileForm) return;
+    if (this.profileForm.invalid) {
+      this.errorMessage = "Completá los campos obligatorios.";
+      return;
+    }
 
     this.loading = true;
     this.errorMessage = "";

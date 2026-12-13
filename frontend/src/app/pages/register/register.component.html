@@ -303,6 +303,42 @@
             </select>
           </div>
 
+          <div
+            class="form-group"
+            *ngIf="registerForm.get('role')?.value === 'company'"
+          >
+            <label class="form-label" for="cuit">CUIT de la empresa</label>
+            <div class="input-wrapper p-input-icon-left">
+              <i class="pi pi-id-card input-icon-pi"></i>
+              <input
+                id="cuit"
+                pInputText
+                type="text"
+                inputmode="numeric"
+                formControlName="cuit"
+                class="form-input p-inputtext-sm"
+                [ngClass]="{
+                  invalid:
+                    (registerForm.hasError('cuitRequired') ||
+                      registerForm.hasError('cuitInvalid')) &&
+                    registerForm.get('cuit')?.touched,
+                }"
+                maxlength="13"
+                placeholder="30-12345678-9"
+              />
+            </div>
+            <p
+              *ngIf="
+                (registerForm.hasError('cuitRequired') ||
+                  registerForm.hasError('cuitInvalid')) &&
+                registerForm.get('cuit')?.touched
+              "
+              class="input-error"
+            >
+              Ingresá un CUIT válido de 11 dígitos.
+            </p>
+          </div>
+
           <div class="form-group">
             <label class="form-label" for="password">Contraseña</label>
             <div class="input-wrapper p-input-icon-left">
