@@ -68,9 +68,7 @@ export function nombresDeHabilidades(
   habilidades: { nombre?: string }[],
 ): string[] {
   return [
-    ...new Set(
-      habilidades.map((h) => (h.nombre || "").trim()).filter(Boolean),
-    ),
+    ...new Set(habilidades.map((h) => (h.nombre || "").trim()).filter(Boolean)),
   ].sort((a, b) => a.localeCompare(b, "es"));
 }
 
@@ -269,7 +267,11 @@ export class CvComponent implements OnInit {
           this.populateBasicsFromProfile(profile);
         }
         const participanteId = profile?.role_data?.["participant_id"];
-        if (this.userId && typeof participanteId === "string" && participanteId) {
+        if (
+          this.userId &&
+          typeof participanteId === "string" &&
+          participanteId
+        ) {
           this.cargarHabilidadesDe(participanteId);
         }
         this.ensureResumeMetadata();
