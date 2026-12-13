@@ -49,17 +49,6 @@
   width: auto;
 }
 
-.publico-badge {
-  display: inline-flex;
-  align-items: center;
-  background: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 999px;
-  padding: 0.25rem 0.75rem;
-  font-size: var(--font-size-sm);
-  margin-bottom: 1rem;
-}
-
 .publico-title {
   margin: 0 0 0.5rem;
   font-size: 2.25rem;
