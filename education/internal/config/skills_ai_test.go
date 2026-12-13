@@ -14,8 +14,8 @@ func TestLoadSkillsAIConfig_Defaults(t *testing.T) {
 	c := loadSkillsAIConfig()
 	assert.False(t, c.GeminiEnabled())
 	assert.False(t, c.OpenAIEnabled())
-	assert.Equal(t, "us-central1", c.VertexLocation)
-	assert.Equal(t, "gemini-2.5-flash", c.GeminiModel)
+	assert.Equal(t, "global", c.VertexLocation)
+	assert.Equal(t, "gemini-3.1-flash-lite", c.GeminiModel)
 	assert.Equal(t, 20*time.Second, c.Timeout)
 	assert.Equal(t, 1, c.MaxRetries)
 }
