@@ -613,7 +613,7 @@ func TestCourseService_KVSync_CalledOnMutations(t *testing.T) {
 	repo.On("Publish", mock.Anything, "c1").Return(nil)
 	repo.On("Unpublish", mock.Anything, "c1").Return(nil)
 	repo.On("Get", mock.Anything, "c1").Return(course, nil)
-	kvSync.On("SyncCourseStatsAsync").Times(7)
+	kvSync.On("SyncCourseStatsAsync").Times(5)
 
 	// Act
 	_, errCreate := svc.CreateCourse(ctx, input)

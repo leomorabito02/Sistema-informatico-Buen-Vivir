@@ -152,7 +152,6 @@ func (s *courseService) CreateCourse(ctx context.Context, input models.CourseInp
 	}
 	course, err := s.repo.Create(ctx, input)
 	if err == nil {
-		s.syncKV()
 		s.publish(ctx, events.CursoCreado, course.ID, func() error { return s.events.CursoCreado(ctx, course) })
 	}
 	return course, err
@@ -324,7 +323,6 @@ func (s *courseService) CreateCourseAsTeacher(ctx context.Context, teacherID str
 	// no aparece en el catálogo hasta que un role_admin lo publique.
 	course, err := s.repo.Create(ctx, input)
 	if err == nil {
-		s.syncKV()
 		s.publish(ctx, events.CursoCreado, course.ID, func() error { return s.events.CursoCreado(ctx, course) })
 		s.publish(ctx, events.ContenidoDocenteSubido, course.ID, func() error { return s.events.ContenidoDocenteSubido(ctx, course) })
 	}

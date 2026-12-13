@@ -31,6 +31,10 @@ type fakeCache struct{ invalidations int }
 
 func (f *fakeCache) InvalidateCache() { f.invalidations++ }
 
+type fakeCourseStatsSyncer struct{ syncs int }
+
+func (f *fakeCourseStatsSyncer) SyncCourseStatsAsync() { f.syncs++ }
+
 func quiet() *slog.Logger { return slog.New(slog.NewJSONHandler(io.Discard, nil)) }
 
 func push(t *testing.T, h http.Handler, producer, eventType string, payload any) int {
@@ -90,11 +94,13 @@ func TestUsuariosPayloadInvalido(t *testing.T) {
 
 func TestContenidoInvalidaCache(t *testing.T) {
 	cache := &fakeCache{}
-	c := NewContenido(events.NoVerifier{}, events.NewMemoryStore(10), cache, quiet())
+	syncer := &fakeCourseStatsSyncer{}
+	c := NewContenido(events.NoVerifier{}, events.NewMemoryStore(10), cache, quiet(), syncer)
 	payload := events.ContenidoPayload{EntryID: "e1", Accion: "publish"}
 	assert.Equal(t, http.StatusNoContent, push(t, c, events.ProducerContentful, events.ContenidoPublicado, payload))
 	assert.Equal(t, http.StatusNoContent, push(t, c, events.ProducerContentful, events.ContenidoDespublicado, payload))
 	assert.Equal(t, 2, cache.invalidations)
+	assert.Equal(t, 2, syncer.syncs)
 	assert.ElementsMatch(t, []string{events.ContenidoPublicado, events.ContenidoDespublicado}, c.EventTypes())
 }
 

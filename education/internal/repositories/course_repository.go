@@ -218,6 +218,24 @@ func (r *courseRepository) ListAllDrafts(ctx context.Context) ([]models.Course, 
 	return courses, nil
 }
 
+// ListPublishedIDs returns the IDs of currently published courses from the CMA
+// to avoid CDA CDN eventual-consistency lag right after publish/unpublish calls.
+func (r *courseRepository) ListPublishedIDs(ctx context.Context) ([]string, error) {
+	collection, err := r.client.ListManagementEntriesWhere(ctx, courseContentType, map[string]string{
+		"sys.publishedVersion[exists]": "true",
+		"limit":                        "1000",
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	ids := make([]string, 0, len(collection.Items))
+	for _, item := range collection.Items {
+		ids = append(ids, item.Sys.ID)
+	}
+	return ids, nil
+}
+
 func courseInputToFields(locale string, input models.CourseInput) map[string]any {
 	links := make([]models.ContentfulLink, len(input.MaterialIDs))
 	for i, materialID := range input.MaterialIDs {

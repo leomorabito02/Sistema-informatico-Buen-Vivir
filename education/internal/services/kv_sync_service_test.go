@@ -57,6 +57,34 @@ func (m *mockCourseRepoForSync) ListByResponsibleTeachers(ctx context.Context, t
 	return nil, nil
 }
 
+type mockPublishedCourseRepoForSync struct {
+	mockCourseRepoForSync
+}
+
+func (m *mockPublishedCourseRepoForSync) ListPublishedIDs(ctx context.Context) ([]string, error) {
+	args := m.Called(ctx)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]string), args.Error(1)
+}
+
+type mockCursoBajaRepoForSync struct {
+	ids map[string]bool
+	err error
+}
+
+func (m *mockCursoBajaRepoForSync) DarDeBaja(_ context.Context, _ models.CursoBaja) error { return nil }
+func (m *mockCursoBajaRepoForSync) IDs(_ context.Context) (map[string]bool, error) {
+	if m.err != nil {
+		return nil, m.err
+	}
+	return m.ids, nil
+}
+func (m *mockCursoBajaRepoForSync) EstaDadoDeBaja(_ context.Context, id string) (bool, error) {
+	return m.ids[id], m.err
+}
+
 // TestKVSyncService_SyncCourseStatsAsync_GuardClauses tests boundary guard conditions.
 func TestKVSyncService_SyncCourseStatsAsync_GuardClauses(t *testing.T) {
 	t.Run("Nil service receiver is safe", func(t *testing.T) {
@@ -200,6 +228,76 @@ func TestKVSyncService_PerformSync_EquivalenceClassesAndBoundaries(t *testing.T)
 
 		// Act & Assert (malformed URL must fail http.NewRequestWithContext and not panic)
 		svc.performSync("://invalid-url", "")
+		repo.AssertExpectations(t)
+	})
+
+	t.Run("Excludes soft-deleted courses and sends 0 when all published courses are soft-deleted", func(t *testing.T) {
+		// Arrange
+		var receivedPayload CourseImpactUpdatePayload
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewDecoder(r.Body).Decode(&receivedPayload)
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer server.Close()
+
+		repo := new(mockPublishedCourseRepoForSync)
+		repo.On("ListPublishedIDs", mock.Anything).Return([]string{"c1"}, nil)
+		bajas := &mockCursoBajaRepoForSync{ids: map[string]bool{"c1": true}}
+
+		svc := NewKVSyncService(repo, bajas).(*kvSyncService)
+
+		// Act
+		svc.performSync(server.URL, "")
+
+		// Assert
+		assert.Equal(t, 0, receivedPayload.Courses)
+		repo.AssertExpectations(t)
+		repo.AssertNotCalled(t, "List", mock.Anything)
+	})
+
+	t.Run("Counts only active published courses using CMA lister and bajas filter", func(t *testing.T) {
+		// Arrange
+		var receivedPayload CourseImpactUpdatePayload
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewDecoder(r.Body).Decode(&receivedPayload)
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer server.Close()
+
+		repo := new(mockPublishedCourseRepoForSync)
+		repo.On("ListPublishedIDs", mock.Anything).Return([]string{"c1", "c2", "c3"}, nil)
+		bajas := &mockCursoBajaRepoForSync{ids: map[string]bool{"c2": true}}
+
+		svc := NewKVSyncService(repo, bajas).(*kvSyncService)
+
+		// Act
+		svc.performSync(server.URL, "")
+
+		// Assert
+		assert.Equal(t, 2, receivedPayload.Courses)
+		repo.AssertExpectations(t)
+	})
+
+	t.Run("Bajas repo error aborts sync without calling worker", func(t *testing.T) {
+		// Arrange
+		serverCalled := false
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			serverCalled = true
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer server.Close()
+
+		repo := new(mockPublishedCourseRepoForSync)
+		repo.On("ListPublishedIDs", mock.Anything).Return([]string{"c1"}, nil)
+		bajas := &mockCursoBajaRepoForSync{err: errors.New("firestore unavailable")}
+
+		svc := NewKVSyncService(repo, bajas).(*kvSyncService)
+
+		// Act
+		svc.performSync(server.URL, "")
+
+		// Assert
+		assert.False(t, serverCalled, "worker must not be called when bajas lookup fails")
 		repo.AssertExpectations(t)
 	})
 
