@@ -119,7 +119,7 @@ dentro del texto de la consigna.
 | Gemini responde con un formato inválido | No lo reintenta: le pregunta directo a OpenAI | Las sugerencias |
 | Gemini rechaza el pedido (por ejemplo, credenciales mal configuradas) | Le pregunta a OpenAI | Las sugerencias |
 | Gemini y OpenAI fallan | Responde "servicio no disponible" | "No pudimos generar sugerencias en este momento. Podés cargarlas a mano o probar de nuevo más tarde." |
-| La IA no encuentra habilidades nuevas | Devuelve una lista vacía | "No encontramos habilidades nuevas para sugerir." |
+| La IA no encuentra habilidades nuevas | Devuelve una lista vacía (solo si la consigna no tiene contenido real; si no, pide entre 3 y 5) | "No encontramos habilidades nuevas para sugerir." |
 | La IA inventa una categoría que no existe o un nombre larguísimo | Descarta esa sugerencia; si descarta todas, pasa al respaldo | Solo las sugerencias válidas |
 | No hay ninguna IA configurada | Igual que si las dos fallaran | El mismo mensaje; se cargan a mano |
 | La actividad se guarda pero sus habilidades no | Avisa | "La actividad se guardó, pero sus habilidades no. Editá la actividad para volver a intentarlo." |
