@@ -85,6 +85,16 @@ export class SkillsService {
       .pipe(catchError(this.handleError));
   }
 
+  /** Habilidades de un participante, para admin y voluntario. */
+  participantSkills(participanteId: string): Observable<ParticipantSkill[]> {
+    return this.http
+      .get<ParticipantSkill[]>(
+        `${this.base}/api/participants/${encodeURIComponent(participanteId)}/habilidades`,
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
   private readonly handleError = (error: HttpErrorResponse) => {
     const body = error.error as { error?: string } | string | null;
     let message = "No se pudieron cargar las habilidades.";

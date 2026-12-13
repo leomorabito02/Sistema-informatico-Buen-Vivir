@@ -63,6 +63,17 @@ export function conHabilidadesDelCentro(
   return [...manuales, ...extra];
 }
 
+/** Nombres de las habilidades ganadas, sin repetidos y en orden alfabético. */
+export function nombresDeHabilidades(
+  habilidades: { nombre?: string }[],
+): string[] {
+  return [
+    ...new Set(
+      habilidades.map((h) => (h.nombre || "").trim()).filter(Boolean),
+    ),
+  ].sort((a, b) => a.localeCompare(b, "es"));
+}
+
 @Component({
   selector: "app-cv",
   standalone: true,
@@ -238,8 +249,9 @@ export class CvComponent implements OnInit {
           .pipe(catchError(() => of(null)))
       : this.profileService.getMyProfile().pipe(catchError(() => of(null)));
 
-    // Solo el CV propio: el endpoint toma al participante del token. Si
-    // falla (o no es participante) el CV se arma igual, sin esta sección.
+    // CV propio: el endpoint toma al participante del token. CV de otra
+    // persona (admin o voluntario): se piden con su participant_id, que
+    // llega en el perfil. Si falla, el CV se arma igual, sin esta sección.
     const habilidades$ = this.userId
       ? of([])
       : this.skillsService.mySkills().pipe(catchError(() => of([])));
@@ -251,14 +263,14 @@ export class CvComponent implements OnInit {
     }).subscribe({
       next: ({ resume, profile, habilidades }) => {
         this.resume = resume;
-        this.habilidadesCentro = [
-          ...new Set(
-            habilidades.map((h) => (h.nombre || "").trim()).filter(Boolean),
-          ),
-        ].sort((a, b) => a.localeCompare(b, "es"));
+        this.habilidadesCentro = nombresDeHabilidades(habilidades);
         this.checkInitialPDFStatus();
         if (profile) {
           this.populateBasicsFromProfile(profile);
+        }
+        const participanteId = profile?.role_data?.["participant_id"];
+        if (this.userId && typeof participanteId === "string" && participanteId) {
+          this.cargarHabilidadesDe(participanteId);
         }
         this.ensureResumeMetadata();
         this.loading = false;
@@ -269,6 +281,16 @@ export class CvComponent implements OnInit {
         this.cdr.detectChanges();
       },
     });
+  }
+
+  private cargarHabilidadesDe(participanteId: string): void {
+    this.skillsService
+      .participantSkills(participanteId)
+      .pipe(catchError(() => of([])))
+      .subscribe((habilidades) => {
+        this.habilidadesCentro = nombresDeHabilidades(habilidades);
+        this.cdr.detectChanges();
+      });
   }
 
   private populateBasicsFromProfile(profileRes: {
