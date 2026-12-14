@@ -21,6 +21,7 @@ import { EducationService } from "../../../services/education.service";
 import { SkillsService } from "../../../services/skills.service";
 import { Skill, SkillInput, skillKey } from "../../../core/models/skills.model";
 import { ActivitySkillsComponent } from "./activity-skills/activity-skills.component";
+import { ComentariosEntregaComponent } from "./comentarios-entrega/comentarios-entrega.component";
 import {
   Activity,
   ActivityInput,
@@ -105,6 +106,7 @@ const EXTENSIONES_PERMITIDAS = [
     BackLinkComponent,
     ActivitySkillsComponent,
     ComentariosComponent,
+    ComentariosEntregaComponent,
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: "./curso-detalle.component.html",
@@ -232,6 +234,7 @@ export class CursoDetalleComponent implements OnInit {
         this.loading = false;
         this.resolverDocente();
         this.cargarHabilidades();
+        this.abrirActividadDeLaUrl();
       },
       error: (err: Error) => {
         this.loading = false;
@@ -525,6 +528,17 @@ export class CursoDetalleComponent implements OnInit {
 
   // ---------------------------------------------------------------------
   // Participante: realizar y ver entregas
+
+  /**
+   * El aviso de "comentaron tu entrega" trae `?actividad=<id>`: el
+   * participante llega con la entrega de esa actividad ya abierta.
+   */
+  private abrirActividadDeLaUrl() {
+    const actividadId = this.route.snapshot.queryParamMap?.get("actividad");
+    if (!this.esParticipante || !actividadId) return;
+    const actividad = this.actividades.find((a) => a.id === actividadId);
+    if (actividad) this.abrirEntrega(actividad);
+  }
 
   abrirEntrega(a: ParticipantActivity) {
     this.entregaActividad = a;

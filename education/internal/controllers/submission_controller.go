@@ -46,6 +46,16 @@ type SubmissionController struct {
 	activityService   services.ActivityService
 	submissionService services.SubmissionService
 	names             *services.TeacherNames
+	comments          services.SubmissionCommentService
+}
+
+// maxSubmissionCommentBodyBytes es el límite del body de un comentario.
+const maxSubmissionCommentBodyBytes = 16 << 10
+
+// WithComments habilita los comentarios de las entregas.
+func (c *SubmissionController) WithComments(s services.SubmissionCommentService) *SubmissionController {
+	c.comments = s
+	return c
 }
 
 // WithTeacherNames hace que "Mis cursos" muestre el nombre del docente responsable.
@@ -180,6 +190,84 @@ func (c *SubmissionController) DownloadFile(w http.ResponseWriter, r *http.Reque
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.Copy(w, rc)
+}
+
+// ListComments responde GET /api/entregas/{entregaId}/comentarios. Pueden
+// leerlos los mismos que pueden ver la entrega, incluido el participante.
+func (c *SubmissionController) ListComments(w http.ResponseWriter, r *http.Request) {
+	sub, ok := c.accessibleSubmission(w, r)
+	if !ok {
+		return
+	}
+	list, err := c.comments.List(r.Context(), sub.ID)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	c.fillCommentAuthors(r, list)
+	writeJSON(w, http.StatusOK, list)
+}
+
+// CreateComment responde POST /api/entregas/{entregaId}/comentarios con body
+// {texto}. Comentan el docente del curso, el administrador y el voluntario;
+// el participante recibe una notificación.
+func (c *SubmissionController) CreateComment(w http.ResponseWriter, r *http.Request) {
+	role, _ := r.Context().Value(middlewares.RoleIDKey).(string)
+	switch role {
+	case "role_admin", "role_dev", "role_volunteer", "role_teacher":
+	default:
+		writeError(w, services.NewForbiddenError("no podés comentar entregas"))
+		return
+	}
+	sub, ok := c.accessibleSubmission(w, r)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxSubmissionCommentBodyBytes)
+	var in models.SubmissionCommentInput
+	if err := decodeJSONBody(r, &in); err != nil {
+		writeErrorJSON(w, http.StatusBadRequest, "body inválido")
+		return
+	}
+	autorID, _ := r.Context().Value(middlewares.UserIDKey).(string)
+	created, err := c.comments.Create(r.Context(), sub, autorID, role, in.Texto)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	list := []models.SubmissionComment{*created}
+	c.fillCommentAuthors(r, list)
+	writeJSON(w, http.StatusCreated, list[0])
+}
+
+// accessibleSubmission busca la entrega de la URL y controla que el usuario
+// pueda verla. Si no, ya respondió el error.
+func (c *SubmissionController) accessibleSubmission(w http.ResponseWriter, r *http.Request) (*models.Submission, bool) {
+	if c.comments == nil {
+		writeErrorJSON(w, http.StatusNotFound, "comentarios no disponibles")
+		return nil, false
+	}
+	sub, err := c.submissionService.GetSubmission(r.Context(), chi.URLParam(r, "entregaId"))
+	if err != nil {
+		writeError(w, err)
+		return nil, false
+	}
+	if err := c.authorizeSubmissionAccess(r, sub); err != nil {
+		writeError(w, err)
+		return nil, false
+	}
+	return sub, true
+}
+
+func (c *SubmissionController) fillCommentAuthors(r *http.Request, list []models.SubmissionComment) {
+	ids := make([]string, 0, len(list))
+	for _, cm := range list {
+		ids = append(ids, cm.AutorID)
+	}
+	names := c.names.Names(r.Context(), ids)
+	for i := range list {
+		list[i].AutorNombre = names[list[i].AutorID]
+	}
 }
 
 func (c *SubmissionController) authorizeSubmissionAccess(r *http.Request, sub *models.Submission) error {

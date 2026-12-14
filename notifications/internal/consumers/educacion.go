@@ -46,6 +46,7 @@ func NewEducacionConsumer(
 		events.CursoEliminado,
 		events.CursoCreado,
 		events.ActividadRecordatorio,
+		events.EntregaComentada,
 	}
 
 	for _, et := range eventTypes {

@@ -153,6 +153,12 @@ func (p *Educacion) ActividadRecordatorio(ctx context.Context, tx *firestore.Tra
 	return p.emit(ctx, tx, p.event(events.ActividadRecordatorio, payload, payload.ParticipanteID))
 }
 
+// EntregaComentada avisa que el docente o el equipo comentó una entrega.
+// El texto del comentario no viaja en el evento.
+func (p *Educacion) EntregaComentada(ctx context.Context, tx *firestore.Transaction, payload events.EntregaComentadaPayload) error {
+	return p.emit(ctx, tx, p.event(events.EntregaComentada, payload, payload.ParticipanteID))
+}
+
 // AsistenciaRegistrada sale de cada entrega de actividad.
 func (p *Educacion) AsistenciaRegistrada(ctx context.Context, tx *firestore.Transaction, asistenciaID, cursoID string, a models.Attendance) error {
 	return p.emit(ctx, tx, p.event(events.AsistenciaRegistrada, events.AsistenciaRegistradaPayload{

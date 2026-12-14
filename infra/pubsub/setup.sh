@@ -161,7 +161,7 @@ ensure_push_sub dashboard-educacion educacion-eventos "$DASHBOARD_URL/eventos" "
 ensure_push_sub dashboard-insercion-laboral insercion-laboral-eventos "$DASHBOARD_URL/eventos" "$SA_DASHBOARD" "$DASHBOARD_URL/eventos" \
   "$(filter insercion_laboral.postulacion.seleccionada)" false
 ensure_push_sub notificaciones-educacion educacion-eventos "$NOTIFICATIONS_URL/eventos/educacion" "$SA_NOTIF_EDU" "$NOTIFICATIONS_URL" \
-  "$(filter educacion.actividad.recordatorio educacion.contenido_docente.moderado educacion.contenido_docente.subido educacion.curso.completado_por_participante educacion.curso.creado educacion.curso.eliminado educacion.habilidad.otorgada educacion.inscripcion.creada)" false
+  "$(filter educacion.actividad.recordatorio educacion.contenido_docente.moderado educacion.contenido_docente.subido educacion.curso.completado_por_participante educacion.curso.creado educacion.curso.eliminado educacion.entrega.comentada educacion.habilidad.otorgada educacion.inscripcion.creada)" false
 ensure_push_sub notificaciones-promocion-humana promocion-humana-eventos "$NOTIFICATIONS_URL/eventos/promocion-humana" "$SA_NOTIF_PH" "$NOTIFICATIONS_URL" \
   "$(filter promocion_humana.ficha.actualizada promocion_humana.ficha.creada promocion_humana.hito.actualizado promocion_humana.hito.registrado)" true
 ensure_push_sub notificaciones-usuarios usuarios-eventos "$NOTIFICATIONS_URL/eventos/usuarios" "$SA_NOTIF_USUARIOS" "$NOTIFICATIONS_URL" \

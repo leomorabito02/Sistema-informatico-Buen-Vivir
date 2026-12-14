@@ -3572,6 +3572,55 @@ paths:
               type: boolean
             Access-Control-Max-Age:
               type: integer
+  /api/entregas/{entregaId}/comentarios:
+    get:
+      summary: GET /api/entregas/{entregaId}/comentarios
+      operationId: get__api_entregas_entregaId_comentarios
+      x-google-backend:
+        address: ${EDUCATION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${EDUCATION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    post:
+      summary: POST /api/entregas/{entregaId}/comentarios
+      operationId: post__api_entregas_entregaId_comentarios
+      x-google-backend:
+        address: ${EDUCATION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${EDUCATION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    parameters:
+    - name: entregaId
+      in: path
+      required: true
+      type: string
+    options:
+      summary: CORS preflight for /api/entregas/{entregaId}/comentarios
+      operationId: options__api_entregas_entregaId_comentarios
+      x-google-backend:
+        address: ${EDUCATION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${EDUCATION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+          headers:
+            Access-Control-Allow-Origin:
+              type: string
+            Access-Control-Allow-Methods:
+              type: string
+            Access-Control-Allow-Headers:
+              type: string
+            Access-Control-Expose-Headers:
+              type: string
+            Access-Control-Allow-Credentials:
+              type: boolean
+            Access-Control-Max-Age:
+              type: integer
   /api/v1/human-promotion/auditoria:
     get:
       summary: GET /api/v1/human-promotion/auditoria
