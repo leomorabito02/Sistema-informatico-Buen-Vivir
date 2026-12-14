@@ -92,7 +92,7 @@ sequenceDiagram
 |---|---|
 | Título y consigna de la actividad | Nombres, documentos ni datos de participantes |
 | Título y área formativa del curso | Entregas, asistencias ni progreso |
-| Nombres de las habilidades del catálogo (hasta 300) | Fichas de Promoción humana |
+| Nombres de las habilidades del catálogo (hasta 100) | Fichas de Promoción humana |
 | Nombres de las habilidades que la actividad ya tiene | Datos de docentes o voluntarios |
 
 **Por qué:** las empresas que dan el servicio de IA reciben y procesan el
@@ -141,7 +141,7 @@ En ningún caso una falla de la IA impide crear o editar una actividad.
 | **Si se borra una actividad**, las habilidades ya ganadas se quedan | Quitarlas | Lo aprendió igual, y `Participante_Habilidad` no guarda de qué actividad salió cada habilidad. |
 | **Pueden sugerir y guardar**: administrador, voluntario y docente interno (solo en sus cursos) | Solo el administrador | Las actividades las crean sobre todo docentes y voluntarios; es la misma ventana. |
 | **`origen` = "actividad"** (y "manual" reservado) | "IA" / "manual" | La IA no evalúa al participante: la habilidad la gana por entregar la actividad. "IA" confundiría. |
-| **Catálogo**: se le pasan a la IA los nombres existentes y además el sistema compara por su cuenta (sin mayúsculas, tildes ni signos) | Confiar solo en la IA | Evita que el catálogo se llene de variantes ("Trabajo en equipo" / "trabajo en Equipo"). El id de cada habilidad es su nombre normalizado, así que la base misma impide duplicados. |
+| **Catálogo**: se le pasan a la IA los nombres existentes y además el sistema compara por su cuenta (sin mayúsculas, tildes ni signos) | Confiar solo en la IA | Evita que el catálogo se llene de variantes ("Trabajo en equipo" / "trabajo en Equipo"). El id de cada habilidad es su nombre normalizado, así que la base misma impide duplicados. El catálogo es una referencia y no una lista cerrada: la IA tiene que incluir al menos una habilidad propia de la actividad y, si no existe, proponerla nueva. Sin esa regla, con un catálogo grande la IA terminaba eligiendo solo habilidades existentes. |
 | **Una habilidad nueva entra al catálogo solo al guardar** | Crearla al sugerirla | Las sugerencias descartadas no tienen que dejar rastros. |
 | **Categorías fijas**: Tecnología, Cuidado de la naturaleza, Oficio, Socioemocional | Texto libre; otra lista | Elegidas por la dueña del proyecto. Lista cerrada para poder agrupar y contar. |
 | **Máximo 8 habilidades por actividad** (la IA sugiere hasta 5) | Sin límite | Una actividad es una tarea concreta; más habilidades inflarían el perfil y le restarían valor ante una empresa. |
@@ -378,7 +378,7 @@ una palabra). Precios publicados a octubre de 2026, en dólares:
 | Gemini 2.5 Flash (Vertex AI) | USD 0,30 por millón de tokens | USD 2,50 por millón de tokens |
 | OpenAI gpt-4o-mini (respaldo) | USD 0,15 por millón de tokens | USD 0,60 por millón de tokens |
 
-Un pedido manda entre 800 y 2.500 tokens (crece con el tamaño del catálogo) y
+Un pedido típico manda entre 800 y 2.500 tokens (crece con el catálogo y con el largo de la consigna) y
 recibe unos 300. Eso da:
 
 - **Gemini:** entre USD 0,001 y 0,0015 por pedido, es decir, **menos de 2
@@ -390,8 +390,9 @@ actividad son 400 pedidos: **menos de 1 dólar por año**.
 
 **Cómo se controla el costo:**
 - La IA se consulta solo al tocar el botón, nunca mientras se escribe.
-- Los textos se recortan (2.000 caracteres por campo, 300 habilidades del
-  catálogo como máximo) y la respuesta tiene un tope de 1.024 tokens.
+- Se mandan como máximo 100 habilidades del catálogo. La consigna va completa,
+  sin recortes: el costo de cada pedido crece con su largo. La respuesta tiene
+  un tope de 1.024 tokens.
 - Gemini trabaja sin "razonamiento" previo, que se cobraría aparte.
 - Los reintentos están acotados (1 por defecto, 3 como máximo).
 - Recomendado: configurar una **alerta de presupuesto** en Google Cloud
