@@ -19,7 +19,7 @@ const asistencia: EntradaActividad = {
 };
 
 describe("mezclarLineaDeTiempo", () => {
-  it("ordena hitos y actividad por fecha", () => {
+  it("ordena hitos y actividad de lo más nuevo a lo más viejo", () => {
     const items = mezclarLineaDeTiempo(
       [
         { id: "h1", fecha: "2026-09-01" },
@@ -28,19 +28,19 @@ describe("mezclarLineaDeTiempo", () => {
       [inscripcion, asistencia],
     );
     expect(items.map((i) => i.key)).toEqual([
-      "h-h1",
-      "a-asistencia-2026-09",
-      "a-i1",
       "h-h2",
+      "a-i1",
+      "a-asistencia-2026-09",
+      "h-h1",
     ]);
   });
 
-  it("en la misma fecha pone primero la actividad", () => {
+  it("en la misma fecha pone primero el hito", () => {
     const items = mezclarLineaDeTiempo(
       [{ id: "h1", fecha: "2026-09-10" }],
       [inscripcion],
     );
-    expect(items.map((i) => i.tipo)).toEqual(["actividad", "hito"]);
+    expect(items.map((i) => i.tipo)).toEqual(["hito", "actividad"]);
   });
 
   it("agrega el nombre del curso cuando se conoce", () => {

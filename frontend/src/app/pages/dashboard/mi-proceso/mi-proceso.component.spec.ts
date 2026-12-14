@@ -61,13 +61,13 @@ describe("MiProcesoComponent", () => {
     const el = crear();
     const items = el.querySelectorAll(".timeline-item");
     expect(items.length).toBe(2);
-    // Primero la inscripción (02/09), después el hito (20/09).
-    expect(items[0].classList).toContain("timeline-item--actividad");
-    expect(items[0].textContent).toContain("02/09/2026");
-    expect(items[0].textContent).toContain("Huerta agroecológica");
-    expect(items[0].textContent).toContain("Actividad en el centro");
-    expect(items[1].textContent).toContain("Empezó el taller de cocina");
-    expect(items[1].textContent).toContain("Equipo");
+    // Primero lo más nuevo: el hito (20/09), después la inscripción (02/09).
+    expect(items[0].textContent).toContain("Empezó el taller de cocina");
+    expect(items[0].textContent).toContain("Equipo");
+    expect(items[1].classList).toContain("timeline-item--actividad");
+    expect(items[1].textContent).toContain("02/09/2026");
+    expect(items[1].textContent).toContain("Huerta agroecológica");
+    expect(items[1].textContent).toContain("Actividad en el centro");
   });
 
   it("si Educación no responde, muestra la actividad sin el nombre del curso", () => {
