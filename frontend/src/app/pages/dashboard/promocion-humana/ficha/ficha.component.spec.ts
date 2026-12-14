@@ -137,12 +137,13 @@ describe("FichaComponent", () => {
     const el = crear();
     const items = el.querySelectorAll(".timeline-item");
     expect(items.length).toBe(2);
-    expect(items[0].classList).toContain("timeline-item--actividad");
-    expect(items[0].textContent).toContain("Huerta agroecológica");
-    expect(items[0].textContent).not.toContain("Editar");
-    expect(items[1].textContent).toContain("Empezó el taller de cocina");
-    expect(items[1].textContent).toContain("Confidencial");
-    expect(items[1].textContent).toContain("Laura Díaz");
+    // Primero lo más nuevo: el hito (20/09), después la inscripción (02/09).
+    expect(items[0].textContent).toContain("Empezó el taller de cocina");
+    expect(items[0].textContent).toContain("Confidencial");
+    expect(items[0].textContent).toContain("Laura Díaz");
+    expect(items[1].classList).toContain("timeline-item--actividad");
+    expect(items[1].textContent).toContain("Huerta agroecológica");
+    expect(items[1].textContent).not.toContain("Editar");
   });
 
   it("si la actividad no se puede leer, muestra igual los hitos", () => {
