@@ -154,7 +154,9 @@ func main() {
 	attendanceController := controllers.NewAttendanceController(activityService, attendanceService)
 	generalAttendanceController := controllers.NewGeneralAttendanceController(generalAttendanceService)
 	activityController := controllers.NewActivityController(courseService, activityService, submissionService)
-	submissionController := controllers.NewSubmissionController(courseService, activityService, submissionService).WithTeacherNames(teacherNames)
+	submissionCommentRepo := repositories.NewSubmissionCommentRepository(firestoreClient, cipher, eventProducer)
+	submissionController := controllers.NewSubmissionController(courseService, activityService, submissionService).WithTeacherNames(teacherNames).
+		WithComments(services.NewSubmissionCommentService(submissionCommentRepo, activityRepo))
 	commentController := controllers.NewCommentController(services.NewCommentService(commentRepo))
 	teacherContentController := controllers.NewTeacherContentController(services.NewTeacherContentService(teacherContentRepo, fileStorage))
 	participanteController := controllers.NewParticipanteController(services.NewParticipanteService(authServiceClient, enrollmentRepo, activityRepo, attendanceRepo, courseRepo))

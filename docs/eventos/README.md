@@ -54,7 +54,7 @@ flowchart LR
     T_CO -- contenido.publicado / .despublicado --> EDU
     T_ED -- inscripcion.creada<br/>curso.completado_por_participante<br/>asistencia_general.registrada --> PH
     T_ED -- curso.creado / .eliminado<br/>curso.completado_por_participante<br/>habilidad.otorgada --> DASH
-    T_ED -- inscripcion.creada<br/>actividad.recordatorio<br/>contenido_docente.*<br/>curso.*<br/>habilidad.otorgada --> NOTIF
+    T_ED -- inscripcion.creada<br/>actividad.recordatorio<br/>entrega.comentada<br/>contenido_docente.*<br/>curso.*<br/>habilidad.otorgada --> NOTIF
     T_PH -- ficha.*<br/>hito.* --> NOTIF
     T_IL -- postulacion.seleccionada --> DASH
     T_IL -- oferta.*<br/>postulacion.* --> NOTIF
@@ -91,7 +91,7 @@ atributo `event_type`. Solo le llegan los eventos que procesa.
 | `dashboard-usuarios` | usuarios-eventos | `dashboard /eventos` | participante.creado, participante.eliminado |
 | `dashboard-educacion` | educacion-eventos | `dashboard /eventos` | curso.creado, curso.eliminado, curso.completado_por_participante, habilidad.otorgada |
 | `dashboard-insercion-laboral` | insercion-laboral-eventos | `dashboard /eventos` | postulacion.seleccionada |
-| `notificaciones-educacion` | educacion-eventos | `notifications /eventos/educacion` | actividad.recordatorio, contenido_docente.moderado, contenido_docente.subido, curso.completado_por_participante, curso.creado, curso.eliminado, habilidad.otorgada, inscripcion.creada |
+| `notificaciones-educacion` | educacion-eventos | `notifications /eventos/educacion` | actividad.recordatorio, contenido_docente.moderado, contenido_docente.subido, curso.completado_por_participante, curso.creado, curso.eliminado, entrega.comentada, habilidad.otorgada, inscripcion.creada |
 | `notificaciones-promocion-humana` | promocion-humana-eventos | `notifications /eventos/promocion-humana` | ficha.actualizada, ficha.creada, hito.actualizado, hito.registrado |
 | `notificaciones-usuarios` | usuarios-eventos | `notifications /eventos/usuarios` | email.solicitado, participante.eliminado, usuario.creado |
 | `notificaciones-insercion-laboral` | insercion-laboral-eventos | `notifications /eventos/insercion-laboral` | oferta.creada, oferta.revisada, oferta.eliminada, oferta.compatible, postulacion.creada, postulacion.decidida |
@@ -190,6 +190,7 @@ Notificaciones consume eventos mediante 5 suscripciones push con OIDC:
 Reglas aplicadas:
 - **`inscripcion.creada`**: confirmación de inscripción al participante y aviso al docente (HU-18, HU-26, HU-60).
 - **`actividad.recordatorio`**: recordatorio de actividad próxima a participantes inscriptos (HU-26).
+- **`entrega.comentada`**: aviso al participante de que el docente o el equipo comentó su entrega.
 - **`contenido_docente.subido`**: aviso a administradores para revisión (HU-23).
 - **`contenido_docente.moderado`**: aviso al docente con el resultado de aprobación/rechazo (HU-23).
 - **`curso.completado_por_participante`**: felicitación al participante y aviso al docente.

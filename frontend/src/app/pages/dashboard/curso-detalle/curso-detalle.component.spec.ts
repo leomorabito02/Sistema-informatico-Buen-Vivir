@@ -82,7 +82,10 @@ describe("CursoDetalleComponent", () => {
       "getMyCourse",
       "submitActivity",
       "downloadSubmissionFile",
+      "listSubmissionComments",
+      "createSubmissionComment",
     ]);
+    education.listSubmissionComments.and.returnValue(of([]));
     auth = jasmine.createSpyObj("AuthService", ["isAuthenticated"]);
     skills = jasmine.createSpyObj("SkillsService", [
       "getCourseSkills",
@@ -122,7 +125,12 @@ describe("CursoDetalleComponent", () => {
         },
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap: convertToParamMap({ id: "c1" }) } },
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({ id: "c1" }),
+              queryParamMap: convertToParamMap({}),
+            },
+          },
         },
       ],
     }).compileComponents();
@@ -295,6 +303,40 @@ describe("CursoDetalleComponent", () => {
     expect(education.submitActivity).toHaveBeenCalledWith("a2", "hecho", []);
     expect(component.actividades[1].entrega?.id).toBe("a2_p1");
     expect(component.progreso?.porcentajeAsistencia).toBe(100);
+  });
+
+  it("participante: el link del aviso abre la entrega comentada", () => {
+    const route = TestBed.inject(ActivatedRoute);
+    (route.snapshot as { queryParamMap: unknown }).queryParamMap =
+      convertToParamMap({ actividad: "a1" });
+    education.getMyCourse.and.returnValue(
+      of({
+        curso,
+        actividades: [
+          {
+            ...act("a1", "2026-10-05T00:00:00Z"),
+            entrega: {
+              id: "a1_p1",
+              texto: "mi receta",
+              archivos: [],
+              fechaEntrega: "2026-10-05T12:00:00Z",
+            } as any,
+          },
+        ],
+        progreso: {
+          participanteId: "p1",
+          actividadesTotal: 1,
+          actividadesAsistidas: 1,
+          porcentajeAsistencia: 100,
+        },
+      }),
+    );
+    setup("role_participant");
+
+    expect(component.entregaVisible).toBeTrue();
+    expect(component.entregaActividad?.id).toBe("a1");
+    fixture.detectChanges();
+    expect(education.listSubmissionComments).toHaveBeenCalledWith("a1_p1");
   });
 
   it("participante: filtra adjuntos no permitidos o demasiado grandes", () => {

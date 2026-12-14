@@ -375,6 +375,11 @@
             <ng-template #sinArchivos>
               <p class="muted">Sin archivos.</p>
             </ng-template>
+
+            <app-comentarios-entrega
+              [entregaId]="r.entrega.id"
+              [puedeComentar]="true"
+            ></app-comentarios-entrega>
           </td>
         </tr>
       </ng-template>
@@ -444,6 +449,8 @@
       <ng-template #sinArchivosPropios
         ><p class="muted">Sin archivos.</p></ng-template
       >
+
+      <app-comentarios-entrega [entregaId]="e.id"></app-comentarios-entrega>
     </div>
 
     <!-- Pendiente: formulario de entrega -->

@@ -325,3 +325,45 @@ func (r *ActividadRecordatorioRule) Build(_ context.Context, env events.Envelope
 		},
 	}, nil
 }
+
+// ── EntregaComentadaRule ───────────────────────────────────────────────────
+
+// EntregaComentadaRule le avisa al participante que el docente o el equipo
+// comentó su entrega. El link abre la actividad en el curso.
+type EntregaComentadaRule struct{}
+
+func (r *EntregaComentadaRule) EventType() string {
+	return events.EntregaComentada
+}
+
+func (r *EntregaComentadaRule) Build(_ context.Context, env events.Envelope) ([]NotificationPlan, error) {
+	p, err := events.DecodePayload[events.EntregaComentadaPayload](env)
+	if err != nil {
+		return nil, err
+	}
+	if p.ParticipanteID == "" {
+		return nil, nil
+	}
+
+	actionURL := "/dashboard/cursos/" + p.CursoID + "?actividad=" + p.ActividadID
+	msg := "Comentaron tu entrega. Entrá a la actividad para leer el comentario."
+	if titulo := strings.TrimSpace(p.ActividadTitulo); titulo != "" {
+		msg = fmt.Sprintf("Comentaron tu entrega de «%s». Entrá a la actividad para leer el comentario.", titulo)
+	}
+	return []NotificationPlan{
+		{
+			SourceService: "education",
+			EventType:     env.EventType,
+			Category:      models.CategoryEducation,
+			Priority:      models.PriorityNormal,
+			AudienceType:  AudienceParticipant,
+			ParticipantID: p.ParticipanteID,
+			Title:         "Nuevo comentario en tu entrega",
+			Message:       msg,
+			ActionURL:     &actionURL,
+			SendPush:      true,
+			SendInApp:     true,
+			DedupeKey:     fmt.Sprintf("%s_comment_%s", env.EventID, p.ParticipanteID),
+		},
+	}, nil
+}

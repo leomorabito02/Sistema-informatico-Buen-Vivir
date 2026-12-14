@@ -34,6 +34,7 @@ import {
   ParticipanteResumen,
   RegistroAuditoria,
   Submission,
+  SubmissionComment,
   SubmissionStatusRow,
   TrainingArea,
   TrainingAreaInput,
@@ -665,6 +666,30 @@ export class EducationService {
         withCredentials: true,
         responseType: "blob",
       })
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Comentarios de una entrega, del más viejo al más nuevo. */
+  listSubmissionComments(entregaId: string): Observable<SubmissionComment[]> {
+    return this.http
+      .get<SubmissionComment[]>(
+        `${this.base}/api/entregas/${entregaId}/comentarios`,
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Comenta una entrega (docente del curso, admin o voluntario). */
+  createSubmissionComment(
+    entregaId: string,
+    texto: string,
+  ): Observable<SubmissionComment> {
+    return this.http
+      .post<SubmissionComment>(
+        `${this.base}/api/entregas/${entregaId}/comentarios`,
+        { texto },
+        { withCredentials: true },
+      )
       .pipe(catchError(this.handleError));
   }
 
