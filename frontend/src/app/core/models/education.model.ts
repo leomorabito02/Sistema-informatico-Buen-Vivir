@@ -272,6 +272,16 @@ export interface GeneralAttendance {
   observacion?: string;
 }
 
+/** Fila de `GET /api/asistencia-general/reporte?desde=&hasta=`: un registro cargado. */
+export interface GeneralAttendanceReportRow {
+  fecha: string;
+  participanteId: string;
+  nombre?: string;
+  apellido?: string;
+  presente: boolean;
+  observacion?: string;
+}
+
 /** Ítem del body de `POST /api/asistencia-general?fecha=YYYY-MM-DD`. */
 export interface GeneralAttendanceInput {
   participanteId: string;

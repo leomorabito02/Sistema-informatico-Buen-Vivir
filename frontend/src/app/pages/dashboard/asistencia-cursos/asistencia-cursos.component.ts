@@ -4,6 +4,7 @@ import { FormsModule } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 import { ButtonModule } from "primeng/button";
 import { SelectModule } from "primeng/select";
+import { MessageService } from "primeng/api";
 import { forkJoin, of } from "rxjs";
 import { map, switchMap } from "rxjs/operators";
 
@@ -17,6 +18,11 @@ import {
   AttendanceMatrixRow,
   buildAttendanceMatrixRows,
 } from "../../../shared/components/attendance-matrix.component";
+import {
+  FormatoReporte,
+  descargarReporte,
+  reporteAsistenciaCurso,
+} from "../../../shared/utils/reporte-asistencia";
 import { etiquetaParticipante } from "../../../shared/components/participant-picker.component";
 
 interface Option {
@@ -47,6 +53,7 @@ interface Option {
 })
 export class AsistenciaCursosComponent implements OnInit {
   private education = inject(EducationService);
+  private toast = inject(MessageService);
 
   loadingCourses = true;
   error = "";
@@ -57,6 +64,7 @@ export class AsistenciaCursosComponent implements OnInit {
   loadingMatrix = false;
   activities: Activity[] = [];
   rows: AttendanceMatrixRow[] = [];
+  generandoReporte: FormatoReporte | null = null;
 
   ngOnInit() {
     this.education.listCourses().subscribe({
@@ -123,5 +131,38 @@ export class AsistenciaCursosComponent implements OnInit {
           this.loadingMatrix = false;
         },
       });
+  }
+
+  /** Hay algo para descargar: un curso con actividades y participantes. */
+  get puedeDescargar(): boolean {
+    return (
+      !!this.selectedCourseId &&
+      !this.loadingMatrix &&
+      this.activities.length > 0 &&
+      this.rows.length > 0
+    );
+  }
+
+  /** Descarga la matriz del curso elegido como Excel o PDF. */
+  async descargar(formato: FormatoReporte) {
+    if (!this.puedeDescargar || this.generandoReporte) return;
+    const curso =
+      this.courseOptions.find((o) => o.value === this.selectedCourseId)
+        ?.label ?? "";
+    this.generandoReporte = formato;
+    try {
+      await descargarReporte(
+        reporteAsistenciaCurso(curso, this.activities, this.rows),
+        formato,
+      );
+    } catch {
+      this.toast.add({
+        severity: "error",
+        summary: "No se pudo generar el reporte",
+        detail: "Probá de nuevo en unos segundos.",
+      });
+    } finally {
+      this.generandoReporte = null;
+    }
   }
 }

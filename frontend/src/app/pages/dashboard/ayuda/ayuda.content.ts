@@ -73,6 +73,7 @@ const DOCENTE: AyudaTema[] = [
     pasos: [
       "Se registra sola cuando el participante entrega la actividad.",
       "En el menú, Asistencia muestra la de tus cursos.",
+      "Con Excel o PDF descargás el reporte del curso elegido.",
     ],
   },
   {
@@ -97,12 +98,17 @@ const GESTION_COMUN: AyudaTema[] = [
     pasos: [
       "En el menú, Asistencia → Asistencia general.",
       "Marcá Presente o Ausente para cada persona.",
-      "Tocá Guardar asistencia.",
+      "Tocá Guardar asistencia. Arriba aparece el aviso de que quedó guardada.",
+      "Para corregir un día ya cargado, elegí la fecha y tocá Editar asistencia.",
+      "Con Descargar reporte elegís el período y bajás la asistencia en Excel o PDF, con las observaciones.",
     ],
   },
   {
     pregunta: "¿Dónde veo la asistencia de cada curso?",
-    pasos: ["En el menú, Asistencia → Asistencia por curso."],
+    pasos: [
+      "En el menú, Asistencia → Asistencia por curso.",
+      "Con Excel o PDF descargás el reporte del curso elegido.",
+    ],
   },
   {
     pregunta: "¿Cómo veo la ficha de un participante?",

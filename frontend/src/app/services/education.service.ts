@@ -26,6 +26,7 @@ import {
   FiltroAuditoria,
   GeneralAttendance,
   GeneralAttendanceInput,
+  GeneralAttendanceReportRow,
   HistorialCurso,
   Material,
   MaterialInput,
@@ -703,6 +704,19 @@ export class EducationService {
         withCredentials: true,
         params: { fecha },
       })
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Registros de asistencia general entre dos fechas (YYYY-MM-DD, incluidas), para el reporte. */
+  getGeneralAttendanceReport(
+    desde: string,
+    hasta: string,
+  ): Observable<GeneralAttendanceReportRow[]> {
+    return this.http
+      .get<GeneralAttendanceReportRow[]>(
+        `${this.base}/api/asistencia-general/reporte`,
+        { withCredentials: true, params: { desde, hasta } },
+      )
       .pipe(catchError(this.handleError));
   }
 

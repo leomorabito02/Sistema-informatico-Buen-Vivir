@@ -52,3 +52,18 @@ func (c *GeneralAttendanceController) Register(w http.ResponseWriter, r *http.Re
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"fecha": fecha, "status": "asistencia general registrada"})
 }
+
+// Report responde GET /api/asistencia-general/reporte?desde=YYYY-MM-DD&hasta=YYYY-MM-DD
+// con los registros cargados en ese rango (presente o ausente, con su
+// observación), para armar el reporte descargable.
+func (c *GeneralAttendanceController) Report(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	token, _ := r.Context().Value(middlewares.TokenKey).(string)
+
+	rows, err := c.service.Report(r.Context(), q.Get("desde"), q.Get("hasta"), token)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rows)
+}

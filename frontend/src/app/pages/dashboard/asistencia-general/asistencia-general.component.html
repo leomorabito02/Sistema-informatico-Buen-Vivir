@@ -1,19 +1,28 @@
-<p-toast></p-toast>
 <div class="page-container">
   <div class="header-section">
     <div>
       <h1 class="page-title">Asistencia general del centro</h1>
       <p class="page-subtitle">Registro diario de asistencia al centro.</p>
     </div>
-    <div class="date-picker">
-      <label>Fecha</label>
-      <p-datepicker
-        appendTo="body"
-        [(ngModel)]="selectedDate"
-        dateFormat="dd/mm/yy"
-        (onSelect)="onDateChange()"
-        [showIcon]="true"
-      ></p-datepicker>
+    <div class="header-actions">
+      <div class="date-picker">
+        <label for="fecha-asistencia">Fecha</label>
+        <p-datepicker
+          appendTo="body"
+          inputId="fecha-asistencia"
+          [(ngModel)]="selectedDate"
+          dateFormat="dd/mm/yy"
+          (onSelect)="onDateChange()"
+          [showIcon]="true"
+          [disabled]="guardando"
+        ></p-datepicker>
+      </div>
+      <p-button
+        label="Descargar reporte"
+        icon="pi pi-download"
+        [outlined]="true"
+        (onClick)="abrirReporte()"
+      ></p-button>
     </div>
   </div>
 
@@ -29,7 +38,67 @@
     label="Cargando participantes…"
   ></app-loading-state>
 
-  <p-card *ngIf="!loading" styleClass="p-card-shadow">
+  <p-card *ngIf="!loading && !error" styleClass="p-card-shadow">
+    <!-- Estado del día: queda a la vista si está guardado o no. -->
+    <div class="estado-dia" *ngIf="rows.length > 0">
+      <p-message
+        *ngIf="!editando && guardadoA"
+        severity="success"
+        icon="pi pi-check-circle"
+        styleClass="w-full"
+      >
+        Asistencia del {{ formatDMY(fecha) }} guardada a las
+        {{ guardadoA | date: "HH:mm" }}.
+      </p-message>
+      <p-message
+        *ngIf="!editando && !guardadoA"
+        severity="success"
+        icon="pi pi-check-circle"
+        styleClass="w-full"
+      >
+        La asistencia del {{ formatDMY(fecha) }} está guardada.
+      </p-message>
+      <p-message
+        *ngIf="editando && pendientesDeGuardar > 0"
+        severity="warn"
+        icon="pi pi-exclamation-triangle"
+        styleClass="w-full"
+      >
+        Tenés {{ pendientesDeGuardar }} cambio(s) sin guardar.
+      </p-message>
+      <p-message
+        *ngIf="editando && pendientesDeGuardar === 0 && registrados === 0"
+        severity="info"
+        icon="pi pi-info-circle"
+        styleClass="w-full"
+      >
+        Todavía no se cargó la asistencia del {{ formatDMY(fecha) }}. Marcá
+        Presente o Ausente y guardá.
+      </p-message>
+
+      <div class="resumen-dia">
+        <span class="resumen presente"
+          ><i class="pi pi-check" aria-hidden="true"></i>
+          {{ presentes }} presentes</span
+        >
+        <span class="resumen ausente"
+          ><i class="pi pi-times" aria-hidden="true"></i>
+          {{ ausentes }} ausentes</span
+        >
+        <span class="resumen sin-registro"
+          ><i class="pi pi-minus" aria-hidden="true"></i> {{ sinRegistrar }} sin
+          registrar</span
+        >
+        <p-button
+          *ngIf="!editando"
+          class="editar-dia"
+          label="Editar asistencia"
+          icon="pi pi-pencil"
+          (onClick)="editar()"
+        ></p-button>
+      </div>
+    </div>
+
     <p-table [value]="rows" class="p-datatable-striped">
       <ng-template pTemplate="header">
         <tr>
@@ -39,37 +108,73 @@
         </tr>
       </ng-template>
       <ng-template pTemplate="body" let-r>
-        <tr>
-          <td>{{ r.nombreCompleto }}</td>
+        <tr [class.fila-cambiada]="editando && cambio(r)">
           <td>
-            <p-buttonGroup>
-              <p-button
-                label="Presente"
-                icon="pi pi-check"
-                size="small"
-                [outlined]="r.presente !== true"
-                severity="success"
-                (onClick)="marcar(r, true)"
-              ></p-button>
-              <p-button
-                label="Ausente"
-                icon="pi pi-times"
-                size="small"
-                [outlined]="r.presente !== false"
-                severity="danger"
-                (onClick)="marcar(r, false)"
-              ></p-button>
-            </p-buttonGroup>
-            <span *ngIf="r.presente === null" class="sin-registrar"
-              >Sin registrar</span
+            {{ r.nombreCompleto }}
+            <span *ngIf="editando && cambio(r)" class="sin-guardar"
+              >Sin guardar</span
             >
           </td>
           <td>
+            <ng-container *ngIf="!editando; else marcarAsistencia">
+              <p-tag
+                *ngIf="r.presente === true"
+                value="Presente"
+                icon="pi pi-check"
+                severity="success"
+              ></p-tag>
+              <p-tag
+                *ngIf="r.presente === false"
+                value="Ausente"
+                icon="pi pi-times"
+                severity="danger"
+              ></p-tag>
+              <p-tag
+                *ngIf="r.presente === null"
+                value="Sin registrar"
+                severity="secondary"
+              ></p-tag>
+            </ng-container>
+            <ng-template #marcarAsistencia>
+              <div
+                class="opciones-asistencia"
+                role="radiogroup"
+                [attr.aria-label]="'Asistencia de ' + r.nombreCompleto"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  class="opcion presente"
+                  [class.activa]="r.presente === true"
+                  [attr.aria-checked]="r.presente === true"
+                  (click)="marcar(r, true)"
+                >
+                  <i class="pi pi-check" aria-hidden="true"></i> Presente
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  class="opcion ausente"
+                  [class.activa]="r.presente === false"
+                  [attr.aria-checked]="r.presente === false"
+                  (click)="marcar(r, false)"
+                >
+                  <i class="pi pi-times" aria-hidden="true"></i> Ausente
+                </button>
+              </div>
+            </ng-template>
+          </td>
+          <td>
+            <span *ngIf="!editando" class="observacion">{{
+              r.observacion || "—"
+            }}</span>
             <input
+              *ngIf="editando"
               pInputText
               [(ngModel)]="r.observacion"
               placeholder="Opcional"
-              style="width: 100%"
+              [attr.aria-label]="'Observación de ' + r.nombreCompleto"
+              class="w-full"
             />
           </td>
         </tr>
@@ -83,18 +188,84 @@
       </ng-template>
     </p-table>
 
-    <div class="attendance-actions" *ngIf="rows.length > 0">
-      <span class="hint"
-        >{{ pendientesDeGuardar }} participante(s) con asistencia marcada para
-        guardar.</span
-      >
-      <p-button
-        label="Guardar asistencia"
-        icon="pi pi-check"
-        [loading]="guardando"
-        [disabled]="pendientesDeGuardar === 0"
-        (onClick)="guardar()"
-      ></p-button>
+    <div class="attendance-actions" *ngIf="editando && rows.length > 0">
+      <span class="hint">
+        {{
+          pendientesDeGuardar === 0
+            ? "Marcá la asistencia para poder guardar."
+            : pendientesDeGuardar + " participante(s) para guardar."
+        }}
+      </span>
+      <div class="botones">
+        <p-button
+          *ngIf="registrados > 0"
+          label="Cancelar"
+          [text]="true"
+          [disabled]="guardando"
+          (onClick)="cancelarEdicion()"
+        ></p-button>
+        <p-button
+          label="Guardar asistencia"
+          icon="pi pi-check"
+          [loading]="guardando"
+          [disabled]="pendientesDeGuardar === 0"
+          (onClick)="guardar()"
+        ></p-button>
+      </div>
     </div>
   </p-card>
 </div>
+
+<p-dialog
+  header="Descargar reporte de asistencia general"
+  [(visible)]="dialogoReporte"
+  [modal]="true"
+  [style]="{ width: '30rem', maxWidth: '95vw' }"
+>
+  <p class="reporte-ayuda">
+    Incluye cada registro del período con la fecha, el participante, si estuvo
+    presente o ausente y la observación.
+  </p>
+  <div class="reporte-fechas">
+    <div class="date-picker">
+      <label for="reporte-desde">Desde</label>
+      <p-datepicker
+        appendTo="body"
+        inputId="reporte-desde"
+        [(ngModel)]="reporteDesde"
+        dateFormat="dd/mm/yy"
+        [showIcon]="true"
+      ></p-datepicker>
+    </div>
+    <div class="date-picker">
+      <label for="reporte-hasta">Hasta</label>
+      <p-datepicker
+        appendTo="body"
+        inputId="reporte-hasta"
+        [(ngModel)]="reporteHasta"
+        dateFormat="dd/mm/yy"
+        [showIcon]="true"
+      ></p-datepicker>
+    </div>
+  </div>
+  <small *ngIf="!rangoReporteValido" class="error-rango"
+    >La fecha "Desde" no puede ser posterior a "Hasta".</small
+  >
+  <ng-template pTemplate="footer">
+    <p-button
+      label="Excel"
+      icon="pi pi-file-excel"
+      [outlined]="true"
+      [loading]="generandoReporte === 'excel'"
+      [disabled]="!rangoReporteValido || generandoReporte !== null"
+      (onClick)="descargar('excel')"
+    ></p-button>
+    <p-button
+      label="PDF"
+      icon="pi pi-file-pdf"
+      [loading]="generandoReporte === 'pdf'"
+      [disabled]="!rangoReporteValido || generandoReporte !== null"
+      (onClick)="descargar('pdf')"
+    ></p-button>
+  </ng-template>
+</p-dialog>

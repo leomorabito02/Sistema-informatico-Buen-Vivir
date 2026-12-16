@@ -25,6 +25,14 @@ func (m *MockGeneralAttendanceRepository) ListByDate(ctx context.Context, fecha 
 	return args.Get(0).([]models.GeneralAttendance), args.Error(1)
 }
 
+func (m *MockGeneralAttendanceRepository) ListByRange(ctx context.Context, desde, hasta string) ([]models.GeneralAttendance, error) {
+	args := m.Called(ctx, desde, hasta)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]models.GeneralAttendance), args.Error(1)
+}
+
 func (m *MockGeneralAttendanceRepository) RegisterBatch(ctx context.Context, fecha string, inputs []models.GeneralAttendanceInput) error {
 	return m.Called(ctx, fecha, inputs).Error(0)
 }
@@ -168,5 +176,48 @@ func TestGeneralAttendance_RegisterBatch_Errors(t *testing.T) {
 	repo, svc = newGeneralAttendanceFixture(t, centroConParticipantes())
 	repo.On("RegisterBatch", mock.Anything, "2026-09-28", mock.Anything).Return(boom)
 	err = svc.RegisterBatch(context.Background(), "2026-09-28", []models.GeneralAttendanceInput{{ParticipanteID: "p1"}}, "tok")
+	assert.ErrorIs(t, err, boom)
+}
+
+func TestGeneralAttendance_Report_OrdenaYCompletaNombres(t *testing.T) {
+	repo, svc := newGeneralAttendanceFixture(t, centroConParticipantes())
+	repo.On("ListByRange", mock.Anything, "2026-09-01", "2026-09-30").Return([]models.GeneralAttendance{
+		{ParticipanteID: "p1", Fecha: "2026-09-02", Presente: true, Observacion: "llegó tarde"},
+		{ParticipanteID: "p2", Fecha: "2026-09-01", Presente: false},
+		{ParticipanteID: "p1", Fecha: "2026-09-01", Presente: true},
+	}, nil)
+
+	rows, err := svc.Report(context.Background(), " 2026-09-01 ", "2026-09-30", "tok")
+
+	require.NoError(t, err)
+	require.Len(t, rows, 3)
+	// Por fecha y, en el mismo día, por apellido: Gómez antes que Pérez.
+	assert.Equal(t, "2026-09-01", rows[0].Fecha)
+	assert.Equal(t, "Gómez", rows[0].Apellido)
+	assert.False(t, rows[0].Presente)
+	assert.Equal(t, "Pérez", rows[1].Apellido)
+	assert.Equal(t, "2026-09-02", rows[2].Fecha)
+	assert.Equal(t, "Ana", rows[2].Nombre)
+	assert.Equal(t, "llegó tarde", rows[2].Observacion)
+}
+
+func TestGeneralAttendance_Report_Validaciones(t *testing.T) {
+	_, svc := newGeneralAttendanceFixture(t, centroConParticipantes())
+	for _, c := range [][2]string{
+		{"", "2026-09-30"},
+		{"2026-09-01", "30/09/2026"},
+		{"2026-09-30", "2026-09-01"}, // desde posterior a hasta
+		{"2025-01-01", "2026-09-30"}, // más de un año
+	} {
+		_, err := svc.Report(context.Background(), c[0], c[1], "tok")
+		assert.True(t, services.IsValidationError(err), c)
+	}
+}
+
+func TestGeneralAttendance_Report_ErrorDelRepositorio(t *testing.T) {
+	boom := errors.New("firestore caído")
+	repo, svc := newGeneralAttendanceFixture(t, centroConParticipantes())
+	repo.On("ListByRange", mock.Anything, "2026-09-01", "2026-09-30").Return(nil, boom)
+	_, err := svc.Report(context.Background(), "2026-09-01", "2026-09-30", "tok")
 	assert.ErrorIs(t, err, boom)
 }

@@ -18,6 +18,9 @@ const generalAttendanceCollection = "asistencia_general"
 
 type GeneralAttendanceRepository interface {
 	ListByDate(ctx context.Context, fecha string) ([]models.GeneralAttendance, error)
+	// ListByRange devuelve los registros con fecha entre desde y hasta
+	// (YYYY-MM-DD, ambas incluidas).
+	ListByRange(ctx context.Context, desde, hasta string) ([]models.GeneralAttendance, error)
 	RegisterBatch(ctx context.Context, fecha string, inputs []models.GeneralAttendanceInput) error
 }
 
@@ -43,7 +46,18 @@ func generalAttendanceObsAAD(docID string) string {
 }
 
 func (r *generalAttendanceRepository) ListByDate(ctx context.Context, fecha string) ([]models.GeneralAttendance, error) {
-	iter := r.client.Collection(generalAttendanceCollection).Where("fecha", "==", fecha).Documents(ctx)
+	return r.list(ctx, r.client.Collection(generalAttendanceCollection).Where("fecha", "==", fecha))
+}
+
+// ListByRange filtra por rango sobre un solo campo: no necesita índice
+// compuesto. La fecha AAAA-MM-DD ordena bien como texto.
+func (r *generalAttendanceRepository) ListByRange(ctx context.Context, desde, hasta string) ([]models.GeneralAttendance, error) {
+	return r.list(ctx, r.client.Collection(generalAttendanceCollection).
+		Where("fecha", ">=", desde).Where("fecha", "<=", hasta))
+}
+
+func (r *generalAttendanceRepository) list(ctx context.Context, q firestore.Query) ([]models.GeneralAttendance, error) {
+	iter := q.Documents(ctx)
 	defer iter.Stop()
 
 	out := make([]models.GeneralAttendance, 0)
