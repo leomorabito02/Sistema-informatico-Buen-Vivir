@@ -232,3 +232,51 @@ func TestKVSyncService_PerformSync_EquivalenceClassesAndBoundaries(t *testing.T)
 		}
 	})
 }
+
+// bajasFijas es un CursoBajaRepository con un conjunto fijo de bajas.
+type bajasFijas struct {
+	ids map[string]bool
+	err error
+}
+
+func (b bajasFijas) DarDeBaja(context.Context, models.CursoBaja) error { return nil }
+func (b bajasFijas) IDs(context.Context) (map[string]bool, error)      { return b.ids, b.err }
+func (b bajasFijas) EstaDadoDeBaja(_ context.Context, id string) (bool, error) {
+	return b.ids[id], b.err
+}
+
+// La landing cuenta los mismos cursos que el catálogo: los dados de baja
+// siguen publicados en Contentful pero no se cuentan.
+func TestKVSyncService_NoCuentaCursosDadosDeBaja(t *testing.T) {
+	var receivedPayload CourseImpactUpdatePayload
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&receivedPayload)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	repo := new(mockCourseRepoForSync)
+	repo.On("List", mock.Anything).Return([]models.Course{{ID: "c1"}, {ID: "c2"}, {ID: "c3"}, {ID: "c4"}}, nil)
+	svc := NewKVSyncService(repo, bajasFijas{ids: map[string]bool{"c2": true, "c4": true}}).(*kvSyncService)
+
+	svc.performSync(server.URL, "")
+
+	assert.Equal(t, 2, receivedPayload.Courses)
+}
+
+func TestKVSyncService_ErrorDeBajasNoPublica(t *testing.T) {
+	serverCalled := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serverCalled = true
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	repo := new(mockCourseRepoForSync)
+	repo.On("List", mock.Anything).Return([]models.Course{{ID: "c1"}}, nil)
+	svc := NewKVSyncService(repo, bajasFijas{err: errors.New("firestore caído")}).(*kvSyncService)
+
+	svc.performSync(server.URL, "")
+
+	assert.False(t, serverCalled, "con error al leer las bajas no se publica un número equivocado")
+}

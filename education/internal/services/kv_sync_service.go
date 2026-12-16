@@ -9,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	"buenvivir/education/internal/models"
 	"buenvivir/education/internal/repositories"
 )
 
@@ -18,10 +19,18 @@ type KVSyncService interface {
 
 type kvSyncService struct {
 	courseRepo repositories.CourseRepository
+	bajas      repositories.CursoBajaRepository
 }
 
-func NewKVSyncService(courseRepo repositories.CourseRepository) KVSyncService {
-	return &kvSyncService{courseRepo: courseRepo}
+// NewKVSyncService publica en el Worker la cantidad de cursos disponibles
+// que muestra la landing. bajas (opcional) deja afuera los cursos dados de
+// baja, que siguen publicados en Contentful.
+func NewKVSyncService(courseRepo repositories.CourseRepository, bajas ...repositories.CursoBajaRepository) KVSyncService {
+	s := &kvSyncService{courseRepo: courseRepo}
+	if len(bajas) > 0 {
+		s.bajas = bajas[0]
+	}
+	return s
 }
 
 type CourseImpactUpdatePayload struct {
@@ -51,8 +60,13 @@ func (s *kvSyncService) performSync(workerURL, syncToken string) {
 		return
 	}
 
+	disponibles, err := s.contarDisponibles(ctx, courses)
+	if err != nil {
+		log.Printf("[Education KVSyncService] Error reading course withdrawals for sync: %v", err)
+		return
+	}
 	payload := CourseImpactUpdatePayload{
-		Courses: len(courses),
+		Courses: disponibles,
 	}
 
 	jsonBody, err := json.Marshal(payload)
@@ -90,4 +104,23 @@ func (s *kvSyncService) performSync(workerURL, syncToken string) {
 	}
 
 	log.Printf("[Education KVSyncService] Successfully updated Cloudflare Worker KV stats (Courses: %d)", payload.Courses)
+}
+
+// contarDisponibles cuenta los cursos publicados que no fueron dados de
+// baja: los mismos que muestra el catálogo (HU-16).
+func (s *kvSyncService) contarDisponibles(ctx context.Context, courses []models.Course) (int, error) {
+	if s.bajas == nil {
+		return len(courses), nil
+	}
+	bajas, err := s.bajas.IDs(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, c := range courses {
+		if !bajas[c.ID] {
+			n++
+		}
+	}
+	return n, nil
 }
