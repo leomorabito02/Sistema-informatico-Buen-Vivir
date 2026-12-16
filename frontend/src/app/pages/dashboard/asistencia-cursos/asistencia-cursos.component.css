@@ -60,3 +60,8 @@
 .actividades .titulo {
   flex: 1;
 }
+
+.descargas {
+  display: flex;
+  gap: 0.5rem;
+}

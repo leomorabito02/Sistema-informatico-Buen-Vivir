@@ -47,6 +47,26 @@
         [outlined]="true"
         [routerLink]="['/dashboard/cursos', selectedCourseId]"
       ></p-button>
+      <div class="descargas" *ngIf="puedeDescargar">
+        <p-button
+          label="Excel"
+          icon="pi pi-file-excel"
+          [outlined]="true"
+          [loading]="generandoReporte === 'excel'"
+          [disabled]="generandoReporte !== null"
+          ariaLabel="Descargar reporte de asistencia en Excel"
+          (onClick)="descargar('excel')"
+        ></p-button>
+        <p-button
+          label="PDF"
+          icon="pi pi-file-pdf"
+          [outlined]="true"
+          [loading]="generandoReporte === 'pdf'"
+          [disabled]="generandoReporte !== null"
+          ariaLabel="Descargar reporte de asistencia en PDF"
+          (onClick)="descargar('pdf')"
+        ></p-button>
+      </div>
     </div>
 
     <app-loading-state

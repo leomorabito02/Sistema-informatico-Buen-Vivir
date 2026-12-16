@@ -82,6 +82,30 @@ func (m *MockGeneralAttendanceService) RegisterBatch(ctx context.Context, fecha 
 	return m.Called(ctx, fecha, inputs, bearerToken).Error(0)
 }
 
+func (m *MockGeneralAttendanceService) Report(ctx context.Context, desde, hasta, bearerToken string) ([]models.GeneralAttendanceReportRow, error) {
+	args := m.Called(ctx, desde, hasta, bearerToken)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]models.GeneralAttendanceReportRow), args.Error(1)
+}
+
+func TestGeneralAttendanceController_Report(t *testing.T) {
+	svc := new(MockGeneralAttendanceService)
+	ctrl := controllers.NewGeneralAttendanceController(svc)
+	svc.On("Report", mock.Anything, "2026-09-01", "2026-09-30", "tok").Return([]models.GeneralAttendanceReportRow{{ParticipanteID: "p1", Fecha: "2026-09-01", Presente: true}}, nil)
+	svc.On("Report", mock.Anything, "2026-09-30", "2026-09-01", "tok").Return(nil, services.NewValidationError("rango inválido"))
+
+	w := httptest.NewRecorder()
+	ctrl.Report(w, withAuth(httptest.NewRequest("GET", "/api/asistencia-general/reporte?desde=2026-09-01&hasta=2026-09-30", nil), "u", "role_admin", false))
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"participanteId":"p1"`)
+
+	w = httptest.NewRecorder()
+	ctrl.Report(w, withAuth(httptest.NewRequest("GET", "/api/asistencia-general/reporte?desde=2026-09-30&hasta=2026-09-01", nil), "u", "role_admin", false))
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+}
+
 func TestGeneralAttendanceController_ListAndRegister(t *testing.T) {
 	svc := new(MockGeneralAttendanceService)
 	ctrl := controllers.NewGeneralAttendanceController(svc)

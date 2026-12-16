@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { NoopAnimationsModule } from "@angular/platform-browser/animations";
 import { provideRouter } from "@angular/router";
+import { MessageService } from "primeng/api";
 import { of, throwError } from "rxjs";
 
 import { AsistenciaCursosComponent } from "./asistencia-cursos.component";
@@ -85,6 +86,7 @@ describe("AsistenciaCursosComponent", () => {
       imports: [AsistenciaCursosComponent, NoopAnimationsModule],
       providers: [
         { provide: EducationService, useValue: education },
+        MessageService,
         provideRouter([]),
       ],
     });
@@ -160,5 +162,25 @@ describe("AsistenciaCursosComponent", () => {
     expect(
       fixture.nativeElement.querySelector("app-participant-picker"),
     ).toBeNull();
+  });
+
+  it("descarga el reporte del curso en Excel", async () => {
+    create();
+    expect(component.puedeDescargar).toBeFalse();
+    component.selectedCourseId = "c1";
+    component.onCourseChange();
+    fixture.detectChanges();
+    expect(component.puedeDescargar).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain("Excel");
+
+    spyOn(URL, "createObjectURL").and.returnValue("blob:x");
+    const click = spyOn(HTMLAnchorElement.prototype, "click");
+    await component.descargar("excel");
+
+    const enlace = click.calls.mostRecent().object as HTMLAnchorElement;
+    expect(enlace.download).toMatch(
+      /^asistencia-huerta-\d{4}-\d{2}-\d{2}\.csv$/,
+    );
+    expect(component.generandoReporte).toBeNull();
   });
 });

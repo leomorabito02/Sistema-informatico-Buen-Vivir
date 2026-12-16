@@ -174,6 +174,7 @@ func RegisterRoutes(
 
 			r.Get("/api/asistencia-general", ctrls.GeneralAttendance.List)
 			r.Post("/api/asistencia-general", ctrls.GeneralAttendance.Register)
+			r.Get("/api/asistencia-general/reporte", ctrls.GeneralAttendance.Report)
 
 			r.Get("/api/participants/{id}/inscripciones", ctrls.Enrollment.ListByParticipant)
 			r.Get("/api/participants/{id}/habilidades", ctrls.Skill.ParticipantSkills)

@@ -120,7 +120,7 @@ func main() {
 	auditRepo := repositories.NewAuditRepository(firestoreClient, cipher)
 
 	jwtService := services.NewJWTService()
-	kvSyncService := services.NewKVSyncService(courseRepo)
+	kvSyncService := services.NewKVSyncService(courseRepo, cursoBajaRepo)
 	kvSyncService.SyncCourseStatsAsync()
 
 	courseService := services.NewCourseServiceConBaja(courseRepo, eventProducer, cursoBajaRepo, enrollmentRepo, kvSyncService)
