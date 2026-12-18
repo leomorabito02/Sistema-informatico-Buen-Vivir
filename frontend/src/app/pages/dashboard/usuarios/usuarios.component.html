@@ -1146,6 +1146,7 @@
         >
 
         <app-role-carousel
+          *ngIf="showNewUserModal"
           [roles]="availableNewRoleCards"
           [selectedRole]="newUserForm.role_id"
           ariaLabelledBy="newUserRoleLabel"

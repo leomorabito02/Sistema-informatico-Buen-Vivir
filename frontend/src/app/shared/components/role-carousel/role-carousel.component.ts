@@ -88,16 +88,30 @@ export class RoleCarouselComponent implements OnChanges, OnDestroy {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes["roles"] || changes["selectedRole"]) {
-      this.cancelAnimation();
-      this.dragOffset = 0;
-      this.trackBasePercent = -100;
-      if (this.selectedRole) {
-        this.syncSlideToValue(this.selectedRole);
-      } else if (this.slideIndex >= this.roles.length) {
-        this.slideIndex = 0;
-      }
+    const rolesChange = changes["roles"];
+    const rolesValuesChanged =
+      Boolean(rolesChange) &&
+      this.rolesKey(rolesChange.previousValue) !==
+        this.rolesKey(rolesChange.currentValue);
+    const selectedRoleChanged = Boolean(changes["selectedRole"]);
+
+    if (!rolesValuesChanged && !selectedRoleChanged) {
+      return;
     }
+
+    this.cancelAnimation();
+    this.dragOffset = 0;
+    this.trackBasePercent = -100;
+    if (this.selectedRole) {
+      this.syncSlideToValue(this.selectedRole);
+    } else if (this.slideIndex >= this.roles.length) {
+      this.slideIndex = 0;
+    }
+  }
+
+  private rolesKey(items: RoleCarouselItem[] | undefined): string {
+    if (!Array.isArray(items)) return "";
+    return items.map((item) => item.value).join("|");
   }
 
   ngOnDestroy(): void {
