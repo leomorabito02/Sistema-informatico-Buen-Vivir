@@ -1,11 +1,4 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  ElementRef,
-  OnInit,
-  ViewChild,
-  inject,
-} from "@angular/core";
+import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import {
   FormBuilder,
@@ -26,8 +19,6 @@ import {
   Clock,
   Eye,
   EyeOff,
-  ChevronLeft,
-  ChevronRight,
   Sprout,
   Handshake,
   BookOpen,
@@ -131,6 +122,10 @@ import {
   LegalDocument,
   LegalDocumentKey,
 } from "../../shared/components/legal/legal-documents.data";
+import {
+  RoleCarouselComponent,
+  RoleCarouselItem,
+} from "../../shared/components/role-carousel/role-carousel.component";
 
 @Component({
   selector: "app-register",
@@ -147,6 +142,7 @@ import {
     DropdownModule,
     MessageModule,
     LegalContentComponent,
+    RoleCarouselComponent,
   ],
   templateUrl: "./register.component.html",
   styleUrl: "./register.component.css",
@@ -160,15 +156,10 @@ export class RegisterComponent implements OnInit {
   readonly ClockIcon = Clock;
   readonly EyeIcon = Eye;
   readonly EyeOffIcon = EyeOff;
-  readonly ChevronLeftIcon = ChevronLeft;
-  readonly ChevronRightIcon = ChevronRight;
 
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
-  private readonly cdr = inject(ChangeDetectorRef);
-
-  @ViewChild("roleTrack") roleTrackRef?: ElementRef<HTMLElement>;
 
   registerForm: FormGroup;
   registered = false;
@@ -189,18 +180,7 @@ export class RegisterComponent implements OnInit {
     return LEGAL_DOCUMENTS[this.legalModalType];
   }
 
-  roleSlideIndex = 0;
-  isDraggingRole = false;
-  isAnimatingRole = false;
-  roleDragOffset = 0;
-  roleTrackBasePercent = -100;
-  private rolePointerId: number | null = null;
-  private roleDragStartX = 0;
-  private roleDragStartY = 0;
-  private roleAnimFrameId: number | null = null;
-  private roleAnimTimer: ReturnType<typeof setTimeout> | null = null;
-
-  roles = [
+  roles: RoleCarouselItem[] = [
     {
       label: "Participante",
       value: "participant",
@@ -264,25 +244,6 @@ export class RegisterComponent implements OnInit {
       ],
     },
   ];
-
-  get activeRoleSlide() {
-    return this.roles[this.roleSlideIndex] ?? this.roles[0];
-  }
-
-  get visibleRoleSlides() {
-    const total = this.roles.length;
-    const prevIdx = (this.roleSlideIndex - 1 + total) % total;
-    const nextIdx = (this.roleSlideIndex + 1) % total;
-    return [
-      this.roles[prevIdx],
-      this.roles[this.roleSlideIndex] ?? this.roles[0],
-      this.roles[nextIdx],
-    ];
-  }
-
-  get roleTrackTransform(): string {
-    return `translateX(calc(${this.roleTrackBasePercent}% + ${this.roleDragOffset}px))`;
-  }
 
   constructor() {
     this.registerForm = this.fb.group(
@@ -348,155 +309,12 @@ export class RegisterComponent implements OnInit {
     this.route.queryParams.subscribe((params) => {
       if (params["role"]) {
         this.registerForm.patchValue({ role: params["role"] });
-        this.syncRoleSlideToValue(params["role"]);
       }
     });
   }
 
-  prevRoleSlide(fromOffset = 0): void {
-    this.roleSlideIndex =
-      (this.roleSlideIndex - 1 + this.roles.length) % this.roles.length;
-    this.animateTrackFrom(-200, fromOffset);
-  }
-
-  nextRoleSlide(fromOffset = 0): void {
-    this.roleSlideIndex = (this.roleSlideIndex + 1) % this.roles.length;
-    this.animateTrackFrom(0, fromOffset);
-  }
-
-  goToRoleSlide(index: number): void {
-    if (
-      index < 0 ||
-      index >= this.roles.length ||
-      index === this.roleSlideIndex
-    ) {
-      return;
-    }
-    const directionStart = index > this.roleSlideIndex ? 0 : -200;
-    this.roleSlideIndex = index;
-    this.animateTrackFrom(directionStart, 0);
-  }
-
-  trackByRoleValue(_index: number, slide: { value: string }): string {
-    return slide.value;
-  }
-
-  selectCarouselRole(): void {
-    this.registerForm.controls["role"].setValue(this.activeRoleSlide.value);
-  }
-
-  syncRoleSlideToValue(value: string): void {
-    const idx = this.roles.findIndex((r) => r.value === value);
-    if (idx !== -1) {
-      this.roleSlideIndex = idx;
-    }
-  }
-
-  onRolePointerDown(event: PointerEvent): void {
-    if (event.pointerType === "mouse" && event.button !== 0) {
-      return;
-    }
-    const target = event.target as HTMLElement | null;
-    if (target?.closest("button")) {
-      return;
-    }
-    this.cancelRoleAnimation();
-    this.rolePointerId = event.pointerId;
-    this.roleDragStartX = event.clientX;
-    this.roleDragStartY = event.clientY;
-    this.isDraggingRole = false;
-    this.roleTrackBasePercent = -100;
-    this.roleDragOffset = 0;
-  }
-
-  onRolePointerMove(event: PointerEvent): void {
-    if (this.rolePointerId !== event.pointerId) {
-      return;
-    }
-    const dx = event.clientX - this.roleDragStartX;
-    const dy = event.clientY - this.roleDragStartY;
-
-    if (!this.isDraggingRole) {
-      if (Math.abs(dx) <= 8 || Math.abs(dx) <= Math.abs(dy)) {
-        return;
-      }
-      this.isDraggingRole = true;
-      try {
-        (event.currentTarget as HTMLElement | null)?.setPointerCapture?.(
-          event.pointerId,
-        );
-      } catch {
-        // Ignore capture errors for synthetic pointer events.
-      }
-    }
-
-    const maxDrag = this.roleTrackRef?.nativeElement.clientWidth || 400;
-    this.roleDragOffset = Math.max(-maxDrag, Math.min(maxDrag, dx));
-  }
-
-  onRolePointerEnd(event: PointerEvent): void {
-    if (this.rolePointerId !== event.pointerId) {
-      return;
-    }
-    const offset = this.roleDragOffset;
-    const wasDragging = this.isDraggingRole;
-    this.rolePointerId = null;
-    this.isDraggingRole = false;
-
-    if (!wasDragging) {
-      this.roleDragOffset = 0;
-      return;
-    }
-
-    if (offset <= -40) {
-      this.nextRoleSlide(offset);
-    } else if (offset >= 40) {
-      this.prevRoleSlide(offset);
-    } else {
-      this.animateTrackFrom(-100, offset);
-    }
-  }
-
-  private animateTrackFrom(startPercent: number, startOffsetPx: number): void {
-    this.cancelRoleAnimation();
-    this.isAnimatingRole = false;
-    this.roleTrackBasePercent = startPercent;
-    this.roleDragOffset = startOffsetPx;
-    this.cdr.detectChanges();
-    this.roleTrackRef?.nativeElement.getBoundingClientRect();
-
-    const triggerSlide = () => {
-      this.roleAnimFrameId = null;
-      this.isAnimatingRole = true;
-      this.roleTrackBasePercent = -100;
-      this.roleDragOffset = 0;
-      this.cdr.detectChanges();
-      this.roleAnimTimer = setTimeout(() => {
-        this.isAnimatingRole = false;
-        this.roleAnimTimer = null;
-      }, 320);
-    };
-
-    if (typeof requestAnimationFrame === "function") {
-      this.roleAnimFrameId = requestAnimationFrame(() => triggerSlide());
-    } else {
-      triggerSlide();
-    }
-  }
-
-  private cancelRoleAnimation(): void {
-    if (
-      this.roleAnimFrameId !== null &&
-      typeof cancelAnimationFrame === "function"
-    ) {
-      cancelAnimationFrame(this.roleAnimFrameId);
-      this.roleAnimFrameId = null;
-    }
-    if (this.roleAnimTimer !== null) {
-      clearTimeout(this.roleAnimTimer);
-      this.roleAnimTimer = null;
-    }
-    this.isAnimatingRole = false;
+  onRoleSelected(roleValue: string): void {
+    this.registerForm.controls["role"].setValue(roleValue);
   }
 
   get needsApproval(): boolean {

@@ -11,6 +11,18 @@ const PASSWORD = "Registro-E2e#1";
 
 type Registro = { nombre: string; apellido: string; email: string; userId: string };
 
+const ROLE_LABEL: Record<"participant" | "volunteer" | "company", string> = {
+  participant: "Participante",
+  volunteer: "Voluntario",
+  company: "Empresa",
+};
+
+async function seleccionarRolEnCarrusel(page: Page, rol: "participant" | "volunteer" | "company"): Promise<void> {
+  const activeCard = page.locator('.role-slide-card[aria-hidden="false"]');
+  await activeCard.getByRole("button", { name: `Ver rol ${ROLE_LABEL[rol]}`, exact: true }).click();
+  await activeCard.locator(".role-choose-btn").click();
+}
+
 async function registrarse(page: Page, rol: "volunteer" | "company", emailOverride?: string): Promise<Registro> {
   const id = unico();
   const r: Registro = {
@@ -24,7 +36,7 @@ async function registrarse(page: Page, rol: "volunteer" | "company", emailOverri
   await page.locator('input[formControlName="lastName"]').fill(r.apellido);
   await page.locator('input[formControlName="email"]').fill(r.email);
   await page.locator('input[formControlName="phone"]').fill("3511234567");
-  await page.locator('select[formControlName="role"]').selectOption(rol);
+  await seleccionarRolEnCarrusel(page, rol);
   if (rol === "company") {
     // La empresa se registra con CUIT obligatorio (dígito verificador válido).
     await page.locator("#cuit").fill("30-71234567-1");
@@ -120,7 +132,7 @@ test.describe("HU-01 / HU-12 / HU-38: registro y aprobación", () => {
 
   test("HU-01: un participante no puede registrarse con un email que no sea Gmail", async ({ page }: { page: Page }) => {
     await page.goto("/register");
-    await page.locator('select[formControlName="role"]').selectOption("participant");
+    await seleccionarRolEnCarrusel(page, "participant");
     await page.locator('input[formControlName="firstName"]').fill("E2E");
     await page.locator('input[formControlName="lastName"]').fill("SinGmail");
     await page.locator('input[formControlName="email"]').fill(`e2e.${unico()}@example.com`);

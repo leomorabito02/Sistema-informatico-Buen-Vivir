@@ -641,3 +641,116 @@
   color: #8e0000;
   background-color: #ffebee;
 }
+
+.btn-save:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ── Modal Nuevo Usuario: validaciones, contraseña y carrusel de roles ── */
+.new-user-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.new-user-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.field-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.field-counter {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted, #6b7280);
+  font-variant-numeric: tabular-nums;
+}
+
+.new-user-modal-body input.invalid {
+  border-color: var(--destructive, #c62828);
+}
+
+.input-error {
+  font-size: var(--font-size-xs);
+  color: var(--destructive, #c62828);
+  margin: 0.3rem 0 0;
+}
+
+.input-hint {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted, #6b7280);
+  margin: 0.3rem 0 0;
+}
+
+.password-input-wrapper {
+  position: relative;
+  display: block;
+}
+
+.new-user-password-input {
+  padding-right: 2.5rem;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  padding: 0.25rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted, #6b7280);
+  transition: color var(--duration-base) var(--ease-standard);
+}
+
+.password-toggle-btn:hover {
+  color: var(--text-main, #1d1d1b);
+}
+
+.password-checklist {
+  list-style: none;
+  padding: 0;
+  margin: 0.45rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.password-req {
+  font-size: 0.72rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  background: #f3f4f6;
+  color: #555555;
+  border: 1px solid #e5e7eb;
+}
+
+.password-req.met {
+  background: #e8f5e9;
+  color: #2e7d32;
+  border-color: #c8e6c9;
+}
+
+.password-req.unmet {
+  background: #ffebee;
+  color: #c62828;
+  border-color: #ffcdd2;
+}
+
+@media (max-width: 640px) {
+  .new-user-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
