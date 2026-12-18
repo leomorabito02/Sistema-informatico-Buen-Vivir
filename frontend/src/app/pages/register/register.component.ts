@@ -327,6 +327,33 @@ export class RegisterComponent implements OnInit {
     );
   }
 
+  private getPasswordError(password: AbstractControl): string | null {
+    const passwordRules: [string, string][] = [
+      ["invalidChars", "La contraseña contiene caracteres inválidos."],
+      [
+        "minlength",
+        `La contraseña debe tener al menos ${AUTH_INPUT_LIMITS.registerPasswordMin} caracteres.`,
+      ],
+      [
+        "maxlength",
+        `La contraseña no puede superar los ${AUTH_INPUT_LIMITS.passwordMax} caracteres.`,
+      ],
+      [
+        "missingUpper",
+        "La contraseña debe incluir al menos una letra mayúscula.",
+      ],
+      [
+        "missingLower",
+        "La contraseña debe incluir al menos una letra minúscula.",
+      ],
+      [
+        "missingSpecial",
+        "La contraseña debe incluir al menos un carácter especial (ej: !@#$%^&*).",
+      ],
+    ];
+    return passwordRules.find(([key]) => password.hasError(key))?.[1] ?? null;
+  }
+
   private getFirstFormError(): string {
     const c = this.registerForm.controls;
     const reqFields = [
@@ -336,63 +363,58 @@ export class RegisterComponent implements OnInit {
       c["phone"],
       c["password"],
     ];
-    if (reqFields.some((ctrl) => ctrl.hasError("required"))) {
-      return "Por favor, completá todos los campos obligatorios.";
+    const hasAny = (ctrl: AbstractControl, keys: string[]) =>
+      keys.some((key) => ctrl.hasError(key));
+
+    const rules: [boolean, string][] = [
+      [
+        reqFields.some((ctrl) => ctrl.hasError("required")),
+        "Por favor, completá todos los campos obligatorios.",
+      ],
+      [
+        hasAny(c["firstName"], ["minlength", "maxlength", "personName"]),
+        `El nombre debe tener entre ${AUTH_INPUT_LIMITS.firstNameMin} y ${AUTH_INPUT_LIMITS.firstNameMax} caracteres válidos.`,
+      ],
+      [
+        hasAny(c["lastName"], ["minlength", "maxlength", "personName"]),
+        `El apellido debe tener entre ${AUTH_INPUT_LIMITS.lastNameMin} y ${AUTH_INPUT_LIMITS.lastNameMax} caracteres válidos.`,
+      ],
+      [
+        c["email"].hasError("maxlength"),
+        `El correo electrónico no puede superar los ${AUTH_INPUT_LIMITS.emailMax} caracteres.`,
+      ],
+      [
+        c["email"].hasError("email"),
+        "Por favor, ingresá una dirección de correo electrónico válida.",
+      ],
+      [
+        this.registerForm.hasError("participantGmail"),
+        "Los participantes se registran con una cuenta de Gmail (@gmail.com).",
+      ],
+      [
+        hasAny(c["phone"], ["minlength", "maxlength", "phone"]),
+        `El teléfono debe tener entre ${AUTH_INPUT_LIMITS.phoneMin} y ${AUTH_INPUT_LIMITS.phoneMax} caracteres numéricos válidos.`,
+      ],
+      [
+        this.registerForm.hasError("cuitRequired"),
+        "Las empresas tienen que ingresar su CUIT.",
+      ],
+      [
+        this.registerForm.hasError("cuitInvalid"),
+        "El CUIT no es válido. Revisá los 11 dígitos (ej.: 30-12345678-9).",
+      ],
+    ];
+
+    const fieldError = rules.find(([failed]) => failed)?.[1];
+    if (fieldError) {
+      return fieldError;
     }
-    if (
-      c["firstName"].hasError("minlength") ||
-      c["firstName"].hasError("maxlength") ||
-      c["firstName"].hasError("personName")
-    ) {
-      return `El nombre debe tener entre ${AUTH_INPUT_LIMITS.firstNameMin} y ${AUTH_INPUT_LIMITS.firstNameMax} caracteres válidos.`;
+
+    const passwordError = this.getPasswordError(c["password"]);
+    if (passwordError) {
+      return passwordError;
     }
-    if (
-      c["lastName"].hasError("minlength") ||
-      c["lastName"].hasError("maxlength") ||
-      c["lastName"].hasError("personName")
-    ) {
-      return `El apellido debe tener entre ${AUTH_INPUT_LIMITS.lastNameMin} y ${AUTH_INPUT_LIMITS.lastNameMax} caracteres válidos.`;
-    }
-    if (c["email"].hasError("maxlength")) {
-      return `El correo electrónico no puede superar los ${AUTH_INPUT_LIMITS.emailMax} caracteres.`;
-    }
-    if (c["email"].hasError("email")) {
-      return "Por favor, ingresá una dirección de correo electrónico válida.";
-    }
-    if (this.registerForm.hasError("participantGmail")) {
-      return "Los participantes se registran con una cuenta de Gmail (@gmail.com).";
-    }
-    if (
-      c["phone"].hasError("minlength") ||
-      c["phone"].hasError("maxlength") ||
-      c["phone"].hasError("phone")
-    ) {
-      return `El teléfono debe tener entre ${AUTH_INPUT_LIMITS.phoneMin} y ${AUTH_INPUT_LIMITS.phoneMax} caracteres numéricos válidos.`;
-    }
-    if (this.registerForm.hasError("cuitRequired")) {
-      return "Las empresas tienen que ingresar su CUIT.";
-    }
-    if (this.registerForm.hasError("cuitInvalid")) {
-      return "El CUIT no es válido. Revisá los 11 dígitos (ej.: 30-12345678-9).";
-    }
-    if (c["password"].hasError("invalidChars")) {
-      return "La contraseña contiene caracteres inválidos.";
-    }
-    if (c["password"].hasError("minlength")) {
-      return `La contraseña debe tener al menos ${AUTH_INPUT_LIMITS.registerPasswordMin} caracteres.`;
-    }
-    if (c["password"].hasError("maxlength")) {
-      return `La contraseña no puede superar los ${AUTH_INPUT_LIMITS.passwordMax} caracteres.`;
-    }
-    if (c["password"].hasError("missingUpper")) {
-      return "La contraseña debe incluir al menos una letra mayúscula.";
-    }
-    if (c["password"].hasError("missingLower")) {
-      return "La contraseña debe incluir al menos una letra minúscula.";
-    }
-    if (c["password"].hasError("missingSpecial")) {
-      return "La contraseña debe incluir al menos un carácter especial (ej: !@#$%^&*).";
-    }
+
     if (this.registerForm.hasError("passwordMismatch")) {
       return "Las contraseñas no coinciden.";
     }

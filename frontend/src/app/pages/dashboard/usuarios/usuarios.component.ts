@@ -228,7 +228,9 @@ function validateNewUserEmail(
   return undefined;
 }
 
-function validateNewUserPhone(rawPhone: string | undefined): string | undefined {
+function validateNewUserPhone(
+  rawPhone: string | undefined,
+): string | undefined {
   const phone = String(rawPhone ?? "").trim();
   if (!phone) {
     return "El teléfono es obligatorio.";
