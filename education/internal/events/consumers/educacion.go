@@ -28,6 +28,11 @@ type CacheInvalidator interface {
 	InvalidateCache()
 }
 
+// CourseStatsSyncer triggers an asynchronous refresh of published course counts.
+type CourseStatsSyncer interface {
+	SyncCourseStatsAsync()
+}
+
 // NewUsuarios consume usuarios-eventos (Autenticación). Cuando un
 // participante se da de baja, sus inscripciones activas pasan a "baja"
 // conservando todo el historial (HU-09, HU-16).
@@ -70,11 +75,19 @@ func NewUsuarios(verifier events.Verifier, store events.ProcessedStore, enrollme
 }
 
 // NewContenido consume contenido-eventos (webhooks de Contentful): un
-// cambio publicado o despublicado vence la caché de contenido.
-func NewContenido(verifier events.Verifier, store events.ProcessedStore, cache CacheInvalidator, logger *slog.Logger) *events.Consumer {
+// cambio publicado o despublicado vence la caché de contenido y resincroniza
+// el contador de cursos publicados cuando hay un CourseStatsSyncer configurado.
+func NewContenido(verifier events.Verifier, store events.ProcessedStore, cache CacheInvalidator, logger *slog.Logger, syncer ...CourseStatsSyncer) *events.Consumer {
+	var statsSync CourseStatsSyncer
+	if len(syncer) > 0 {
+		statsSync = syncer[0]
+	}
 	c := events.NewConsumer(ConsumerContenido, verifier, store, logger)
 	invalidate := func(context.Context, events.Envelope) error {
 		cache.InvalidateCache()
+		if statsSync != nil {
+			statsSync.SyncCourseStatsAsync()
+		}
 		return nil
 	}
 	c.Handle(events.ContenidoPublicado, 1, invalidate)

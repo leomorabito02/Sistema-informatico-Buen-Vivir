@@ -1,11 +1,4 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  ElementRef,
-  OnInit,
-  ViewChild,
-  inject,
-} from "@angular/core";
+import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import {
   FormBuilder,
@@ -26,8 +19,6 @@ import {
   Clock,
   Eye,
   EyeOff,
-  ChevronLeft,
-  ChevronRight,
   Sprout,
   Handshake,
   BookOpen,
@@ -131,6 +122,10 @@ import {
   LegalDocument,
   LegalDocumentKey,
 } from "../../shared/components/legal/legal-documents.data";
+import {
+  RoleCarouselComponent,
+  RoleCarouselItem,
+} from "../../shared/components/role-carousel/role-carousel.component";
 
 @Component({
   selector: "app-register",
@@ -147,6 +142,7 @@ import {
     DropdownModule,
     MessageModule,
     LegalContentComponent,
+    RoleCarouselComponent,
   ],
   templateUrl: "./register.component.html",
   styleUrl: "./register.component.css",
@@ -160,15 +156,10 @@ export class RegisterComponent implements OnInit {
   readonly ClockIcon = Clock;
   readonly EyeIcon = Eye;
   readonly EyeOffIcon = EyeOff;
-  readonly ChevronLeftIcon = ChevronLeft;
-  readonly ChevronRightIcon = ChevronRight;
 
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
-  private readonly cdr = inject(ChangeDetectorRef);
-
-  @ViewChild("roleTrack") roleTrackRef?: ElementRef<HTMLElement>;
 
   registerForm: FormGroup;
   registered = false;
@@ -189,18 +180,7 @@ export class RegisterComponent implements OnInit {
     return LEGAL_DOCUMENTS[this.legalModalType];
   }
 
-  roleSlideIndex = 0;
-  isDraggingRole = false;
-  isAnimatingRole = false;
-  roleDragOffset = 0;
-  roleTrackBasePercent = -100;
-  private rolePointerId: number | null = null;
-  private roleDragStartX = 0;
-  private roleDragStartY = 0;
-  private roleAnimFrameId: number | null = null;
-  private roleAnimTimer: ReturnType<typeof setTimeout> | null = null;
-
-  roles = [
+  roles: RoleCarouselItem[] = [
     {
       label: "Participante",
       value: "participant",
@@ -264,25 +244,6 @@ export class RegisterComponent implements OnInit {
       ],
     },
   ];
-
-  get activeRoleSlide() {
-    return this.roles[this.roleSlideIndex] ?? this.roles[0];
-  }
-
-  get visibleRoleSlides() {
-    const total = this.roles.length;
-    const prevIdx = (this.roleSlideIndex - 1 + total) % total;
-    const nextIdx = (this.roleSlideIndex + 1) % total;
-    return [
-      this.roles[prevIdx],
-      this.roles[this.roleSlideIndex] ?? this.roles[0],
-      this.roles[nextIdx],
-    ];
-  }
-
-  get roleTrackTransform(): string {
-    return `translateX(calc(${this.roleTrackBasePercent}% + ${this.roleDragOffset}px))`;
-  }
 
   constructor() {
     this.registerForm = this.fb.group(
@@ -348,155 +309,12 @@ export class RegisterComponent implements OnInit {
     this.route.queryParams.subscribe((params) => {
       if (params["role"]) {
         this.registerForm.patchValue({ role: params["role"] });
-        this.syncRoleSlideToValue(params["role"]);
       }
     });
   }
 
-  prevRoleSlide(fromOffset = 0): void {
-    this.roleSlideIndex =
-      (this.roleSlideIndex - 1 + this.roles.length) % this.roles.length;
-    this.animateTrackFrom(-200, fromOffset);
-  }
-
-  nextRoleSlide(fromOffset = 0): void {
-    this.roleSlideIndex = (this.roleSlideIndex + 1) % this.roles.length;
-    this.animateTrackFrom(0, fromOffset);
-  }
-
-  goToRoleSlide(index: number): void {
-    if (
-      index < 0 ||
-      index >= this.roles.length ||
-      index === this.roleSlideIndex
-    ) {
-      return;
-    }
-    const directionStart = index > this.roleSlideIndex ? 0 : -200;
-    this.roleSlideIndex = index;
-    this.animateTrackFrom(directionStart, 0);
-  }
-
-  trackByRoleValue(_index: number, slide: { value: string }): string {
-    return slide.value;
-  }
-
-  selectCarouselRole(): void {
-    this.registerForm.controls["role"].setValue(this.activeRoleSlide.value);
-  }
-
-  syncRoleSlideToValue(value: string): void {
-    const idx = this.roles.findIndex((r) => r.value === value);
-    if (idx !== -1) {
-      this.roleSlideIndex = idx;
-    }
-  }
-
-  onRolePointerDown(event: PointerEvent): void {
-    if (event.pointerType === "mouse" && event.button !== 0) {
-      return;
-    }
-    const target = event.target as HTMLElement | null;
-    if (target?.closest("button")) {
-      return;
-    }
-    this.cancelRoleAnimation();
-    this.rolePointerId = event.pointerId;
-    this.roleDragStartX = event.clientX;
-    this.roleDragStartY = event.clientY;
-    this.isDraggingRole = false;
-    this.roleTrackBasePercent = -100;
-    this.roleDragOffset = 0;
-  }
-
-  onRolePointerMove(event: PointerEvent): void {
-    if (this.rolePointerId !== event.pointerId) {
-      return;
-    }
-    const dx = event.clientX - this.roleDragStartX;
-    const dy = event.clientY - this.roleDragStartY;
-
-    if (!this.isDraggingRole) {
-      if (Math.abs(dx) <= 8 || Math.abs(dx) <= Math.abs(dy)) {
-        return;
-      }
-      this.isDraggingRole = true;
-      try {
-        (event.currentTarget as HTMLElement | null)?.setPointerCapture?.(
-          event.pointerId,
-        );
-      } catch {
-        // Ignore capture errors for synthetic pointer events.
-      }
-    }
-
-    const maxDrag = this.roleTrackRef?.nativeElement.clientWidth || 400;
-    this.roleDragOffset = Math.max(-maxDrag, Math.min(maxDrag, dx));
-  }
-
-  onRolePointerEnd(event: PointerEvent): void {
-    if (this.rolePointerId !== event.pointerId) {
-      return;
-    }
-    const offset = this.roleDragOffset;
-    const wasDragging = this.isDraggingRole;
-    this.rolePointerId = null;
-    this.isDraggingRole = false;
-
-    if (!wasDragging) {
-      this.roleDragOffset = 0;
-      return;
-    }
-
-    if (offset <= -40) {
-      this.nextRoleSlide(offset);
-    } else if (offset >= 40) {
-      this.prevRoleSlide(offset);
-    } else {
-      this.animateTrackFrom(-100, offset);
-    }
-  }
-
-  private animateTrackFrom(startPercent: number, startOffsetPx: number): void {
-    this.cancelRoleAnimation();
-    this.isAnimatingRole = false;
-    this.roleTrackBasePercent = startPercent;
-    this.roleDragOffset = startOffsetPx;
-    this.cdr.detectChanges();
-    this.roleTrackRef?.nativeElement.getBoundingClientRect();
-
-    const triggerSlide = () => {
-      this.roleAnimFrameId = null;
-      this.isAnimatingRole = true;
-      this.roleTrackBasePercent = -100;
-      this.roleDragOffset = 0;
-      this.cdr.detectChanges();
-      this.roleAnimTimer = setTimeout(() => {
-        this.isAnimatingRole = false;
-        this.roleAnimTimer = null;
-      }, 320);
-    };
-
-    if (typeof requestAnimationFrame === "function") {
-      this.roleAnimFrameId = requestAnimationFrame(() => triggerSlide());
-    } else {
-      triggerSlide();
-    }
-  }
-
-  private cancelRoleAnimation(): void {
-    if (
-      this.roleAnimFrameId !== null &&
-      typeof cancelAnimationFrame === "function"
-    ) {
-      cancelAnimationFrame(this.roleAnimFrameId);
-      this.roleAnimFrameId = null;
-    }
-    if (this.roleAnimTimer !== null) {
-      clearTimeout(this.roleAnimTimer);
-      this.roleAnimTimer = null;
-    }
-    this.isAnimatingRole = false;
+  onRoleSelected(roleValue: string): void {
+    this.registerForm.controls["role"].setValue(roleValue);
   }
 
   get needsApproval(): boolean {
@@ -509,6 +327,33 @@ export class RegisterComponent implements OnInit {
     );
   }
 
+  private getPasswordError(password: AbstractControl): string | null {
+    const passwordRules: [string, string][] = [
+      ["invalidChars", "La contraseña contiene caracteres inválidos."],
+      [
+        "minlength",
+        `La contraseña debe tener al menos ${AUTH_INPUT_LIMITS.registerPasswordMin} caracteres.`,
+      ],
+      [
+        "maxlength",
+        `La contraseña no puede superar los ${AUTH_INPUT_LIMITS.passwordMax} caracteres.`,
+      ],
+      [
+        "missingUpper",
+        "La contraseña debe incluir al menos una letra mayúscula.",
+      ],
+      [
+        "missingLower",
+        "La contraseña debe incluir al menos una letra minúscula.",
+      ],
+      [
+        "missingSpecial",
+        "La contraseña debe incluir al menos un carácter especial (ej: !@#$%^&*).",
+      ],
+    ];
+    return passwordRules.find(([key]) => password.hasError(key))?.[1] ?? null;
+  }
+
   private getFirstFormError(): string {
     const c = this.registerForm.controls;
     const reqFields = [
@@ -518,63 +363,58 @@ export class RegisterComponent implements OnInit {
       c["phone"],
       c["password"],
     ];
-    if (reqFields.some((ctrl) => ctrl.hasError("required"))) {
-      return "Por favor, completá todos los campos obligatorios.";
+    const hasAny = (ctrl: AbstractControl, keys: string[]) =>
+      keys.some((key) => ctrl.hasError(key));
+
+    const rules: [boolean, string][] = [
+      [
+        reqFields.some((ctrl) => ctrl.hasError("required")),
+        "Por favor, completá todos los campos obligatorios.",
+      ],
+      [
+        hasAny(c["firstName"], ["minlength", "maxlength", "personName"]),
+        `El nombre debe tener entre ${AUTH_INPUT_LIMITS.firstNameMin} y ${AUTH_INPUT_LIMITS.firstNameMax} caracteres válidos.`,
+      ],
+      [
+        hasAny(c["lastName"], ["minlength", "maxlength", "personName"]),
+        `El apellido debe tener entre ${AUTH_INPUT_LIMITS.lastNameMin} y ${AUTH_INPUT_LIMITS.lastNameMax} caracteres válidos.`,
+      ],
+      [
+        c["email"].hasError("maxlength"),
+        `El correo electrónico no puede superar los ${AUTH_INPUT_LIMITS.emailMax} caracteres.`,
+      ],
+      [
+        c["email"].hasError("email"),
+        "Por favor, ingresá una dirección de correo electrónico válida.",
+      ],
+      [
+        this.registerForm.hasError("participantGmail"),
+        "Los participantes se registran con una cuenta de Gmail (@gmail.com).",
+      ],
+      [
+        hasAny(c["phone"], ["minlength", "maxlength", "phone"]),
+        `El teléfono debe tener entre ${AUTH_INPUT_LIMITS.phoneMin} y ${AUTH_INPUT_LIMITS.phoneMax} caracteres numéricos válidos.`,
+      ],
+      [
+        this.registerForm.hasError("cuitRequired"),
+        "Las empresas tienen que ingresar su CUIT.",
+      ],
+      [
+        this.registerForm.hasError("cuitInvalid"),
+        "El CUIT no es válido. Revisá los 11 dígitos (ej.: 30-12345678-9).",
+      ],
+    ];
+
+    const fieldError = rules.find(([failed]) => failed)?.[1];
+    if (fieldError) {
+      return fieldError;
     }
-    if (
-      c["firstName"].hasError("minlength") ||
-      c["firstName"].hasError("maxlength") ||
-      c["firstName"].hasError("personName")
-    ) {
-      return `El nombre debe tener entre ${AUTH_INPUT_LIMITS.firstNameMin} y ${AUTH_INPUT_LIMITS.firstNameMax} caracteres válidos.`;
+
+    const passwordError = this.getPasswordError(c["password"]);
+    if (passwordError) {
+      return passwordError;
     }
-    if (
-      c["lastName"].hasError("minlength") ||
-      c["lastName"].hasError("maxlength") ||
-      c["lastName"].hasError("personName")
-    ) {
-      return `El apellido debe tener entre ${AUTH_INPUT_LIMITS.lastNameMin} y ${AUTH_INPUT_LIMITS.lastNameMax} caracteres válidos.`;
-    }
-    if (c["email"].hasError("maxlength")) {
-      return `El correo electrónico no puede superar los ${AUTH_INPUT_LIMITS.emailMax} caracteres.`;
-    }
-    if (c["email"].hasError("email")) {
-      return "Por favor, ingresá una dirección de correo electrónico válida.";
-    }
-    if (this.registerForm.hasError("participantGmail")) {
-      return "Los participantes se registran con una cuenta de Gmail (@gmail.com).";
-    }
-    if (
-      c["phone"].hasError("minlength") ||
-      c["phone"].hasError("maxlength") ||
-      c["phone"].hasError("phone")
-    ) {
-      return `El teléfono debe tener entre ${AUTH_INPUT_LIMITS.phoneMin} y ${AUTH_INPUT_LIMITS.phoneMax} caracteres numéricos válidos.`;
-    }
-    if (this.registerForm.hasError("cuitRequired")) {
-      return "Las empresas tienen que ingresar su CUIT.";
-    }
-    if (this.registerForm.hasError("cuitInvalid")) {
-      return "El CUIT no es válido. Revisá los 11 dígitos (ej.: 30-12345678-9).";
-    }
-    if (c["password"].hasError("invalidChars")) {
-      return "La contraseña contiene caracteres inválidos.";
-    }
-    if (c["password"].hasError("minlength")) {
-      return `La contraseña debe tener al menos ${AUTH_INPUT_LIMITS.registerPasswordMin} caracteres.`;
-    }
-    if (c["password"].hasError("maxlength")) {
-      return `La contraseña no puede superar los ${AUTH_INPUT_LIMITS.passwordMax} caracteres.`;
-    }
-    if (c["password"].hasError("missingUpper")) {
-      return "La contraseña debe incluir al menos una letra mayúscula.";
-    }
-    if (c["password"].hasError("missingLower")) {
-      return "La contraseña debe incluir al menos una letra minúscula.";
-    }
-    if (c["password"].hasError("missingSpecial")) {
-      return "La contraseña debe incluir al menos un carácter especial (ej: !@#$%^&*).";
-    }
+
     if (this.registerForm.hasError("passwordMismatch")) {
       return "Las contraseñas no coinciden.";
     }

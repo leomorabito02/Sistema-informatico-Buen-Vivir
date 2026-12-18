@@ -10,7 +10,9 @@ import { ConfirmationService, MessageService } from "primeng/api";
 import {
   DashboardUser,
   UsuariosComponent,
+  evaluatePasswordRequirements,
   validateNewParticipant,
+  validateNewUserForm,
 } from "./usuarios.component";
 import { AuthService } from "../../../services/auth.service";
 import { UsersService } from "../../../services/users.service";
@@ -405,10 +407,10 @@ describe("UsuariosComponent", () => {
 
     // HU-07 y HU-01: participante sin Gmail, DNI ni dirección no se crea.
     component.newUserForm = {
-      first_name: "N",
-      last_name: "U",
+      first_name: "Ana",
+      last_name: "Paz",
       email: "n@u.com",
-      phone: "1",
+      phone: "3511234567",
       password: "Clave123!",
       role_id: "role_participant",
     };
@@ -426,7 +428,10 @@ describe("UsuariosComponent", () => {
 
     expect(usersService.createUser).toHaveBeenCalledWith(
       jasmine.objectContaining({
+        first_name: "Ana",
+        last_name: "Paz",
         email: "n@gmail.com",
+        phone: "3511234567",
         role_id: "role_participant",
         dni: "30111222",
         address: "San Martín 100",
@@ -449,8 +454,11 @@ describe("UsuariosComponent", () => {
       throwError(() => new Error("ya existe una cuenta")),
     );
     component.newUserForm = {
+      first_name: "Ana",
+      last_name: "Paz",
       email: "n@u.com",
-      password: "x",
+      phone: "3511234567",
+      password: "Clave123!",
       role_id: "role_admin",
     };
 
@@ -460,6 +468,83 @@ describe("UsuariosComponent", () => {
       jasmine.objectContaining({
         severity: "error",
         detail: "ya existe una cuenta",
+      }),
+    );
+  });
+
+  it("toggles new-user password visibility and resets state when reopening modal", () => {
+    // Arrange
+    setup(admin, []);
+    component.openNewUserModal();
+    expect(component.showNewUserPassword).toBeFalse();
+
+    // Act
+    component.toggleNewUserPasswordVisibility();
+
+    // Assert
+    expect(component.showNewUserPassword).toBeTrue();
+
+    // Act
+    component.openNewUserModal();
+
+    // Assert
+    expect(component.showNewUserPassword).toBeFalse();
+  });
+
+  it("uses the role carousel including Responsable for admins and only Participante for volunteers", () => {
+    // Arrange
+    setup(admin, []);
+    component.openNewUserModal();
+
+    // Assert
+    const adminCard = component.availableNewRoleCards.find(
+      (r) => r.value === "role_admin",
+    );
+    expect(adminCard?.label).toBe("Responsable");
+    expect(component.newUserForm.role_id).toBe("role_participant");
+
+    // Act - select Responsable via carousel output handler
+    component.onNewUserRoleSelected("role_admin");
+
+    // Assert
+    expect(component.newUserForm.role_id).toBe("role_admin");
+    expect(component.newUserTouched.role_id).toBeTrue();
+
+    // Act - volunteer only sees Participante card
+    component.isVolunteerOnly = true;
+    component.openNewUserModal();
+
+    // Assert
+    expect(component.availableNewRoleCards.map((r) => r.value)).toEqual([
+      "role_participant",
+    ]);
+    expect(component.newUserForm.role_id).toBe("role_participant");
+  });
+
+  it("blocks user creation when password, phone, or name constraints fail", () => {
+    // Arrange
+    setup(admin, []);
+    const toasts = spyToasts();
+    component.openNewUserModal();
+    component.newUserForm = {
+      first_name: "A",
+      last_name: "Paz",
+      email: "admin@empresa.com",
+      phone: "abc123",
+      password: "weak",
+      role_id: "role_admin",
+    };
+
+    // Act
+    component.createUser();
+
+    // Assert
+    expect(usersService.createUser).not.toHaveBeenCalled();
+    expect(component.isNewUserFormValid).toBeFalse();
+    expect(toasts).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        severity: "warn",
+        summary: "Revisá los datos del usuario",
       }),
     );
   });
@@ -891,6 +976,61 @@ describe("validateNewParticipant (HU-07, HU-01)", () => {
     expect(validateNewParticipant({ ...ok, address: "" })).toContain(
       "dirección",
     );
+  });
+});
+
+describe("validateNewUserForm & evaluatePasswordRequirements", () => {
+  const validBase = {
+    first_name: "Ana",
+    last_name: "Paz",
+    email: "ana@empresa.com",
+    phone: "+54 9 351 123-4567",
+    password: "Password1!",
+    role_id: "role_admin",
+  };
+
+  it("accepts a valid non-participant user form", () => {
+    // Arrange & Act
+    const errors = validateNewUserForm(validBase, ["role_admin"]);
+
+    // Assert
+    expect(errors).toEqual({});
+  });
+
+  it("rejects invalid name lengths, phone characters, and password complexity", () => {
+    // Arrange & Act
+    const errors = validateNewUserForm({
+      ...validBase,
+      first_name: "A".repeat(51),
+      last_name: "123",
+      phone: "tel-abc",
+      password: "password123",
+    });
+
+    // Assert
+    expect(errors.first_name).toContain("50");
+    expect(errors.last_name).toBeDefined();
+    expect(errors.phone).toContain("teléfono válido");
+    expect(errors.password).toContain("mayúscula");
+  });
+
+  it("evaluates all password checklist flags accurately", () => {
+    // Arrange & Act
+    const weak = evaluatePasswordRequirements("abc");
+    const strong = evaluatePasswordRequirements("ClaveSegura1!");
+
+    // Assert
+    expect(weak.minLength).toBeFalse();
+    expect(weak.hasUpper).toBeFalse();
+    expect(weak.hasLower).toBeTrue();
+    expect(weak.hasSpecial).toBeFalse();
+
+    expect(strong.minLength).toBeTrue();
+    expect(strong.maxLength).toBeTrue();
+    expect(strong.hasUpper).toBeTrue();
+    expect(strong.hasLower).toBeTrue();
+    expect(strong.hasSpecial).toBeTrue();
+    expect(strong.noNullByte).toBeTrue();
   });
 });
 
