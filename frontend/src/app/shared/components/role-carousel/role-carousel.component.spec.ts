@@ -156,4 +156,25 @@ describe("RoleCarouselComponent", () => {
     expect(navButtons).toHaveSize(0);
     expect(dots).toHaveSize(0);
   });
+
+  it("preserves current slide when roles input receives a new reference with identical role values", () => {
+    // Arrange
+    component.nextSlide();
+    expect(component.activeSlide?.value).toBe("volunteer");
+    const clonedRoles = [...SAMPLE_ROLES];
+
+    // Act
+    component.roles = clonedRoles;
+    component.ngOnChanges({
+      roles: {
+        currentValue: clonedRoles,
+        previousValue: SAMPLE_ROLES,
+        firstChange: false,
+        isFirstChange: () => false,
+      },
+    });
+
+    // Assert
+    expect(component.activeSlide?.value).toBe("volunteer");
+  });
 });

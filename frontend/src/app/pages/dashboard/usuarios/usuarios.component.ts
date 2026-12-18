@@ -457,6 +457,7 @@ export class UsuariosComponent implements OnInit {
     address: "",
   };
   availableNewRoles: string[] = [];
+  availableNewRoleCards: NewUserRoleCard[] = [];
   /** approval_status con el que se abrió la edición (para saber si cambió). */
   originalApprovalStatus = "";
 
@@ -637,15 +638,6 @@ export class UsuariosComponent implements OnInit {
     });
   }
 
-  get availableNewRoleCards(): NewUserRoleCard[] {
-    if (this.availableNewRoles.length === 0) {
-      return [];
-    }
-    return NEW_USER_ROLE_CARDS.filter((card) =>
-      this.availableNewRoles.includes(card.value),
-    );
-  }
-
   get newUserErrors(): NewUserValidationErrors {
     return validateNewUserForm(this.newUserForm, this.availableNewRoles);
   }
@@ -697,6 +689,10 @@ export class UsuariosComponent implements OnInit {
         "role_admin",
       ];
     }
+
+    this.availableNewRoleCards = NEW_USER_ROLE_CARDS.filter((card) =>
+      this.availableNewRoles.includes(card.value),
+    );
 
     this.newUserForm = {
       first_name: "",

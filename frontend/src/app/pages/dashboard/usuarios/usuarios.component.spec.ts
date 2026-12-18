@@ -502,6 +502,9 @@ describe("UsuariosComponent", () => {
     );
     expect(adminCard?.label).toBe("Responsable");
     expect(component.newUserForm.role_id).toBe("role_participant");
+    expect(component.availableNewRoleCards).toBe(
+      component.availableNewRoleCards,
+    );
 
     // Act - select Responsable via carousel output handler
     component.onNewUserRoleSelected("role_admin");
