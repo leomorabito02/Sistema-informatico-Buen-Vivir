@@ -1,0 +1,114 @@
+<div
+  class="role-carousel"
+  [attr.aria-labelledby]="ariaLabelledBy || null"
+  [attr.aria-label]="ariaLabel"
+>
+  <div class="role-carousel-header">
+    <span class="role-carousel-kicker"
+      >¿Qué hace cada rol? ({{ slideIndex + 1 }}/{{ roles.length }})</span
+    >
+    <div class="role-carousel-nav" *ngIf="roles.length > 1">
+      <button
+        type="button"
+        class="role-nav-btn"
+        aria-label="Rol anterior"
+        (click)="prevSlide()"
+      >
+        <lucide-angular
+          [img]="ChevronLeftIcon"
+          [size]="16"
+          class="role-nav-icon"
+        ></lucide-angular>
+      </button>
+      <button
+        type="button"
+        class="role-nav-btn"
+        aria-label="Siguiente rol"
+        (click)="nextSlide()"
+      >
+        <lucide-angular
+          [img]="ChevronRightIcon"
+          [size]="16"
+          class="role-nav-icon"
+        ></lucide-angular>
+      </button>
+    </div>
+  </div>
+
+  <div class="role-carousel-viewport">
+    <div
+      #roleTrack
+      class="role-carousel-track"
+      [class.is-single]="roles.length <= 1"
+      [class.is-dragging]="isDragging"
+      [class.is-animating]="isAnimating"
+      [style.transform]="trackTransform"
+      (pointerdown)="onPointerDown($event)"
+      (pointermove)="onPointerMove($event)"
+      (pointerup)="onPointerEnd($event)"
+      (pointercancel)="onPointerEnd($event)"
+    >
+      <div
+        *ngFor="
+          let slide of visibleSlides;
+          let idx = index;
+          trackBy: trackByRoleValue
+        "
+        class="role-slide-card"
+        [attr.aria-hidden]="roles.length > 1 ? idx !== 1 : false"
+      >
+        <div class="role-slide-top">
+          <div class="role-slide-title-row">
+            <span class="role-slide-icon">
+              <lucide-angular
+                [img]="slide.icon"
+                class="role-icon-svg"
+              ></lucide-angular>
+            </span>
+            <div>
+              <h3 class="role-slide-title">{{ slide.label }}</h3>
+              <p class="role-slide-summary">{{ slide.summary }}</p>
+            </div>
+          </div>
+          <span class="role-slide-badge">{{ slide.badge }}</span>
+        </div>
+
+        <ul class="role-slide-list">
+          <li *ngFor="let item of slide.capabilities">{{ item }}</li>
+        </ul>
+
+        <div class="role-slide-footer">
+          <div
+            class="role-dots"
+            role="tablist"
+            aria-label="Roles"
+            *ngIf="roles.length > 1"
+          >
+            <button
+              *ngFor="let r of roles; let i = index"
+              type="button"
+              class="role-dot"
+              [class.active]="i === slideIndex"
+              [attr.tabindex]="idx === 1 ? 0 : -1"
+              [attr.aria-label]="'Ver rol ' + r.label"
+              (click)="goToSlide(i)"
+            ></button>
+          </div>
+          <button
+            type="button"
+            class="role-choose-btn"
+            [attr.tabindex]="roles.length <= 1 || idx === 1 ? 0 : -1"
+            [class.selected]="selectedRole === slide.value"
+            (click)="selectCurrentRole()"
+          >
+            {{
+              selectedRole === slide.value
+                ? "Rol seleccionado"
+                : "Elegir este rol"
+            }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

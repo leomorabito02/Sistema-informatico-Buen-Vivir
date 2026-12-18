@@ -69,6 +69,15 @@ func (t *TeacherNames) FillOne(ctx context.Context, course *models.Course) {
 	course.ResponsibleTeacherName = lista[0].ResponsibleTeacherName
 }
 
+// Names devuelve user_id -> nombre de los usuarios pedidos (los que auth
+// no conoce no aparecen). Lo usan también los comentarios de entregas.
+func (t *TeacherNames) Names(ctx context.Context, userIDs []string) map[string]string {
+	if t == nil || t.source == nil || len(userIDs) == 0 {
+		return map[string]string{}
+	}
+	return t.resolver(ctx, userIDs)
+}
+
 func (t *TeacherNames) resolver(ctx context.Context, ids []string) map[string]string {
 	out := map[string]string{}
 	var faltan []string

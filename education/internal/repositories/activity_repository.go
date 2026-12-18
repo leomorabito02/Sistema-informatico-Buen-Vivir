@@ -183,6 +183,18 @@ func (r *activityRepository) Delete(ctx context.Context, id string) error {
 				return err
 			}
 			related = append(related, docs...)
+			if col != submissionsCollection {
+				continue
+			}
+			// Firestore no borra las subcolecciones con el documento: los
+			// comentarios de cada entrega se borran a mano.
+			for _, d := range docs {
+				comments, err := tx.Documents(d.Ref.Collection(submissionCommentsSubcollection)).GetAll()
+				if err != nil {
+					return err
+				}
+				related = append(related, comments...)
+			}
 		}
 
 		for _, d := range related {

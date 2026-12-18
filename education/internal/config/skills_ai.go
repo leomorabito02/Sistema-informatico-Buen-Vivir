@@ -10,8 +10,8 @@ import (
 // Valores por defecto de la sugerencia de habilidades con IA. Se pueden
 // cambiar por variable de entorno sin tocar código (ver docs/ia-habilidades.md).
 const (
-	defaultVertexLocation   = "us-central1"
-	defaultGeminiModel      = "gemini-2.5-flash"
+	defaultVertexLocation   = "global"
+	defaultGeminiModel      = "gemini-3.1-flash-lite"
 	defaultOpenAIModel      = "gpt-4o-mini"
 	defaultSkillsAITimeout  = 20 * time.Second
 	defaultSkillsAIRetries  = 1

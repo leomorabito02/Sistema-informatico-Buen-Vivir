@@ -113,3 +113,21 @@ func TestResolveFrontendURL(t *testing.T) {
 		assert.Equal(t, "https://ceibuenvivir.org", got)
 	})
 }
+
+func TestNormalizeCUIT(t *testing.T) {
+	validos := map[string]string{
+		"30-71234567-1": "30-71234567-1",
+		"30712345671":   "30-71234567-1",
+		"30 71234567 1": "30-71234567-1",
+		"20-12345678-6": "20-12345678-6",
+	}
+	for in, want := range validos {
+		got, ok := utils.NormalizeCUIT(in)
+		assert.True(t, ok, in)
+		assert.Equal(t, want, got)
+	}
+	for _, in := range []string{"", "123", "30-71234567-2", "30-7123456A-1", "307123456712"} {
+		_, ok := utils.NormalizeCUIT(in)
+		assert.False(t, ok, in)
+	}
+}

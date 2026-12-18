@@ -65,6 +65,10 @@ func RegisterRoutes(
 		//    y SubmissionController.DownloadFile decide por rol (admin/
 		//    voluntario: todo; docente: sus cursos; participante: lo suyo).
 		r.Get("/api/entregas/{entregaId}/archivos/{indice}", ctrls.Submission.DownloadFile)
+		// -- comentarios de una entrega: leen los que ven la entrega; comentan
+		//    el docente del curso, admin y voluntario (lo decide el controller).
+		r.Get("/api/entregas/{entregaId}/comentarios", ctrls.Submission.ListComments)
+		r.Post("/api/entregas/{entregaId}/comentarios", ctrls.Submission.CreateComment)
 
 		// -- escritura: exclusiva de role_admin --
 		// Cada verbo se registra suelto: r.Route haría un Mount de chi que tapa el GET del
@@ -170,6 +174,7 @@ func RegisterRoutes(
 
 			r.Get("/api/asistencia-general", ctrls.GeneralAttendance.List)
 			r.Post("/api/asistencia-general", ctrls.GeneralAttendance.Register)
+			r.Get("/api/asistencia-general/reporte", ctrls.GeneralAttendance.Report)
 
 			r.Get("/api/participants/{id}/inscripciones", ctrls.Enrollment.ListByParticipant)
 			r.Get("/api/participants/{id}/habilidades", ctrls.Skill.ParticipantSkills)

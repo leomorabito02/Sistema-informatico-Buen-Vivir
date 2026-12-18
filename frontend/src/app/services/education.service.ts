@@ -26,6 +26,7 @@ import {
   FiltroAuditoria,
   GeneralAttendance,
   GeneralAttendanceInput,
+  GeneralAttendanceReportRow,
   HistorialCurso,
   Material,
   MaterialInput,
@@ -34,6 +35,7 @@ import {
   ParticipanteResumen,
   RegistroAuditoria,
   Submission,
+  SubmissionComment,
   SubmissionStatusRow,
   TrainingArea,
   TrainingAreaInput,
@@ -668,6 +670,30 @@ export class EducationService {
       .pipe(catchError(this.handleError));
   }
 
+  /** Comentarios de una entrega, del más viejo al más nuevo. */
+  listSubmissionComments(entregaId: string): Observable<SubmissionComment[]> {
+    return this.http
+      .get<SubmissionComment[]>(
+        `${this.base}/api/entregas/${entregaId}/comentarios`,
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Comenta una entrega (docente del curso, admin o voluntario). */
+  createSubmissionComment(
+    entregaId: string,
+    texto: string,
+  ): Observable<SubmissionComment> {
+    return this.http
+      .post<SubmissionComment>(
+        `${this.base}/api/entregas/${entregaId}/comentarios`,
+        { texto },
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
   /**
    * Asistencia general del centro para una fecha (`YYYY-MM-DD`): todos
    * los participantes aprobados + su registro de ese día, si existe.
@@ -678,6 +704,19 @@ export class EducationService {
         withCredentials: true,
         params: { fecha },
       })
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Registros de asistencia general entre dos fechas (YYYY-MM-DD, incluidas), para el reporte. */
+  getGeneralAttendanceReport(
+    desde: string,
+    hasta: string,
+  ): Observable<GeneralAttendanceReportRow[]> {
+    return this.http
+      .get<GeneralAttendanceReportRow[]>(
+        `${this.base}/api/asistencia-general/reporte`,
+        { withCredentials: true, params: { desde, hasta } },
+      )
       .pipe(catchError(this.handleError));
   }
 

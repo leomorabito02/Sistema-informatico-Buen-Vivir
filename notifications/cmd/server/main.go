@@ -88,6 +88,7 @@ func main() {
 	registry.Register(&rules.CursoEliminadoRule{})
 	registry.Register(&rules.CursoCreadoRule{})
 	registry.Register(&rules.ActividadRecordatorioRule{})
+	registry.Register(&rules.EntregaComentadaRule{})
 	registry.Register(&rules.FichaCreadaRule{})
 	registry.Register(&rules.FichaActualizadaRule{})
 	registry.Register(&rules.HitoRegistradoRule{})

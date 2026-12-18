@@ -16,12 +16,23 @@ type KVSyncService interface {
 	SyncCourseStatsAsync()
 }
 
-type kvSyncService struct {
-	courseRepo repositories.CourseRepository
+type publishedCourseIDLister interface {
+	ListPublishedIDs(ctx context.Context) ([]string, error)
 }
 
-func NewKVSyncService(courseRepo repositories.CourseRepository) KVSyncService {
-	return &kvSyncService{courseRepo: courseRepo}
+type kvSyncService struct {
+	courseRepo repositories.CourseRepository
+	bajas      repositories.CursoBajaRepository
+}
+
+// NewKVSyncService creates a KVSyncService that publishes active course counts
+// to the Cloudflare Worker, optionally excluding soft-deleted courses.
+func NewKVSyncService(courseRepo repositories.CourseRepository, bajas ...repositories.CursoBajaRepository) KVSyncService {
+	var bajasRepo repositories.CursoBajaRepository
+	if len(bajas) > 0 {
+		bajasRepo = bajas[0]
+	}
+	return &kvSyncService{courseRepo: courseRepo, bajas: bajasRepo}
 }
 
 type CourseImpactUpdatePayload struct {
@@ -41,18 +52,59 @@ func (s *kvSyncService) SyncCourseStatsAsync() {
 	go s.performSync(workerURL, syncToken)
 }
 
+func (s *kvSyncService) publishedCourseIDs(ctx context.Context) ([]string, error) {
+	if lister, ok := s.courseRepo.(publishedCourseIDLister); ok {
+		return lister.ListPublishedIDs(ctx)
+	}
+
+	courses, err := s.courseRepo.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	ids := make([]string, 0, len(courses))
+	for _, course := range courses {
+		ids = append(ids, course.ID)
+	}
+	return ids, nil
+}
+
+func (s *kvSyncService) countActivePublishedCourses(ctx context.Context) (int, error) {
+	ids, err := s.publishedCourseIDs(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	if s.bajas == nil {
+		return len(ids), nil
+	}
+
+	bajas, err := s.bajas.IDs(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	activeCount := 0
+	for _, id := range ids {
+		if !bajas[id] {
+			activeCount++
+		}
+	}
+	return activeCount, nil
+}
+
 func (s *kvSyncService) performSync(workerURL, syncToken string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	courses, err := s.courseRepo.List(ctx)
+	activeCourses, err := s.countActivePublishedCourses(ctx)
 	if err != nil {
-		log.Printf("[Education KVSyncService] Error listing courses for sync: %v", err)
+		log.Printf("[Education KVSyncService] Error counting active courses for sync: %v", err)
 		return
 	}
 
 	payload := CourseImpactUpdatePayload{
-		Courses: len(courses),
+		Courses: activeCourses,
 	}
 
 	jsonBody, err := json.Marshal(payload)

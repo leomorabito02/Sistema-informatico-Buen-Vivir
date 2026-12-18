@@ -65,6 +65,11 @@ describe("SkillsService", () => {
     http.expectOne(`${base()}/api/participante/habilidades`).flush([]);
   });
 
+  it("trae las habilidades de otro participante por su id", () => {
+    service.participantSkills("part-1").subscribe();
+    http.expectOne(`${base()}/api/participants/part-1/habilidades`).flush([]);
+  });
+
   it("si ninguna IA responde, muestra el mensaje para cargar a mano", () => {
     let message = "";
     service

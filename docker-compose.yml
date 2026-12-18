@@ -1,3 +1,9 @@
+# Los puertos que el sistema asigna a las conexiones salientes terminan en
+# 49999, así nunca ocupan los puertos gRPC (50051-50056) antes de que el
+# servicio los abra.
+x-puertos-grpc: &puertos-grpc
+  net.ipv4.ip_local_port_range: "32768 49999"
+
 # Variables comunes de los servicios del perfil e2e (ver el bloque
 # "PERFIL E2E" al final). Valores de prueba: no sirven fuera de e2e.
 x-e2e-entorno: &e2e-entorno
@@ -72,6 +78,7 @@ services:
     tmpfs:
       - /tmp
     mem_limit: 1024m
+    sysctls: *puertos-grpc
     cpus: "1"
     networks:
       - buenvivir-net
@@ -109,6 +116,7 @@ services:
     tmpfs:
       - /tmp
     mem_limit: 1024m
+    sysctls: *puertos-grpc
     cpus: "1"
     networks:
       - buenvivir-net
@@ -151,6 +159,7 @@ services:
     tmpfs:
       - /tmp
     mem_limit: 1024m
+    sysctls: *puertos-grpc
     cpus: "1"
     networks:
       - buenvivir-net
@@ -191,6 +200,7 @@ services:
     tmpfs:
       - /tmp
     mem_limit: 512m
+    sysctls: *puertos-grpc
     cpus: "1"
     networks:
       - buenvivir-net
@@ -298,6 +308,7 @@ services:
       - ALL
     read_only: true
     mem_limit: 256m
+    sysctls: *puertos-grpc
     cpus: "0.5"
     networks:
       - buenvivir-net
@@ -367,6 +378,7 @@ services:
     cap_drop:
       - ALL
     mem_limit: 512m
+    sysctls: *puertos-grpc
     cpus: "0.5"
     networks:
       - buenvivir-net
@@ -649,6 +661,7 @@ services:
     tmpfs:
       - /tmp
     mem_limit: 384m
+    sysctls: *puertos-grpc
     networks:
       e2e-interna:
         aliases: [auth-service]
@@ -690,6 +703,7 @@ services:
     tmpfs:
       - /tmp
     mem_limit: 384m
+    sysctls: *puertos-grpc
     networks:
       e2e-interna:
         aliases: [education-service]
@@ -718,6 +732,7 @@ services:
     tmpfs:
       - /tmp
     mem_limit: 256m
+    sysctls: *puertos-grpc
     networks:
       e2e-interna:
         aliases: [labor-integration]
@@ -746,6 +761,7 @@ services:
     tmpfs:
       - /tmp
     mem_limit: 256m
+    sysctls: *puertos-grpc
     networks:
       e2e-interna:
         aliases: [human-promotion]
@@ -833,6 +849,7 @@ services:
     tmpfs:
       - /tmp
     mem_limit: 256m
+    sysctls: *puertos-grpc
     networks:
       e2e-interna:
         aliases: [notifications-service]
@@ -883,6 +900,7 @@ services:
     cap_drop:
       - ALL
     mem_limit: 512m
+    sysctls: *puertos-grpc
     networks:
       e2e-interna:
         aliases: [cv-renderer]

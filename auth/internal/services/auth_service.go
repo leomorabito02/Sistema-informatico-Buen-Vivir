@@ -126,6 +126,13 @@ func (s *authService) validateRegisterInput(ctx context.Context, req *dto.Regist
 		slog.Warn("security: register with a non public role", slog.String("event", "register_role_denied"), slog.String("role_id", roleID))
 		return "", "", errors.New("el rol elegido no se puede usar para registrarse")
 	}
+	if roleID == "role_company" {
+		cuit, ok := utils.NormalizeCUIT(req.Cuit)
+		if !ok {
+			return "", "", ErrCompanyCUIT
+		}
+		req.Cuit = cuit
+	}
 	return normalizedEmail, roleID, nil
 }
 
@@ -162,7 +169,7 @@ func (s *authService) Register(ctx context.Context, req *dto.RegisterRequest) (r
 		if err := tx.Create(user); err != nil {
 			return errors.New("error al guardar los datos del usuario")
 		}
-		if err := s.createRoleProfileTx(tx, user.UserID, roleID, req.IsExternal); err != nil {
+		if err := s.createRoleProfileTx(tx, user.UserID, roleID, req.IsExternal, req.Cuit); err != nil {
 			return errors.New("error al crear el perfil asociado al rol seleccionado")
 		}
 		return nil
@@ -491,17 +498,16 @@ func (s *authService) saveRefreshToken(ctx context.Context, userID, token string
 	return s.refreshTokenRepo.Create(ctx, rt)
 }
 
-// isExternal solo se usa con role_teacher (docente externo).
-func (s *authService) createRoleProfileTx(tx repositories.Tx, userID, roleID string, isExternal bool) error {
+// isExternal solo se usa con role_teacher (docente externo); cuit, con
+// role_company (ya validado en validateRegisterInput).
+func (s *authService) createRoleProfileTx(tx repositories.Tx, userID, roleID string, isExternal bool, cuit string) error {
 	status := "pending"
 	switch roleID {
 	case "role_company":
-		// cuit es único: vacío choca con la primera empresa que ya lo
-		// tenga vacío. Mismo valor provisorio que el alta desde Usuarios.
 		return tx.Create(&models.Company{
 			CompanyID:      "comp-" + utils.GenerateRandomString(10),
 			UserID:         userID,
-			Cuit:           "PENDING-" + utils.GenerateRandomString(8),
+			Cuit:           cuit,
 			ApprovalStatus: status,
 		})
 	case "role_participant":

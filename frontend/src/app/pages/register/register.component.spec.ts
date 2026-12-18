@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import {
   RegisterComponent,
   participantGmailValidator,
+  companyCuitValidator,
 } from "./register.component";
 import { AuthService } from "../../services/auth.service";
 import { ActivatedRoute } from "@angular/router";
@@ -225,93 +226,27 @@ describe("RegisterComponent", () => {
       expect(component.registerForm.controls["terms"].value).toBeTrue();
     });
 
-    it("should cycle role carousel slides and select the active carousel role", () => {
+    it("should update the form role when selecting a role in the shared carousel", () => {
       // Arrange
-      component.goToRoleSlide(0);
+      const activeCard = () =>
+        fixture.nativeElement.querySelector(
+          '.role-slide-card[aria-hidden="false"]',
+        ) as HTMLElement;
 
       // Act
-      component.nextRoleSlide();
-
-      // Assert
-      expect(component.activeRoleSlide.value).toBe("volunteer");
-
-      // Act
-      component.selectCarouselRole();
+      const volunteerDot = activeCard().querySelector(
+        'button[aria-label="Ver rol Voluntario"]',
+      ) as HTMLButtonElement;
+      volunteerDot.click();
+      fixture.detectChanges();
+      const chooseBtn = activeCard().querySelector(
+        ".role-choose-btn",
+      ) as HTMLButtonElement;
+      chooseBtn.click();
+      fixture.detectChanges();
 
       // Assert
       expect(component.registerForm.controls["role"].value).toBe("volunteer");
-
-      // Act
-      component.prevRoleSlide();
-
-      // Assert
-      expect(component.activeRoleSlide.value).toBe("participant");
-    });
-
-    it("should navigate role carousel slides via pointer swipe/drag", () => {
-      // Arrange
-      component.goToRoleSlide(0);
-      fixture.detectChanges();
-      const track = fixture.nativeElement.querySelector(
-        ".role-carousel-track",
-      ) as HTMLElement;
-      expect(component.visibleRoleSlides.map((r) => r.value)).toEqual([
-        "company",
-        "participant",
-        "volunteer",
-      ]);
-
-      // Act - swipe left to next role
-      track.dispatchEvent(
-        new PointerEvent("pointerdown", {
-          pointerId: 1,
-          clientX: 200,
-          clientY: 100,
-        }),
-      );
-      track.dispatchEvent(
-        new PointerEvent("pointermove", {
-          pointerId: 1,
-          clientX: 120,
-          clientY: 100,
-        }),
-      );
-      track.dispatchEvent(
-        new PointerEvent("pointerup", {
-          pointerId: 1,
-          clientX: 120,
-          clientY: 100,
-        }),
-      );
-
-      // Assert
-      expect(component.activeRoleSlide.value).toBe("volunteer");
-
-      // Act - swipe right to previous role
-      track.dispatchEvent(
-        new PointerEvent("pointerdown", {
-          pointerId: 2,
-          clientX: 100,
-          clientY: 100,
-        }),
-      );
-      track.dispatchEvent(
-        new PointerEvent("pointermove", {
-          pointerId: 2,
-          clientX: 180,
-          clientY: 100,
-        }),
-      );
-      track.dispatchEvent(
-        new PointerEvent("pointerup", {
-          pointerId: 2,
-          clientX: 180,
-          clientY: 100,
-        }),
-      );
-
-      // Assert
-      expect(component.activeRoleSlide.value).toBe("participant");
     });
 
     it("should sanitize register inputs and enforce backend character limits", () => {
@@ -363,6 +298,14 @@ describe("RegisterComponent", () => {
       expect(component.registerError).toContain("50 caracteres");
       expect(authServiceSpy.registerWithEmail).not.toHaveBeenCalled();
     });
+
+    it("should not render a duplicate role select element", () => {
+      // Arrange & Act
+      const roleSelect = fixture.nativeElement.querySelector("select#role");
+
+      // Assert
+      expect(roleSelect).toBeNull();
+    });
   });
 });
 
@@ -386,5 +329,30 @@ describe("participantGmailValidator (HU-01, decisión 15/11)", () => {
     expect(
       participantGmailValidator(form("company", "rrhh@empresa.com.ar")),
     ).toBeNull();
+  });
+});
+
+describe("companyCuitValidator", () => {
+  const form = (role: string, cuit: string) =>
+    new FormGroup({
+      role: new FormControl(role),
+      cuit: new FormControl(cuit),
+    });
+
+  it("pide el CUIT a las empresas", () => {
+    expect(companyCuitValidator(form("company", " "))).toEqual({
+      cuitRequired: true,
+    });
+  });
+
+  it("rechaza un CUIT con el dígito verificador mal", () => {
+    expect(companyCuitValidator(form("company", "30-71234567-2"))).toEqual({
+      cuitInvalid: true,
+    });
+  });
+
+  it("acepta un CUIT válido y no lo pide a otros roles", () => {
+    expect(companyCuitValidator(form("company", "30712345671"))).toBeNull();
+    expect(companyCuitValidator(form("participant", ""))).toBeNull();
   });
 });

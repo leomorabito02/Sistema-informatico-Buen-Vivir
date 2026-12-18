@@ -6,3 +6,8 @@
   gap: 1rem;
   margin-bottom: 1.5rem;
 }
+
+.descargas {
+  display: flex;
+  gap: 0.5rem;
+}

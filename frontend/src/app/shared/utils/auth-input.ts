@@ -104,6 +104,22 @@ export function phoneValidator(
 }
 
 /**
+ * CUIT válido: 11 dígitos (con o sin guiones o espacios) y dígito
+ * verificador correcto. Mismo control que NormalizeCUIT del backend.
+ */
+export function isValidCuit(value: unknown): boolean {
+  const raw = String(value ?? "").trim();
+  if (!/^[\d\s.-]+$/.test(raw)) return false;
+  const d = raw.replace(/\D/g, "").split("").map(Number);
+  if (d.length !== 11) return false;
+  const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const suma = pesos.reduce((acc, p, i) => acc + d[i] * p, 0);
+  let verificador = 11 - (suma % 11);
+  if (verificador === 11) verificador = 0;
+  return verificador !== 10 && verificador === d[10];
+}
+
+/**
  * Rejects null bytes in passwords without trimming spaces.
  */
 export function noNullByteValidator(

@@ -1,6 +1,17 @@
 import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
+import {
+  LucideAngularModule,
+  Eye,
+  EyeOff,
+  Sprout,
+  Handshake,
+  BookOpen,
+  FileText,
+  Building2,
+  ShieldCheck,
+} from "lucide-angular";
 import { TableModule } from "primeng/table";
 import { ButtonModule } from "primeng/button";
 import { TagModule } from "primeng/tag";
@@ -23,6 +34,16 @@ import { ImageService } from "../../../services/image.service";
 import { InAppNotificationService } from "../../../services/in-app-notification.service";
 import { resolveHttpErrorMessage } from "../../../shared/utils/error-messages.util";
 import { validarFotoPerfil } from "../../../shared/utils/foto-perfil";
+import {
+  AUTH_INPUT_LIMITS,
+  sanitizeEmailInput,
+  sanitizePhoneInput,
+  sanitizeTextInput,
+} from "../../../shared/utils/auth-input";
+import {
+  RoleCarouselComponent,
+  RoleCarouselItem,
+} from "../../../shared/components/role-carousel/role-carousel.component";
 
 export interface DashboardUser {
   id: string;
@@ -51,12 +72,314 @@ const NEW_ROLE_LABELS: Record<string, string> = {
   role_admin: "Responsable (administración)",
 };
 
+export type NewUserRoleCard = RoleCarouselItem;
+
+export const NEW_USER_ROLE_CARDS: NewUserRoleCard[] = [
+  {
+    label: "Participante",
+    value: "role_participant",
+    icon: Sprout,
+    badge: "Acceso inmediato",
+    summary: "Para quienes necesiten acompañamiento integral.",
+    capabilities: [
+      "Inscribirse a cursos y talleres gratuitos",
+      "Armar su CV y postularse a ofertas laborales",
+      "Recibir acompañamiento personalizado (requiere Gmail, DNI y dirección)",
+    ],
+  },
+  {
+    label: "Voluntario",
+    value: "role_volunteer",
+    icon: Handshake,
+    badge: "Gestión comunitaria",
+    summary: "Para quienes colaboran acompañando a la comunidad.",
+    capabilities: [
+      "Acompañar a participantes y gestionar sus perfiles",
+      "Colaborar en la organización de cursos y asistencias",
+      "Dar de alta participantes y apoyar campañas del centro",
+    ],
+  },
+  {
+    label: "Docente",
+    value: "role_teacher",
+    icon: BookOpen,
+    badge: "Portal educativo",
+    summary: "Para docentes que dictan formaciones en el centro.",
+    capabilities: [
+      "Dictar cursos y talleres dentro de la plataforma",
+      "Registrar asistencias y evaluar entregas de alumnos",
+      "Compartir materiales educativos con sus cursos",
+    ],
+  },
+  {
+    label: "Docente externo",
+    value: ROLE_TEACHER_EXTERNAL,
+    icon: FileText,
+    badge: "Biblioteca abierta",
+    summary: "Para docentes que aportan recursos a la biblioteca pública.",
+    capabilities: [
+      "Subir guías y recursos gratuitos a la biblioteca pública",
+      "Las publicaciones quedan sujetas a moderación editorial",
+      "Administrar sus materiales enviados",
+    ],
+  },
+  {
+    label: "Empresa",
+    value: "role_company",
+    icon: Building2,
+    badge: "Vinculación laboral",
+    summary: "Para organizaciones que ofrecen empleo o pasantías.",
+    capabilities: [
+      "Publicar búsquedas laborales y pasantías",
+      "Conectar con participantes capacitados del centro",
+      "Gestionar sus ofertas activas y postulaciones",
+    ],
+  },
+  {
+    label: "Responsable",
+    value: "role_admin",
+    icon: ShieldCheck,
+    badge: "Administración total",
+    summary: "Para responsables de la gestión integral del centro.",
+    capabilities: [
+      "Administrar usuarios, aprobar cuentas y asignar roles",
+      "Moderar y publicar cursos, biblioteca y campañas",
+      "Acceder a métricas globales, reportes y auditoría",
+    ],
+  },
+];
+
+export type NewUserFieldName =
+  | "first_name"
+  | "last_name"
+  | "email"
+  | "phone"
+  | "password"
+  | "role_id"
+  | "dni"
+  | "address";
+
+export type NewUserValidationErrors = Partial<Record<NewUserFieldName, string>>;
+
+export interface PasswordRequirementsState {
+  minLength: boolean;
+  maxLength: boolean;
+  hasUpper: boolean;
+  hasLower: boolean;
+  hasSpecial: boolean;
+  noNullByte: boolean;
+}
+
+const NEW_USER_ADDRESS_MAX = 200;
+const NEW_USER_DNI_MAX = 8;
+const NEW_USER_CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
+const NEW_USER_DISALLOWED_TEXT_CHARS = /[<>{}[\]]/;
+const NEW_USER_PHONE_PATTERN = /^[0-9+\-()\s]{6,20}$/;
+
+function isValidEmailAddress(email: string): boolean {
+  if (/\s/.test(email)) return false;
+  const atIndex = email.indexOf("@");
+  if (atIndex <= 0 || atIndex !== email.lastIndexOf("@")) return false;
+  const domain = email.slice(atIndex + 1);
+  const dotIndex = domain.indexOf(".");
+  return dotIndex > 0 && dotIndex < domain.length - 1;
+}
+
+function validatePersonNameField(
+  rawValue: string | undefined,
+  min: number,
+  max: number,
+  requiredMessage: string,
+): string | undefined {
+  const value = String(rawValue ?? "").trim();
+  if (!value) {
+    return requiredMessage;
+  }
+  const invalidLength = value.length < min || value.length > max;
+  const invalidChars =
+    NEW_USER_CONTROL_CHARS.test(value) ||
+    NEW_USER_DISALLOWED_TEXT_CHARS.test(value) ||
+    !/\p{L}/u.test(value);
+  if (invalidLength || invalidChars) {
+    return `Entre ${min} y ${max} caracteres válidos.`;
+  }
+  return undefined;
+}
+
+function validateNewUserEmail(
+  rawEmail: string | undefined,
+  roleId: string | undefined,
+): string | undefined {
+  const email = String(rawEmail ?? "")
+    .trim()
+    .toLowerCase();
+  if (!email) {
+    return "El correo electrónico es obligatorio.";
+  }
+  if (email.length > AUTH_INPUT_LIMITS.emailMax) {
+    return `El correo electrónico no puede superar los ${AUTH_INPUT_LIMITS.emailMax} caracteres.`;
+  }
+  if (!isValidEmailAddress(email)) {
+    return "Ingresá una dirección de correo electrónico válida.";
+  }
+  if (roleId === "role_participant" && !email.endsWith("@gmail.com")) {
+    return "El correo del participante tiene que ser una cuenta de Gmail (@gmail.com).";
+  }
+  return undefined;
+}
+
+function validateNewUserPhone(
+  rawPhone: string | undefined,
+): string | undefined {
+  const phone = String(rawPhone ?? "").trim();
+  if (!phone) {
+    return "El teléfono es obligatorio.";
+  }
+  const phoneDigits = phone.replace(/\D/g, "").length;
+  if (
+    !NEW_USER_PHONE_PATTERN.test(phone) ||
+    phoneDigits < AUTH_INPUT_LIMITS.phoneMin
+  ) {
+    return `Ingresá un teléfono válido (${AUTH_INPUT_LIMITS.phoneMin} a ${AUTH_INPUT_LIMITS.phoneMax} caracteres numéricos, sin letras).`;
+  }
+  return undefined;
+}
+
+function validateNewUserPassword(
+  rawPassword: string | undefined,
+): string | undefined {
+  const password = String(rawPassword ?? "");
+  if (!password) {
+    return "La contraseña es obligatoria.";
+  }
+  const pwd = evaluatePasswordRequirements(password);
+  if (!pwd.noNullByte) return "La contraseña contiene caracteres inválidos.";
+  if (!pwd.minLength) {
+    return `La contraseña debe tener al menos ${AUTH_INPUT_LIMITS.registerPasswordMin} caracteres.`;
+  }
+  if (!pwd.maxLength) {
+    return `La contraseña no puede superar los ${AUTH_INPUT_LIMITS.passwordMax} caracteres.`;
+  }
+  if (!pwd.hasUpper) return "Debe incluir al menos una letra mayúscula.";
+  if (!pwd.hasLower) return "Debe incluir al menos una letra minúscula.";
+  if (!pwd.hasSpecial) {
+    return "Debe incluir al menos un carácter especial (ej: !@#$%^&*).";
+  }
+  return undefined;
+}
+
+function validateNewUserRole(
+  roleId: string,
+  availableRoles?: string[],
+): string | undefined {
+  if (!roleId) {
+    return "Seleccioná un rol para continuar.";
+  }
+  if (availableRoles?.length && !availableRoles.includes(roleId)) {
+    return "El rol seleccionado no está permitido.";
+  }
+  return undefined;
+}
+
+function validateNewUserDni(rawDni: string | undefined): string | undefined {
+  const dni = String(rawDni ?? "").trim();
+  if (!/^\d{7,8}$/.test(dni)) {
+    return "El DNI es obligatorio y debe tener 7 u 8 números, sin puntos.";
+  }
+  return undefined;
+}
+
+function validateNewUserAddress(
+  rawAddress: string | undefined,
+): string | undefined {
+  const address = String(rawAddress ?? "").trim();
+  if (address.length < 3) {
+    return "La dirección es obligatoria (mínimo 3 caracteres).";
+  }
+  if (address.length > NEW_USER_ADDRESS_MAX) {
+    return `La dirección no puede superar los ${NEW_USER_ADDRESS_MAX} caracteres.`;
+  }
+  return undefined;
+}
+
+/** Evaluates password complexity requirements matching auth backend rules. */
+export function evaluatePasswordRequirements(
+  password: unknown,
+): PasswordRequirementsState {
+  const value = typeof password === "string" ? password : "";
+  return {
+    minLength: value.length >= AUTH_INPUT_LIMITS.registerPasswordMin,
+    maxLength:
+      value.length > 0 && value.length <= AUTH_INPUT_LIMITS.passwordMax,
+    hasUpper: /[A-Z]/.test(value),
+    hasLower: /[a-z]/.test(value),
+    hasSpecial: /[^a-zA-Z0-9]/.test(value),
+    noNullByte: !value.includes("\0"),
+  };
+}
+
+/**
+ * Validates the new-user modal fields against the same constraints enforced by
+ * `register` and the `auth` backend (`CreateUserRequest` + `validateParticipantAccount`).
+ */
+export function validateNewUserForm(
+  form: {
+    first_name?: string;
+    last_name?: string;
+    email?: string;
+    phone?: string;
+    password?: string;
+    role_id?: string;
+    dni?: string;
+    address?: string;
+  },
+  availableRoles?: string[],
+): NewUserValidationErrors {
+  const errors: NewUserValidationErrors = {};
+  const roleId = String(form.role_id ?? "").trim();
+
+  const assign = (field: NewUserFieldName, message?: string) => {
+    if (message) errors[field] = message;
+  };
+
+  assign(
+    "first_name",
+    validatePersonNameField(
+      form.first_name,
+      AUTH_INPUT_LIMITS.firstNameMin,
+      AUTH_INPUT_LIMITS.firstNameMax,
+      "El nombre es obligatorio.",
+    ),
+  );
+  assign(
+    "last_name",
+    validatePersonNameField(
+      form.last_name,
+      AUTH_INPUT_LIMITS.lastNameMin,
+      AUTH_INPUT_LIMITS.lastNameMax,
+      "El apellido es obligatorio.",
+    ),
+  );
+  assign("email", validateNewUserEmail(form.email, roleId));
+  assign("phone", validateNewUserPhone(form.phone));
+  assign("password", validateNewUserPassword(form.password));
+  assign("role_id", validateNewUserRole(roleId, availableRoles));
+
+  if (roleId === "role_participant") {
+    assign("dni", validateNewUserDni(form.dni));
+    assign("address", validateNewUserAddress(form.address));
+  }
+
+  return errors;
+}
+
 @Component({
   selector: "app-usuarios",
   standalone: true,
   imports: [
     CommonModule,
     FormsModule,
+    LucideAngularModule,
     TableModule,
     ButtonModule,
     TagModule,
@@ -68,6 +391,7 @@ const NEW_ROLE_LABELS: Record<string, string> = {
     ErrorStateComponent,
     ProgressSpinnerModule,
     SkeletonModule,
+    RoleCarouselComponent,
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: "./usuarios.component.html",
@@ -75,6 +399,11 @@ const NEW_ROLE_LABELS: Record<string, string> = {
 })
 export class UsuariosComponent implements OnInit {
   readonly ROLE_TEACHER_EXTERNAL = ROLE_TEACHER_EXTERNAL;
+  readonly limits = AUTH_INPUT_LIMITS;
+  readonly addressMaxLength = NEW_USER_ADDRESS_MAX;
+  readonly dniMaxLength = NEW_USER_DNI_MAX;
+  readonly EyeIcon = Eye;
+  readonly EyeOffIcon = EyeOff;
 
   private readonly authService = inject(AuthService);
   private readonly usersService = inject(UsersService);
@@ -114,6 +443,9 @@ export class UsuariosComponent implements OnInit {
   ];
 
   showNewUserModal: boolean = false;
+  showNewUserPassword: boolean = false;
+  newUserSubmitted: boolean = false;
+  newUserTouched: Partial<Record<NewUserFieldName, boolean>> = {};
   newUserForm: any = {
     first_name: "",
     last_name: "",
@@ -125,6 +457,7 @@ export class UsuariosComponent implements OnInit {
     address: "",
   };
   availableNewRoles: string[] = [];
+  availableNewRoleCards: NewUserRoleCard[] = [];
   /** approval_status con el que se abrió la edición (para saber si cambió). */
   originalApprovalStatus = "";
 
@@ -305,17 +638,42 @@ export class UsuariosComponent implements OnInit {
     });
   }
 
+  get newUserErrors(): NewUserValidationErrors {
+    return validateNewUserForm(this.newUserForm, this.availableNewRoles);
+  }
+
+  get newUserPasswordRequirements(): PasswordRequirementsState {
+    return evaluatePasswordRequirements(this.newUserForm.password);
+  }
+
+  get isNewUserFormValid(): boolean {
+    return Object.keys(this.newUserErrors).length === 0;
+  }
+
+  markNewUserTouched(field: NewUserFieldName): void {
+    this.newUserTouched[field] = true;
+  }
+
+  showNewUserFieldError(field: NewUserFieldName): boolean {
+    return Boolean(
+      this.newUserErrors[field] &&
+      (this.newUserSubmitted || this.newUserTouched[field]),
+    );
+  }
+
+  toggleNewUserPasswordVisibility(): void {
+    this.showNewUserPassword = !this.showNewUserPassword;
+  }
+
+  onNewUserRoleSelected(roleId: string): void {
+    this.newUserForm.role_id = roleId;
+    this.markNewUserTouched("role_id");
+  }
+
   openNewUserModal() {
-    this.newUserForm = {
-      first_name: "",
-      last_name: "",
-      email: "",
-      phone: "",
-      password: "",
-      role_id: "",
-      dni: "",
-      address: "",
-    };
+    this.showNewUserPassword = false;
+    this.newUserSubmitted = false;
+    this.newUserTouched = {};
 
     if (this.isVolunteerOnly) {
       // auth-service solo deja al voluntario crear participantes (HU-07):
@@ -324,13 +682,28 @@ export class UsuariosComponent implements OnInit {
     } else {
       this.availableNewRoles = [
         "role_participant",
-        "role_company",
+        "role_volunteer",
         "role_teacher",
         ROLE_TEACHER_EXTERNAL,
-        "role_volunteer",
+        "role_company",
         "role_admin",
       ];
     }
+
+    this.availableNewRoleCards = NEW_USER_ROLE_CARDS.filter((card) =>
+      this.availableNewRoles.includes(card.value),
+    );
+
+    this.newUserForm = {
+      first_name: "",
+      last_name: "",
+      email: "",
+      phone: "",
+      password: "",
+      role_id: this.availableNewRoles[0] ?? "",
+      dni: "",
+      address: "",
+    };
 
     this.showNewUserModal = true;
   }
@@ -341,8 +714,13 @@ export class UsuariosComponent implements OnInit {
   }
 
   createUser() {
+    this.newUserSubmitted = true;
+
     if (
-      !this.newUserForm.email ||
+      !String(this.newUserForm.first_name ?? "").trim() ||
+      !String(this.newUserForm.last_name ?? "").trim() ||
+      !String(this.newUserForm.email ?? "").trim() ||
+      !String(this.newUserForm.phone ?? "").trim() ||
       !this.newUserForm.password ||
       !this.newUserForm.role_id
     ) {
@@ -364,21 +742,35 @@ export class UsuariosComponent implements OnInit {
       return;
     }
 
+    const validationErrors = validateNewUserForm(
+      this.newUserForm,
+      this.availableNewRoles,
+    );
+    const firstError = Object.values(validationErrors)[0];
+    if (firstError) {
+      this.messages.add({
+        severity: "warn",
+        summary: "Revisá los datos del usuario",
+        detail: firstError,
+      });
+      return;
+    }
+
     // "Docente externo" no es un rol aparte: es role_teacher con
     // is_external (columna que ya existe en teachers).
     const esExterno = this.newUserForm.role_id === ROLE_TEACHER_EXTERNAL;
     const payload: Record<string, string | boolean> = {
-      first_name: this.newUserForm.first_name,
-      last_name: this.newUserForm.last_name,
-      email: this.newUserForm.email,
-      phone: this.newUserForm.phone,
+      first_name: sanitizeTextInput(this.newUserForm.first_name),
+      last_name: sanitizeTextInput(this.newUserForm.last_name),
+      email: sanitizeEmailInput(this.newUserForm.email),
+      phone: sanitizePhoneInput(this.newUserForm.phone),
       password: this.newUserForm.password,
       role_id: esExterno ? "role_teacher" : this.newUserForm.role_id,
     };
     if (esExterno) payload["is_external"] = true;
     if (this.newUserForm.role_id === "role_participant") {
       payload["dni"] = String(this.newUserForm.dni ?? "").trim();
-      payload["address"] = String(this.newUserForm.address ?? "").trim();
+      payload["address"] = sanitizeTextInput(this.newUserForm.address);
     }
 
     this.usersService.createUser(payload).subscribe({

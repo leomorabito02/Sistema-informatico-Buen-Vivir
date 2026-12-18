@@ -87,6 +87,9 @@ def esperar_auth():
 def registrar(email, nombre, apellido, rol, externo):
     cuerpo = {"first_name": nombre, "last_name": apellido, "email": email,
               "phone": "3510000000", "password": PASSWORD, "role": rol, "is_external": externo}
+    if rol == "company":
+        # La empresa se registra con CUIT obligatorio (dígito verificador válido).
+        cuerpo["cuit"] = "30-71234567-1"
     for _ in range(12):
         status, resp = pedir("POST", "/api/v1/auth/register", cuerpo)
         if status == 429:

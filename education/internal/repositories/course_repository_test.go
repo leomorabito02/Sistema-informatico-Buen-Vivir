@@ -340,6 +340,33 @@ func TestCourseRepository_ListAllDrafts(t *testing.T) {
 	assert.Len(t, courses, 0)
 }
 
+func TestCourseRepository_ListPublishedIDs(t *testing.T) {
+	// Arrange
+	cma := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "course", r.URL.Query().Get("content_type"))
+		assert.Equal(t, "true", r.URL.Query().Get("sys.publishedVersion[exists]"))
+		assert.Equal(t, "1000", r.URL.Query().Get("limit"))
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"items": []map[string]any{
+				{"sys": map[string]any{"id": "c1"}},
+				{"sys": map[string]any{"id": "c2"}},
+			},
+		})
+	}))
+	defer cma.Close()
+
+	client := newTestClient("", cma.URL)
+	repo := &courseRepository{client: client}
+
+	// Act
+	ids, err := repo.ListPublishedIDs(t.Context())
+
+	// Assert
+	require.NoError(t, err)
+	assert.Equal(t, []string{"c1", "c2"}, ids)
+}
+
 func TestCourseRepository_Get_ResolvesIncludes(t *testing.T) {
 	cda := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "c1", r.URL.Query().Get("sys.id"))

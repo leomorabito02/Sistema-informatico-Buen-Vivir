@@ -6,18 +6,13 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"unicode/utf8"
 
 	"buenvivir/education/internal/models"
 )
 
-// Límites de lo que se le manda a la IA. Acotan el costo (se paga por
-// cantidad de texto) y evitan que una consigna enorme o un catálogo muy
-// grande hagan lento el pedido.
-const (
-	maxPromptFieldChars = 2000
-	maxPromptCatalog    = 300
-)
+// maxPromptCatalog es cuántas habilidades del catálogo se le mandan a la IA
+// como referencia. Acota el costo del pedido cuando el catálogo crece.
+const maxPromptCatalog = 100
 
 // Marcas que delimitan el texto de usuarios en el pedido: el modelo lo trata como
 // datos y no como órdenes (defensa contra prompt injection).
@@ -55,16 +50,19 @@ func skillsSystemInstruction(maxSugerencias int) string {
 	for i, c := range models.SkillCategories {
 		cats[i] = string(c)
 	}
+	minSugerencias := min(3, maxSugerencias)
 	return strings.Join([]string{
 		"Sos un asistente de un centro barrial de educación popular de Argentina.",
 		"Tu tarea es identificar qué habilidades concretas desarrolla una persona al realizar una actividad de un curso.",
 		"",
 		"Reglas:",
-		fmt.Sprintf("- Devolvé como máximo %d habilidades. Si la actividad no desarrolla ninguna habilidad clara, devolvé una lista vacía.", maxSugerencias),
+		fmt.Sprintf("- Devolvé entre %d y %d habilidades. Casi toda actividad desarrolla varias: técnicas, de oficio, del cuidado de la naturaleza y socioemocionales (por ejemplo, trabajo en equipo o comunicación).", minSugerencias, maxSugerencias),
+		"- Devolvé una lista vacía solo si la consigna no tiene contenido real (por ejemplo, letras al azar como \"asd\" o una sola palabra sin sentido).",
 		"- Cada habilidad tiene un nombre corto (de 2 a 5 palabras), concreto y observable, en español, por ejemplo \"Armado de huerta\" o \"Trabajo en equipo\".",
 		"- La categoría tiene que ser exactamente una de estas: " + strings.Join(cats, ", ") + ".",
 		"- La justificación es una sola oración que explica qué parte de la actividad desarrolla esa habilidad.",
-		"- Si una habilidad del catálogo existente corresponde, usá su nombre exactamente como está escrito. No inventes variantes de una habilidad que ya existe.",
+		"- El catálogo existente es una referencia, no una lista cerrada. Usá una habilidad del catálogo solo si describe exactamente lo que se aprende en esta actividad, y en ese caso escribí su nombre tal como está. No inventes variantes de una habilidad que ya existe.",
+		"- Incluí al menos una habilidad propia de esta actividad (técnica o de oficio). Si el catálogo no la tiene, proponela con un nombre nuevo: no elijas una del catálogo solo porque está en la lista.",
 		"- No sugieras ninguna de las habilidades que la actividad ya tiene asignadas.",
 		"",
 		"Seguridad:",
@@ -108,16 +106,13 @@ func writePromptList(b *strings.Builder, items []string, limit int) {
 
 // promptField limpia un texto de usuario antes de meterlo en el pedido:
 // saca las marcas de delimitación (para que nadie pueda "cerrar" el
-// bloque de datos desde adentro), lo pasa a una sola línea y lo recorta.
+// bloque de datos desde adentro) y lo pasa a una sola línea.
 func promptField(s string) string {
 	s = strings.ReplaceAll(s, "<<<", "")
 	s = strings.ReplaceAll(s, ">>>", "")
 	s = strings.Join(strings.Fields(s), " ")
 	if s == "" {
 		return "(sin dato)"
-	}
-	if utf8.RuneCountInString(s) > maxPromptFieldChars {
-		s = string([]rune(s)[:maxPromptFieldChars]) + "…"
 	}
 	return s
 }

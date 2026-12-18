@@ -17,9 +17,9 @@ export type ItemLineaTiempo<H> =
     };
 
 /**
- * Mezcla los hitos con la actividad en el centro en una sola línea, por
- * fecha (HU-33, HU-34). En la misma fecha va primero la actividad: una
- * inscripción suele ser lo que después comenta el equipo.
+ * Mezcla los hitos con la actividad en el centro en una sola línea, de lo
+ * más nuevo a lo más viejo (HU-33, HU-34). En la misma fecha va primero el
+ * hito: una inscripción suele ser lo que después comenta el equipo.
  */
 export function mezclarLineaDeTiempo<H extends { id: string; fecha: string }>(
   hitos: H[],
@@ -41,8 +41,9 @@ export function mezclarLineaDeTiempo<H extends { id: string; fecha: string }>(
       hito: h,
     })),
   ];
-  // sort es estable: en la misma fecha se respeta el orden de arriba.
-  return items.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  // Se ordena de viejo a nuevo (sort es estable: en la misma fecha la
+  // actividad queda antes que el hito) y se da vuelta.
+  return items.sort((a, b) => a.fecha.localeCompare(b.fecha)).reverse();
 }
 
 /**

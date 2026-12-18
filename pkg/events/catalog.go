@@ -59,6 +59,7 @@ const (
 	ContenidoDocenteSubido       = "educacion.contenido_docente.subido"
 	ContenidoDocenteModerado     = "educacion.contenido_docente.moderado"
 	ActividadRecordatorio        = "educacion.actividad.recordatorio"
+	EntregaComentada             = "educacion.entrega.comentada"
 
 	// Promoción Humana.
 	FichaCreada      = "promocion_humana.ficha.creada"
@@ -215,6 +216,17 @@ type ActividadRecordatorioPayload struct {
 	ParticipanteID string `json:"participante_id"`
 	Fecha          string `json:"fecha"`
 	Titulo         string `json:"titulo,omitempty"`
+}
+
+// EntregaComentadaPayload: el docente o el equipo del centro comentó la
+// entrega de un participante. No lleva el texto del comentario.
+type EntregaComentadaPayload struct {
+	ComentarioID    string `json:"comentario_id"`
+	EntregaID       string `json:"entrega_id"`
+	ActividadID     string `json:"actividad_id"`
+	CursoID         string `json:"curso_id"`
+	ParticipanteID  string `json:"participante_id"`
+	ActividadTitulo string `json:"actividad_titulo,omitempty"`
 }
 
 // AsistenciaRegistradaPayload: asistencia a una actividad, generada al

@@ -54,6 +54,7 @@ channels:
       contenidoDocenteSubido: { $ref: '#/components/messages/ContenidoDocenteSubido' }
       contenidoDocenteModerado: { $ref: '#/components/messages/ContenidoDocenteModerado' }
       actividadRecordatorio: { $ref: '#/components/messages/ActividadRecordatorio' }
+      entregaComentada: { $ref: '#/components/messages/EntregaComentada' }
     x-retencion: 7d
 
   promocionHumanaEventos:
@@ -439,6 +440,17 @@ components:
         participante_id: { type: string }
         fecha: { type: string }
         titulo: { type: string }
+    EntregaComentadaPayload:
+      type: object
+      description: El docente o el equipo comentó la entrega de un participante. No lleva el texto del comentario.
+      required: [comentario_id, entrega_id, actividad_id, curso_id, participante_id]
+      properties:
+        comentario_id: { type: string }
+        entrega_id: { type: string }
+        actividad_id: { type: string }
+        curso_id: { type: string }
+        participante_id: { type: string }
+        actividad_titulo: { type: string }
     FichaPayload:
       type: object
       required: [ficha_id, participante_id]
@@ -600,6 +612,15 @@ components:
         allOf:
           - $ref: '#/components/schemas/Envelope'
           - properties: { payload: { $ref: '#/components/schemas/ActividadRecordatorioPayload' } }
+    EntregaComentada:
+      name: educacion.entrega.comentada
+      x-estado: nuevo
+      x-ordering-key: participante_id
+      traits: [{ $ref: '#/components/messageTraits/estandar' }]
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - properties: { payload: { $ref: '#/components/schemas/EntregaComentadaPayload' } }
     FichaCreada:
       name: promocion_humana.ficha.creada
       x-estado: nuevo

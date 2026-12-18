@@ -153,6 +153,22 @@ export interface Submission {
   fechaEntrega: string;
 }
 
+/**
+ * Comentario del docente o del equipo sobre una entrega. El participante
+ * lo lee y recibe una notificación cuando se crea.
+ */
+export interface SubmissionComment {
+  id: string;
+  entregaId: string;
+  autorId: string;
+  autorRol: string;
+  /** Vacío si auth-service no pudo resolver el nombre. */
+  autorNombre?: string;
+  texto: string;
+  /** RFC3339. */
+  fecha: string;
+}
+
 export type SubmissionEstado = "entregado" | "sin_entregar";
 
 /** Fila de `GET .../actividades/{id}/entregas`: un inscripto y su entrega. */
@@ -253,6 +269,16 @@ export interface GeneralAttendance {
   nombre?: string;
   apellido?: string;
   presente: boolean | null;
+  observacion?: string;
+}
+
+/** Fila de `GET /api/asistencia-general/reporte?desde=&hasta=`: un registro cargado. */
+export interface GeneralAttendanceReportRow {
+  fecha: string;
+  participanteId: string;
+  nombre?: string;
+  apellido?: string;
+  presente: boolean;
   observacion?: string;
 }
 

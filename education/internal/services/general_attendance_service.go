@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"sort"
 	"strings"
 	"time"
 
@@ -22,7 +23,14 @@ type GeneralAttendanceService interface {
 	// RegisterBatch valida, por cada item del lote, que el participante
 	// exista en auth-service y esté aprobado, antes de guardar.
 	RegisterBatch(ctx context.Context, fecha string, inputs []models.GeneralAttendanceInput, bearerToken string) error
+	// Report devuelve los registros cargados entre desde y hasta (ambas
+	// incluidas) con el nombre de cada participante, para el reporte
+	// descargable. Ordena por fecha y después por apellido y nombre.
+	Report(ctx context.Context, desde, hasta, bearerToken string) ([]models.GeneralAttendanceReportRow, error)
 }
+
+// maxDiasReporteAsistencia acota el rango del reporte a un año.
+const maxDiasReporteAsistencia = 366
 
 type generalAttendanceService struct {
 	repo       repositories.GeneralAttendanceRepository
@@ -115,4 +123,88 @@ func (s *generalAttendanceService) RegisterBatch(ctx context.Context, fecha stri
 	}
 
 	return s.repo.RegisterBatch(ctx, fecha, inputs)
+}
+
+func (s *generalAttendanceService) Report(ctx context.Context, desde, hasta, bearerToken string) ([]models.GeneralAttendanceReportRow, error) {
+	desde, hasta = strings.TrimSpace(desde), strings.TrimSpace(hasta)
+	d, errD := time.Parse(fechaLayout, desde)
+	h, errH := time.Parse(fechaLayout, hasta)
+	if errD != nil || errH != nil {
+		return nil, NewValidationError("fechas inválidas: se espera el formato YYYY-MM-DD en 'desde' y 'hasta'")
+	}
+	if h.Before(d) {
+		return nil, NewValidationError("la fecha 'desde' no puede ser posterior a 'hasta'")
+	}
+	if h.Sub(d) > maxDiasReporteAsistencia*24*time.Hour {
+		return nil, NewValidationError("el reporte admite hasta un año de asistencia")
+	}
+
+	records, err := s.repo.ListByRange(ctx, desde, hasta)
+	if err != nil {
+		return nil, err
+	}
+	nombres := s.nombresDeParticipantes(ctx, records, bearerToken)
+
+	rows := make([]models.GeneralAttendanceReportRow, 0, len(records))
+	for _, rec := range records {
+		u := nombres[rec.ParticipanteID]
+		rows = append(rows, models.GeneralAttendanceReportRow{
+			Fecha:          rec.Fecha,
+			ParticipanteID: rec.ParticipanteID,
+			Nombre:         u.FirstName,
+			Apellido:       u.LastName,
+			Presente:       rec.Presente,
+			Observacion:    rec.Observacion,
+		})
+	}
+	sort.SliceStable(rows, func(i, j int) bool {
+		a, b := rows[i], rows[j]
+		if a.Fecha != b.Fecha {
+			return a.Fecha < b.Fecha
+		}
+		if a.Apellido != b.Apellido {
+			return a.Apellido < b.Apellido
+		}
+		if a.Nombre != b.Nombre {
+			return a.Nombre < b.Nombre
+		}
+		return a.ParticipanteID < b.ParticipanteID
+	})
+	return rows, nil
+}
+
+// nombresDeParticipantes resuelve nombre y apellido de los participantes
+// que aparecen en los registros. Es un dato secundario: si auth-service
+// falla, el reporte sale igual con el id del participante.
+func (s *generalAttendanceService) nombresDeParticipantes(ctx context.Context, records []models.GeneralAttendance, bearerToken string) map[string]models.AuthUser {
+	out := make(map[string]models.AuthUser)
+	if len(records) == 0 {
+		return out
+	}
+	userDe := make(map[string]string)
+	if participants, err := s.authClient.ListParticipants(ctx, bearerToken); err == nil {
+		for _, p := range participants {
+			userDe[p.ParticipantID] = p.UserID
+		}
+	}
+	usersByID := make(map[string]models.AuthUser)
+	if users, err := s.authClient.ListUsers(ctx, bearerToken); err == nil {
+		for _, u := range users {
+			usersByID[u.UserID] = u
+		}
+	}
+	for _, rec := range records {
+		id := rec.ParticipanteID
+		if _, ok := out[id]; ok {
+			continue
+		}
+		if u, ok := usersByID[userDe[id]]; ok {
+			out[id] = u
+		} else if u, err := s.authClient.GetParticipantName(ctx, id, bearerToken); err == nil {
+			out[id] = u
+		} else {
+			out[id] = models.AuthUser{}
+		}
+	}
+	return out
 }

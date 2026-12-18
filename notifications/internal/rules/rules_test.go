@@ -95,6 +95,40 @@ func TestEducationRules(t *testing.T) {
 		}
 	})
 
+	t.Run("EntregaComentadaRule", func(t *testing.T) {
+		rule := &rules.EntregaComentadaRule{}
+		payload := events.EntregaComentadaPayload{
+			ComentarioID:    "com-1",
+			EntregaID:       "act-1_part-99",
+			ActividadID:     "act-1",
+			CursoID:         "cur-10",
+			ParticipanteID:  "part-99",
+			ActividadTitulo: "Armado de canteros",
+		}
+		env := newTestEnvelope(t, rule.EventType(), payload, "")
+
+		plans, err := rule.Build(ctx, env)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(plans) != 1 {
+			t.Fatalf("expected 1 plan, got %d", len(plans))
+		}
+		p := plans[0]
+		if p.ParticipantID != "part-99" || p.AudienceType != rules.AudienceParticipant {
+			t.Errorf("el aviso tiene que ir al participante: %+v", p)
+		}
+		if p.ActionURL == nil || *p.ActionURL != "/dashboard/cursos/cur-10?actividad=act-1" {
+			t.Errorf("link inesperado: %v", p.ActionURL)
+		}
+		if p.Message != "Comentaron tu entrega de «Armado de canteros». Entrá a la actividad para leer el comentario." {
+			t.Errorf("mensaje inesperado: %q", p.Message)
+		}
+		if !p.SendInApp || !p.SendPush {
+			t.Errorf("tiene que llegar en la app y por push: %+v", p)
+		}
+	})
+
 	t.Run("ContenidoDocenteSubidoRule", func(t *testing.T) {
 		rule := &rules.ContenidoDocenteSubidoRule{}
 		payload := events.ContenidoDocenteSubidoPayload{

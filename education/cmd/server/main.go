@@ -120,7 +120,7 @@ func main() {
 	auditRepo := repositories.NewAuditRepository(firestoreClient, cipher)
 
 	jwtService := services.NewJWTService()
-	kvSyncService := services.NewKVSyncService(courseRepo)
+	kvSyncService := services.NewKVSyncService(courseRepo, cursoBajaRepo)
 	kvSyncService.SyncCourseStatsAsync()
 
 	courseService := services.NewCourseServiceConBaja(courseRepo, eventProducer, cursoBajaRepo, enrollmentRepo, kvSyncService)
@@ -154,7 +154,9 @@ func main() {
 	attendanceController := controllers.NewAttendanceController(activityService, attendanceService)
 	generalAttendanceController := controllers.NewGeneralAttendanceController(generalAttendanceService)
 	activityController := controllers.NewActivityController(courseService, activityService, submissionService)
-	submissionController := controllers.NewSubmissionController(courseService, activityService, submissionService).WithTeacherNames(teacherNames)
+	submissionCommentRepo := repositories.NewSubmissionCommentRepository(firestoreClient, cipher, eventProducer)
+	submissionController := controllers.NewSubmissionController(courseService, activityService, submissionService).WithTeacherNames(teacherNames).
+		WithComments(services.NewSubmissionCommentService(submissionCommentRepo, activityRepo))
 	commentController := controllers.NewCommentController(services.NewCommentService(commentRepo))
 	teacherContentController := controllers.NewTeacherContentController(services.NewTeacherContentService(teacherContentRepo, fileStorage))
 	participanteController := controllers.NewParticipanteController(services.NewParticipanteService(authServiceClient, enrollmentRepo, activityRepo, attendanceRepo, courseRepo))
@@ -195,7 +197,7 @@ func main() {
 
 	handler := mountEducationGRPC(
 		cfg.GRPCPort,
-		routes.WithAsync(r, asyncEndpoints(cfg, firestoreClient, enrollmentRepo, activityRepo, contentfulClient, eventProducer, relay)),
+		routes.WithAsync(r, asyncEndpoints(cfg, firestoreClient, enrollmentRepo, activityRepo, contentfulClient, eventProducer, relay, kvSyncService)),
 		grpcEducationController,
 	)
 
@@ -310,7 +312,11 @@ func startRelay(ctx context.Context, cfg *config.Config, client *firestore.Clien
 // asyncEndpoints arma los endpoints de eventos según la configuración:
 // los push de Pub/Sub solo si se puede verificar quién los manda, y el
 // webhook de Contentful solo si tiene secreto y hay dónde publicar.
-func asyncEndpoints(cfg *config.Config, client *firestore.Client, enrollments repositories.EnrollmentRepository, activities repositories.ActivityRepository, contentful *repositories.ContentfulClient, producer *producers.Educacion, relay *outbox.Relay) routes.AsyncEndpoints {
+func asyncEndpoints(cfg *config.Config, client *firestore.Client, enrollments repositories.EnrollmentRepository, activities repositories.ActivityRepository, contentful *repositories.ContentfulClient, producer *producers.Educacion, relay *outbox.Relay, kvSync ...services.KVSyncService) routes.AsyncEndpoints {
+	var statsSync consumers.CourseStatsSyncer
+	if len(kvSync) > 0 {
+		statsSync = kvSync[0]
+	}
 	var a routes.AsyncEndpoints
 	if cfg.Events.ContentfulWebhookSecret != "" && producer.Enabled() {
 		a.ContentfulWebhook = http.HandlerFunc(controllers.NewContentfulWebhookController(cfg.Events.ContentfulWebhookSecret, producer).Receive)
@@ -324,7 +330,7 @@ func asyncEndpoints(cfg *config.Config, client *firestore.Client, enrollments re
 	}
 	store := outbox.NewFirestoreProcessedStore(client)
 	a.Usuarios = consumers.NewUsuarios(verifier, store, enrollments, slog.Default())
-	a.Contenido = consumers.NewContenido(verifier, store, contentful, slog.Default())
+	a.Contenido = consumers.NewContenido(verifier, store, contentful, slog.Default(), statsSync)
 	if relay != nil {
 		a.OutboxFlush = relay.FlushHandler(verifier)
 	}

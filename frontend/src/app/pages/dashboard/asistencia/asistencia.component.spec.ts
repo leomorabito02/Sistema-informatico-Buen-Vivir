@@ -3,6 +3,7 @@ import { AsistenciaComponent } from "./asistencia.component";
 import { BrowserAnimationsModule } from "@angular/platform-browser/animations";
 import { provideRouter } from "@angular/router";
 import { EducationService } from "../../../services/education.service";
+import { MessageService } from "primeng/api";
 import { of, throwError } from "rxjs";
 import {
   Activity,
@@ -93,6 +94,7 @@ describe("AsistenciaComponent", () => {
       imports: [AsistenciaComponent, BrowserAnimationsModule],
       providers: [
         { provide: EducationService, useValue: educationServiceSpy },
+        MessageService,
         provideRouter([]),
       ],
     }).compileComponents();
@@ -169,5 +171,20 @@ describe("AsistenciaComponent", () => {
     component.selectedCourseId = null;
     component.onCourseChange();
     expect(educationServiceSpy.listEnrollments).not.toHaveBeenCalled();
+  });
+
+  it("descarga el reporte del curso en PDF", async () => {
+    fixture.detectChanges();
+    component.selectedCourseId = "c1";
+    component.onCourseChange();
+    expect(component.puedeDescargar).toBeTrue();
+
+    spyOn(URL, "createObjectURL").and.returnValue("blob:x");
+    const click = spyOn(HTMLAnchorElement.prototype, "click");
+    await component.descargar("pdf");
+
+    const enlace = click.calls.mostRecent().object as HTMLAnchorElement;
+    expect(enlace.download).toMatch(/\.pdf$/);
+    expect(component.generandoReporte).toBeNull();
   });
 });

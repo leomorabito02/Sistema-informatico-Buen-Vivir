@@ -22,6 +22,17 @@ type GeneralAttendanceInput struct {
 	Observacion    string `json:"observacion,omitempty"`
 }
 
+// GeneralAttendanceReportRow es una fila de GET /api/asistencia-general/reporte:
+// un registro cargado (presente o ausente) de un participante en una fecha.
+type GeneralAttendanceReportRow struct {
+	Fecha          string `json:"fecha"`
+	ParticipanteID string `json:"participanteId"`
+	Nombre         string `json:"nombre,omitempty"`
+	Apellido       string `json:"apellido,omitempty"`
+	Presente       bool   `json:"presente"`
+	Observacion    string `json:"observacion,omitempty"`
+}
+
 // GeneralAttendanceView es una fila de GET /api/asistencia-general. Presente es nil
 // si todavía no se cargó (false es "ausente"). Nombre y Apellido pueden venir vacíos.
 type GeneralAttendanceView struct {

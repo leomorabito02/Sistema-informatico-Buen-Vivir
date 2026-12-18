@@ -9,6 +9,10 @@ import (
 // ErrParticipantGmail: el email de un participante tiene que ser de Gmail (HU-01).
 var ErrParticipantGmail error = &validacionError{"el correo de un participante tiene que ser una cuenta de Gmail (@gmail.com)"}
 
+// ErrCompanyCUIT: una empresa se registra con un CUIT válido (11 dígitos y
+// dígito verificador correcto).
+var ErrCompanyCUIT error = &validacionError{"ingresá un CUIT válido de 11 dígitos (ej.: 30-12345678-9)"}
+
 // ErrValidacion marca los errores de datos inválidos del alta: el controlador responde 400.
 var ErrValidacion = errors.New("datos inválidos")
 

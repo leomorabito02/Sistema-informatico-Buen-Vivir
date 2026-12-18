@@ -24,6 +24,7 @@ func main() {
 		{RoleID: "role_company", Name: "company", Description: "Empresa madrina/aliada"},
 		{RoleID: "role_volunteer", Name: "volunteer", Description: "Voluntario de la fundación"},
 		{RoleID: "role_participant", Name: "participant", Description: "Participante o educando"},
+		{RoleID: "role_teacher", Name: "teacher", Description: "Docente de los cursos"},
 	}
 
 	for _, role := range roles {

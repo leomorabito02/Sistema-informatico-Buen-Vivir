@@ -1016,157 +1016,294 @@
     [breakpoints]="{ '960px': '75vw', '640px': '95vw' }"
     [contentStyle]="{ 'padding-bottom': '0' }"
   >
-    <div class="edit-form-container">
-      <div class="form-grid">
+    <div class="edit-form-container new-user-modal-body">
+      <div class="new-user-row">
         <div class="form-group">
-          <label for="newUserFirstName">Nombre</label>
+          <div class="field-label-row">
+            <label for="newUserFirstName">Nombre *</label>
+            <span class="field-counter"
+              >{{ (newUserForm.first_name || "").length }}/{{
+                limits.firstNameMax
+              }}</span
+            >
+          </div>
           <div class="p-input-icon-left w-full" style="width: 100%">
             <i class="pi pi-user"></i>
             <input
               id="newUserFirstName"
               type="text"
               [(ngModel)]="newUserForm.first_name"
+              (blur)="markNewUserTouched('first_name')"
+              [attr.maxlength]="limits.firstNameMax"
               pInputText
               placeholder="Ej: Juan"
               class="w-full"
+              [ngClass]="{ invalid: showNewUserFieldError('first_name') }"
               style="width: 100%"
             />
           </div>
+          <p *ngIf="showNewUserFieldError('first_name')" class="input-error">
+            {{ newUserErrors.first_name }}
+          </p>
         </div>
+
         <div class="form-group">
-          <label for="newUserLastName">Apellido</label>
+          <div class="field-label-row">
+            <label for="newUserLastName">Apellido *</label>
+            <span class="field-counter"
+              >{{ (newUserForm.last_name || "").length }}/{{
+                limits.lastNameMax
+              }}</span
+            >
+          </div>
           <div class="p-input-icon-left w-full" style="width: 100%">
             <i class="pi pi-user"></i>
             <input
               id="newUserLastName"
               type="text"
               [(ngModel)]="newUserForm.last_name"
+              (blur)="markNewUserTouched('last_name')"
+              [attr.maxlength]="limits.lastNameMax"
               pInputText
               placeholder="Ej: Pérez"
               class="w-full"
+              [ngClass]="{ invalid: showNewUserFieldError('last_name') }"
               style="width: 100%"
             />
           </div>
+          <p *ngIf="showNewUserFieldError('last_name')" class="input-error">
+            {{ newUserErrors.last_name }}
+          </p>
         </div>
+      </div>
+
+      <div class="new-user-row">
         <div class="form-group">
-          <label for="newUserEmail">Email</label>
+          <label for="newUserEmail">Email *</label>
           <div class="p-input-icon-left w-full" style="width: 100%">
             <i class="pi pi-envelope"></i>
             <input
               id="newUserEmail"
               type="email"
               [(ngModel)]="newUserForm.email"
+              (blur)="markNewUserTouched('email')"
+              [attr.maxlength]="limits.emailMax"
               pInputText
               placeholder="ejemplo@correo.com"
               class="w-full"
+              [ngClass]="{ invalid: showNewUserFieldError('email') }"
               style="width: 100%"
             />
           </div>
+          <p *ngIf="showNewUserFieldError('email')" class="input-error">
+            {{ newUserErrors.email }}
+          </p>
+          <p
+            *ngIf="
+              !showNewUserFieldError('email') &&
+              newUserForm.role_id === 'role_participant'
+            "
+            class="input-hint"
+          >
+            Los participantes deben usar una cuenta de Gmail (@gmail.com).
+          </p>
         </div>
+
         <div class="form-group">
-          <label for="newUserPhone">Teléfono</label>
+          <div class="field-label-row">
+            <label for="newUserPhone">Teléfono *</label>
+            <span class="field-counter"
+              >{{ (newUserForm.phone || "").length }}/{{
+                limits.phoneMax
+              }}</span
+            >
+          </div>
           <div class="p-input-icon-left w-full" style="width: 100%">
             <i class="pi pi-phone"></i>
             <input
               id="newUserPhone"
-              type="text"
+              type="tel"
+              inputmode="tel"
               [(ngModel)]="newUserForm.phone"
+              (blur)="markNewUserTouched('phone')"
+              [attr.maxlength]="limits.phoneMax"
               pInputText
-              placeholder="Ej: +541123456789"
+              placeholder="Ej: +54 9 11 1234-5678"
               class="w-full"
+              [ngClass]="{ invalid: showNewUserFieldError('phone') }"
               style="width: 100%"
             />
           </div>
+          <p *ngIf="showNewUserFieldError('phone')" class="input-error">
+            {{ newUserErrors.phone }}
+          </p>
         </div>
-        <ng-container *ngIf="newUserForm.role_id === 'role_participant'">
+      </div>
+
+      <div class="form-group">
+        <span class="pseudo-label" id="newUserRoleLabel"
+          >Rol del usuario *</span
+        >
+
+        <app-role-carousel
+          *ngIf="showNewUserModal"
+          [roles]="availableNewRoleCards"
+          [selectedRole]="newUserForm.role_id"
+          ariaLabelledBy="newUserRoleLabel"
+          ariaLabel="Selector de rol del usuario"
+          (selectedRoleChange)="onNewUserRoleSelected($event)"
+        ></app-role-carousel>
+        <p *ngIf="showNewUserFieldError('role_id')" class="input-error">
+          {{ newUserErrors.role_id }}
+        </p>
+      </div>
+
+      <ng-container *ngIf="newUserForm.role_id === 'role_participant'">
+        <div class="new-user-row">
           <div class="form-group">
-            <label for="newUserDni">DNI</label>
+            <div class="field-label-row">
+              <label for="newUserDni">DNI *</label>
+              <span class="field-counter"
+                >{{ (newUserForm.dni || "").length }}/{{ dniMaxLength }}</span
+              >
+            </div>
             <input
               id="newUserDni"
               type="text"
               inputmode="numeric"
-              maxlength="8"
+              [attr.maxlength]="dniMaxLength"
               [(ngModel)]="newUserForm.dni"
+              (blur)="markNewUserTouched('dni')"
               pInputText
               placeholder="Sin puntos, ej: 30111222"
               class="w-full"
+              [ngClass]="{ invalid: showNewUserFieldError('dni') }"
               style="width: 100%"
             />
+            <p *ngIf="showNewUserFieldError('dni')" class="input-error">
+              {{ newUserErrors.dni }}
+            </p>
           </div>
           <div class="form-group">
-            <label for="newUserAddress">Dirección</label>
+            <div class="field-label-row">
+              <label for="newUserAddress">Dirección *</label>
+              <span class="field-counter"
+                >{{ (newUserForm.address || "").length }}/{{
+                  addressMaxLength
+                }}</span
+              >
+            </div>
             <input
               id="newUserAddress"
               type="text"
+              [attr.maxlength]="addressMaxLength"
               [(ngModel)]="newUserForm.address"
+              (blur)="markNewUserTouched('address')"
               pInputText
               placeholder="Calle, número y barrio"
               class="w-full"
+              [ngClass]="{ invalid: showNewUserFieldError('address') }"
               style="width: 100%"
             />
-          </div>
-          <p class="input-hint">
-            El participante usa una cuenta de Gmail. DNI, dirección y teléfono
-            son obligatorios.
-          </p>
-        </ng-container>
-        <div class="form-group">
-          <label for="newUserPassword">Contraseña</label>
-          <div class="p-input-icon-left w-full" style="width: 100%">
-            <i class="pi pi-lock"></i>
-            <input
-              id="newUserPassword"
-              type="password"
-              [(ngModel)]="newUserForm.password"
-              pInputText
-              placeholder="Escriba una contraseña segura"
-              class="w-full"
-              style="width: 100%"
-            />
+            <p *ngIf="showNewUserFieldError('address')" class="input-error">
+              {{ newUserErrors.address }}
+            </p>
           </div>
         </div>
-        <div class="form-group">
-          <label for="newUserRole">Rol del usuario</label>
-          <select
-            id="newUserRole"
-            [(ngModel)]="newUserForm.role_id"
-            class="form-control"
-            style="
-              width: 100%;
-              padding: 0.5rem;
-              border: 1px solid #ccc;
-              border-radius: 4px;
-              height: 42px;
+      </ng-container>
+
+      <div class="form-group">
+        <div class="field-label-row">
+          <label for="newUserPassword">Contraseña *</label>
+          <span class="field-counter"
+            >{{ (newUserForm.password || "").length }}/{{
+              limits.passwordMax
+            }}</span
+          >
+        </div>
+        <div
+          class="p-input-icon-left w-full password-input-wrapper"
+          style="width: 100%"
+        >
+          <i class="pi pi-lock"></i>
+          <input
+            id="newUserPassword"
+            [type]="showNewUserPassword ? 'text' : 'password'"
+            [(ngModel)]="newUserForm.password"
+            (blur)="markNewUserTouched('password')"
+            [attr.maxlength]="limits.passwordMax"
+            pInputText
+            placeholder="Mínimo 8 caracteres, mayúscula, minúscula y símbolo"
+            class="w-full new-user-password-input"
+            [ngClass]="{ invalid: showNewUserFieldError('password') }"
+            style="width: 100%"
+          />
+          <button
+            class="password-toggle-btn"
+            type="button"
+            [attr.aria-label]="
+              showNewUserPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
+            "
+            [attr.aria-pressed]="showNewUserPassword"
+            (click)="toggleNewUserPasswordVisibility()"
+          >
+            <lucide-angular
+              [img]="showNewUserPassword ? EyeOffIcon : EyeIcon"
+              [size]="18"
+            ></lucide-angular>
+          </button>
+        </div>
+        <ul class="password-checklist" aria-label="Requisitos de contraseña">
+          <li
+            class="password-req"
+            [class.met]="
+              newUserPasswordRequirements.minLength &&
+              newUserPasswordRequirements.maxLength
+            "
+            [class.unmet]="
+              (newUserSubmitted || newUserTouched.password) &&
+              !(
+                newUserPasswordRequirements.minLength &&
+                newUserPasswordRequirements.maxLength
+              )
             "
           >
-            <option value="" disabled selected>Seleccione un rol</option>
-            <option *ngFor="let role of availableNewRoles" [value]="role">
-              {{ newRoleLabel(role) }}
-            </option>
-          </select>
-          <p class="input-hint">
-            <span *ngIf="newUserForm.role_id === 'role_volunteer'"
-              >El voluntario tendrá acceso a gestionar participantes y
-              cursos.</span
-            >
-            <span *ngIf="newUserForm.role_id === 'role_teacher'"
-              >El docente tendrá acceso al portal educativo.</span
-            >
-            <span *ngIf="newUserForm.role_id === ROLE_TEACHER_EXTERNAL"
-              >El docente externo solo sube material a la biblioteca pública
-              (queda pendiente de moderación).</span
-            >
-            <span *ngIf="newUserForm.role_id === 'role_participant'"
-              >El participante podrá acceder a cursos y talleres.</span
-            >
-            <span *ngIf="newUserForm.role_id === 'role_company'"
-              >La empresa podrá publicar ofertas laborales.</span
-            >
-            <span *ngIf="newUserForm.role_id === 'role_admin'"
-              >El administrador tendrá acceso total al sistema.</span
-            >
-          </p>
-        </div>
+            {{ limits.registerPasswordMin }}–{{ limits.passwordMax }} caracteres
+          </li>
+          <li
+            class="password-req"
+            [class.met]="newUserPasswordRequirements.hasUpper"
+            [class.unmet]="
+              (newUserSubmitted || newUserTouched.password) &&
+              !newUserPasswordRequirements.hasUpper
+            "
+          >
+            Una mayúscula
+          </li>
+          <li
+            class="password-req"
+            [class.met]="newUserPasswordRequirements.hasLower"
+            [class.unmet]="
+              (newUserSubmitted || newUserTouched.password) &&
+              !newUserPasswordRequirements.hasLower
+            "
+          >
+            Una minúscula
+          </li>
+          <li
+            class="password-req"
+            [class.met]="newUserPasswordRequirements.hasSpecial"
+            [class.unmet]="
+              (newUserSubmitted || newUserTouched.password) &&
+              !newUserPasswordRequirements.hasSpecial
+            "
+          >
+            Un carácter especial (!&#64;#$%)
+          </li>
+        </ul>
+        <p *ngIf="showNewUserFieldError('password')" class="input-error">
+          {{ newUserErrors.password }}
+        </p>
       </div>
     </div>
     <ng-template pTemplate="footer">
@@ -1182,9 +1319,7 @@
           type="button"
           class="btn-save"
           (click)="createUser()"
-          [disabled]="
-            !newUserForm.email || !newUserForm.password || !newUserForm.role_id
-          "
+          [disabled]="!isNewUserFormValid"
         >
           Crear usuario
         </button>

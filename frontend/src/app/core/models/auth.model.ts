@@ -116,6 +116,8 @@ export interface RegisterRequest {
   role: string;
   /** Solo con role "teacher": docente externo (biblioteca pública). */
   is_external?: boolean;
+  /** Obligatorio con role "company". */
+  cuit?: string;
 }
 
 export interface UpdateBaseProfile {
