@@ -388,6 +388,10 @@ func (c *AuthController) GetUserProfile(w http.ResponseWriter, r *http.Request) 
 
 	profile, err := c.authService.GetUserProfile(r.Context(), id)
 	if err != nil {
+		if errors.Is(err, services.ErrForbiddenProfileAccess) {
+			writeJSONError(w, http.StatusForbidden, err.Error())
+			return
+		}
 		writeJSONError(w, http.StatusNotFound, err.Error())
 		return
 	}

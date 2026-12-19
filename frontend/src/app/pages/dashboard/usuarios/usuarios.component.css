@@ -748,6 +748,13 @@
   border-color: #ffcdd2;
 }
 
+.detail-role-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
 @media (max-width: 640px) {
   .new-user-row {
     grid-template-columns: minmax(0, 1fr);

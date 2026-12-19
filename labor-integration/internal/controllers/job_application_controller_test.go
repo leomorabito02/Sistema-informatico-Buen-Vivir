@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -79,5 +80,60 @@ func TestJobApplicationController_ErrorInternoNoExponeDetalle(t *testing.T) {
 	}
 	if strings.Contains(w.Body.String(), "firestore") {
 		t.Errorf("la respuesta expone el error interno: %q", w.Body.String())
+	}
+}
+
+func listByParticipantReq(participantID, userID, role string) *httptest.ResponseRecorder {
+	req := withID(httptest.NewRequest(http.MethodGet, "/participants/target/applications", nil), participantID)
+	if userID != "" {
+		req.Header.Set(headerUserID, userID)
+	}
+	req.Header.Set(headerUserRole, role)
+	w := httptest.NewRecorder()
+	newAppController(nil).ListByParticipant(w, req)
+	return w
+}
+
+func assertEmptyApplicationArray(t *testing.T, role string, w *httptest.ResponseRecorder) {
+	t.Helper()
+	if w.Code != http.StatusOK {
+		t.Fatalf("role %q: status = %d, want %d", role, w.Code, http.StatusOK)
+	}
+	var got []*models.JobApplication
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatalf("role %q: invalid json %q: %v", role, w.Body.String(), err)
+	}
+	if got == nil {
+		t.Fatalf("role %q: expected non-nil empty slice", role)
+	}
+}
+
+func TestJobApplicationController_ListByParticipant_MissingUserReturns401(t *testing.T) {
+	w := listByParticipantReq("usr-1", "", "role_admin")
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", w.Code, http.StatusUnauthorized)
+	}
+}
+
+func TestJobApplicationController_ListByParticipant_NonStaffReturns403(t *testing.T) {
+	for _, role := range []string{"role_participant", "role_company", "role_teacher", ""} {
+		w := listByParticipantReq("usr-1", "actor-1", role)
+		if w.Code != http.StatusForbidden {
+			t.Errorf("role %q: status = %d, want %d", role, w.Code, http.StatusForbidden)
+		}
+	}
+}
+
+func TestJobApplicationController_ListByParticipant_EmptyIDReturns400(t *testing.T) {
+	w := listByParticipantReq("   ", "admin-1", "role_admin")
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", w.Code, http.StatusBadRequest)
+	}
+}
+
+func TestJobApplicationController_ListByParticipant_StaffReturns200Array(t *testing.T) {
+	for _, role := range []string{"role_admin", "role_dev", "role_volunteer"} {
+		w := listByParticipantReq("usr-1", "staff-1", role)
+		assertEmptyApplicationArray(t, role, w)
 	}
 }

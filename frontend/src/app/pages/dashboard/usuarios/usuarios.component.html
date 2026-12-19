@@ -437,14 +437,36 @@
           </ng-template>
         </div>
 
-        <div
+        <!-- Teacher Fields -->
+        <p *ngIf="roleData['specialization']">
+          <strong>Especialización:</strong> {{ roleData["specialization"] }}
+        </p>
+        <p *ngIf="roleData['is_external'] !== undefined">
+          <strong>Docente externo:</strong>
+          {{ roleData["is_external"] ? "Sí" : "No" }}
+        </p>
+
+        <!-- Company Fields -->
+        <p *ngIf="roleData['business_name']">
+          <strong>Empresa:</strong> {{ roleData["business_name"] }}
+        </p>
+        <p *ngIf="roleData['cuit']">
+          <strong>CUIT:</strong> {{ roleData["cuit"] }}
+        </p>
+      </div>
+      <ng-template #noRoleData>
+        <p class="text-muted">No hay información adicional para este rol.</p>
+      </ng-template>
+
+      <div
+        *ngIf="
+          selectedUser.originalUser?.role_id === 'role_participant' ||
+          canExportUserData(selectedUser)
+        "
+        class="detail-role-actions"
+      >
+        <ng-container
           *ngIf="selectedUser.originalUser?.role_id === 'role_participant'"
-          style="
-            grid-column: 1 / -1;
-            display: flex;
-            gap: 10px;
-            margin-top: 10px;
-          "
         >
           <a
             [href]="'/cv-public/' + selectedUser.originalUser?.user_id"
@@ -466,28 +488,29 @@
             <i class="pi pi-pencil mr-2" style="margin-right: 0.5rem"></i>
             Editar CV
           </button>
-        </div>
-
-        <!-- Teacher Fields -->
-        <p *ngIf="roleData['specialization']">
-          <strong>Especialización:</strong> {{ roleData["specialization"] }}
-        </p>
-        <p *ngIf="roleData['is_external'] !== undefined">
-          <strong>Docente externo:</strong>
-          {{ roleData["is_external"] ? "Sí" : "No" }}
-        </p>
-
-        <!-- Company Fields -->
-        <p *ngIf="roleData['business_name']">
-          <strong>Empresa:</strong> {{ roleData["business_name"] }}
-        </p>
-        <p *ngIf="roleData['cuit']">
-          <strong>CUIT:</strong> {{ roleData["cuit"] }}
-        </p>
+        </ng-container>
+        <button
+          *ngIf="canExportUserData(selectedUser)"
+          type="button"
+          class="p-button p-button-sm p-button-outlined"
+          [disabled]="isExportingUserData"
+          (click)="exportSelectedUserData()"
+        >
+          <i
+            [class]="
+              isExportingUserData
+                ? 'pi pi-spin pi-spinner mr-2'
+                : 'pi pi-download mr-2'
+            "
+            style="margin-right: 0.5rem"
+          ></i>
+          {{
+            isExportingUserData
+              ? "Generando PDF..."
+              : "Descargar informe en PDF"
+          }}
+        </button>
       </div>
-      <ng-template #noRoleData>
-        <p class="text-muted">No hay información adicional para este rol.</p>
-      </ng-template>
 
       <div>
         <hr class="detail-divider" />

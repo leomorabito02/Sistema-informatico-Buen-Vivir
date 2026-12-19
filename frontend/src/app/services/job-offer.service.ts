@@ -123,6 +123,16 @@ export class JobOfferService {
     );
   }
 
+  /** Fetches job applications for a specific participant (staff roles). */
+  getApplicationsByParticipant(
+    userOrParticipantId: string,
+  ): Observable<JobApplication[]> {
+    return this.http.get<JobApplication[]>(
+      `${environment.apiUrl}/api/v1/labor-integration/participants/${encodeURIComponent(userOrParticipantId)}/applications`,
+      { withCredentials: true },
+    );
+  }
+
   updateApplicationStatus(
     applicationId: string,
     status: string,

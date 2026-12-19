@@ -486,6 +486,18 @@ export class EducationService {
       .pipe(catchError(this.handleError));
   }
 
+  /** Fetches enrolled courses, activities, submissions, and progress for a participant (staff roles). */
+  getParticipantCoursesDetail(
+    participantId: string,
+  ): Observable<ParticipantCourseDetail[]> {
+    return this.http
+      .get<ParticipantCourseDetail[]>(
+        `${this.base}/api/participants/${encodeURIComponent(participantId)}/cursos`,
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
   getTeacherCourses(teacherId: string): Observable<Course[]> {
     return this.http
       .get<Course[]>(`${this.base}/api/docentes/${teacherId}/cursos`, {

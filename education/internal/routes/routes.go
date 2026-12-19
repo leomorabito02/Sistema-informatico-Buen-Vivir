@@ -63,7 +63,7 @@ func RegisterRoutes(
 
 		// -- adjuntos de una entrega: cualquier rol autenticado llega,
 		//    y SubmissionController.DownloadFile decide por rol (admin/
-		//    voluntario: todo; docente: sus cursos; participante: lo suyo).
+		//    voluntario: todas; docente: sus cursos; participante: lo suyo).
 		r.Get("/api/entregas/{entregaId}/archivos/{indice}", ctrls.Submission.DownloadFile)
 		// -- comentarios de una entrega: leen los que ven la entrega; comentan
 		//    el docente del curso, admin y voluntario (lo decide el controller).
@@ -73,70 +73,13 @@ func RegisterRoutes(
 		// -- escritura: exclusiva de role_admin --
 		// Cada verbo se registra suelto: r.Route haría un Mount de chi que tapa el GET del
 		// mismo path registrado arriba para cualquier rol.
-		r.Group(func(r chi.Router) {
-			r.Use(middlewares.RequireRole("role_admin"))
-
-			// GET estático: chi lo resuelve antes que /api/cursos/{id}
-			// (registrado arriba para cualquier rol), así que no lo tapa.
-			r.Get("/api/cursos/borradores", ctrls.Course.ListDrafts)
-
-			// Dashboard: todas las habilidades ganadas. Ruta estática, no
-			// choca con GET /api/habilidades (catálogo, más abajo).
-			r.Get("/api/habilidades/otorgadas", ctrls.Skill.GrantedSkills)
-
-			r.Post("/api/cursos", ctrls.Course.Create)
-			r.Put(apiCursosID, ctrls.Course.Update)
-			r.Delete(apiCursosID, ctrls.Course.Delete)
-			r.Post("/api/cursos/{id}/publicar", ctrls.Course.Publish)
-			r.Post("/api/cursos/{id}/despublicar", ctrls.Course.Unpublish)
-
-			r.Post("/api/areas-formativas", ctrls.TrainingArea.Create)
-			r.Put("/api/areas-formativas/{id}", ctrls.TrainingArea.Update)
-			r.Delete("/api/areas-formativas/{id}", ctrls.TrainingArea.Delete)
-
-			// borrar material: solo admin (no hay modelo de ownership de
-			// materiales, un material puede estar linkeado a varios cursos).
-			r.Delete("/api/materiales/{id}", ctrls.Material.Delete)
-			// HU-14: en qué cursos está el material, para avisar antes de borrarlo.
-			r.Get("/api/materiales/{id}/cursos", ctrls.Material.CursosQueUsan)
-
-			// cuántos inscriptos activos tiene un curso: el aviso antes
-			// de darlo de baja (HU-16; el DELETE de arriba es la baja lógica)
-			r.Get("/api/cursos/{id}/inscriptos-activos", ctrls.Enrollment.CountActive)
-
-			// registro de auditoría de Educación, solo lectura
-			if ctrls.Auditoria != nil {
-				r.Get("/api/auditoria", ctrls.Auditoria.List)
-			}
-
-			// moderación de comentarios (HU-24)
-			if ctrls.Comment != nil {
-				r.Delete("/api/comentarios/{id}", ctrls.Comment.Delete)
-			}
-
-			// moderación de contenido de docentes externos (HU-23) y
-			// quién descargó de la biblioteca (HU-25)
-			if ctrls.TeacherContent != nil {
-				r.Get("/api/contenidos-docentes", ctrls.TeacherContent.List)
-				r.Post("/api/contenidos-docentes/{id}/moderacion", ctrls.TeacherContent.Moderate)
-				r.Get("/api/biblioteca/descargas", ctrls.TeacherContent.ListDownloads)
-			}
-		})
+		registerAdminRoutes(r, ctrls, apiCursosID)
 
 		// -- contenido docente (HU-23): lo sube cualquier docente,
 		//    interno o externo (es lo único que ve el externo). Editar
 		//    es del dueño mientras está pendiente; borrar y bajar el
 		//    archivo los decide el service por rol y dueño.
-		if ctrls.TeacherContent != nil {
-			r.Group(func(r chi.Router) {
-				r.Use(middlewares.RequireRole("role_teacher"))
-				r.Post("/api/contenidos-docentes", ctrls.TeacherContent.Upload)
-				r.Get("/api/contenidos-docentes/mios", ctrls.TeacherContent.ListMine)
-				r.Put("/api/contenidos-docentes/{id}", ctrls.TeacherContent.Update)
-			})
-			r.Delete("/api/contenidos-docentes/{id}", ctrls.TeacherContent.Delete)
-			r.Get("/api/contenidos-docentes/{id}/archivo", ctrls.TeacherContent.File)
-		}
+		registerTeacherContentRoutes(r, ctrls)
 
 		// -- materiales: crear/subir/editar los puede hacer admin o docente interno.
 		// Borrar es solo admin.
@@ -153,42 +96,7 @@ func RegisterRoutes(
 		// -- inscripción, actividades, asistencia por actividad (solo lectura) y asistencia
 		// general: role_admin o role_volunteer (HU-18, HU-19, HU-19bis). Rutas sueltas para
 		// evitar el Mount de chi.
-		r.Group(func(r chi.Router) {
-			r.Use(middlewares.RequireRole("role_admin", "role_volunteer"))
-
-			r.Post("/api/cursos/{id}/inscripciones", ctrls.Enrollment.Enroll)
-			r.Get("/api/cursos/{id}/inscripciones", ctrls.Enrollment.List)
-			// progreso formativo de cualquier curso (HU-20), para la
-			// pantalla Seguimiento de admin y voluntario
-			if ctrls.Progress != nil {
-				r.Get("/api/cursos/{id}/progreso", ctrls.Progress.CourseProgress)
-			}
-
-			r.Get("/api/cursos/{id}/actividades", ctrls.Activity.List)
-			r.Post("/api/cursos/{id}/actividades", ctrls.Activity.Create)
-			r.Put("/api/actividades/{actividadId}", ctrls.Activity.Update)
-			r.Delete("/api/actividades/{actividadId}", ctrls.Activity.Delete)
-			r.Get("/api/actividades/{actividadId}/entregas", ctrls.Activity.ListSubmissions)
-
-			r.Get("/api/actividades/{actividadId}/asistencia", ctrls.Attendance.List)
-
-			r.Get("/api/asistencia-general", ctrls.GeneralAttendance.List)
-			r.Post("/api/asistencia-general", ctrls.GeneralAttendance.Register)
-			r.Get("/api/asistencia-general/reporte", ctrls.GeneralAttendance.Report)
-
-			r.Get("/api/participants/{id}/inscripciones", ctrls.Enrollment.ListByParticipant)
-			r.Get("/api/participants/{id}/habilidades", ctrls.Skill.ParticipantSkills)
-			r.Get("/api/docentes/{id}/cursos", ctrls.Course.ListByTeacherAdmin)
-
-			r.Post("/api/bulk-cursos-usuarios", ctrls.Enrollment.GetBulkUserCourses)
-
-			// buscador de los selectores de participantes y su historial
-			// de asistencia por curso (HU-19)
-			if ctrls.Participante != nil {
-				r.Get("/api/participantes", ctrls.Participante.Buscar)
-				r.Get("/api/participants/{id}/asistencia", ctrls.Participante.HistorialAsistencia)
-			}
-		})
+		registerStaffRoutes(r, ctrls)
 
 		// -- habilidades de las actividades (HU-21 / HU-58): admin,
 		//    voluntario y docente interno. El docente solo opera sobre
@@ -235,5 +143,101 @@ func RegisterRoutes(
 			r.Post("/actividades/{actividadId}/entrega", ctrls.Submission.Submit)
 			r.Get("/habilidades", ctrls.Skill.MySkills)
 		})
+	})
+}
+
+func registerAdminRoutes(r chi.Router, ctrls Controllers, apiCursosID string) {
+	r.Group(func(r chi.Router) {
+		r.Use(middlewares.RequireRole("role_admin"))
+
+		// GET estático: chi lo resuelve antes que /api/cursos/{id}
+		// (registrado arriba para cualquier rol), así que no lo tapa.
+		r.Get("/api/cursos/borradores", ctrls.Course.ListDrafts)
+
+		// Dashboard: todas las habilidades ganadas. Ruta estática, no
+		// choca con GET /api/habilidades (catálogo, más abajo).
+		r.Get("/api/habilidades/otorgadas", ctrls.Skill.GrantedSkills)
+
+		r.Post("/api/cursos", ctrls.Course.Create)
+		r.Put(apiCursosID, ctrls.Course.Update)
+		r.Delete(apiCursosID, ctrls.Course.Delete)
+		r.Post("/api/cursos/{id}/publicar", ctrls.Course.Publish)
+		r.Post("/api/cursos/{id}/despublicar", ctrls.Course.Unpublish)
+
+		r.Post("/api/areas-formativas", ctrls.TrainingArea.Create)
+		r.Put("/api/areas-formativas/{id}", ctrls.TrainingArea.Update)
+		r.Delete("/api/areas-formativas/{id}", ctrls.TrainingArea.Delete)
+
+		// borrar material: solo admin (no hay modelo de ownership de
+		// materiales, un material puede estar linkeado a varios cursos).
+		r.Delete("/api/materiales/{id}", ctrls.Material.Delete)
+		// HU-14: en qué cursos está el material, para avisar antes de borrarlo.
+		r.Get("/api/materiales/{id}/cursos", ctrls.Material.CursosQueUsan)
+
+		// cuántos inscriptos activos tiene un curso: el aviso antes
+		// de darlo de baja (HU-16; el DELETE de arriba es la baja lógica)
+		r.Get("/api/cursos/{id}/inscriptos-activos", ctrls.Enrollment.CountActive)
+
+		if ctrls.Auditoria != nil {
+			r.Get("/api/auditoria", ctrls.Auditoria.List)
+		}
+		if ctrls.Comment != nil {
+			r.Delete("/api/comentarios/{id}", ctrls.Comment.Delete)
+		}
+		if ctrls.TeacherContent != nil {
+			r.Get("/api/contenidos-docentes", ctrls.TeacherContent.List)
+			r.Post("/api/contenidos-docentes/{id}/moderacion", ctrls.TeacherContent.Moderate)
+			r.Get("/api/biblioteca/descargas", ctrls.TeacherContent.ListDownloads)
+		}
+	})
+}
+
+func registerTeacherContentRoutes(r chi.Router, ctrls Controllers) {
+	if ctrls.TeacherContent == nil {
+		return
+	}
+	r.Group(func(r chi.Router) {
+		r.Use(middlewares.RequireRole("role_teacher"))
+		r.Post("/api/contenidos-docentes", ctrls.TeacherContent.Upload)
+		r.Get("/api/contenidos-docentes/mios", ctrls.TeacherContent.ListMine)
+		r.Put("/api/contenidos-docentes/{id}", ctrls.TeacherContent.Update)
+	})
+	r.Delete("/api/contenidos-docentes/{id}", ctrls.TeacherContent.Delete)
+	r.Get("/api/contenidos-docentes/{id}/archivo", ctrls.TeacherContent.File)
+}
+
+func registerStaffRoutes(r chi.Router, ctrls Controllers) {
+	r.Group(func(r chi.Router) {
+		r.Use(middlewares.RequireRole("role_admin", "role_volunteer"))
+
+		r.Post("/api/cursos/{id}/inscripciones", ctrls.Enrollment.Enroll)
+		r.Get("/api/cursos/{id}/inscripciones", ctrls.Enrollment.List)
+		if ctrls.Progress != nil {
+			r.Get("/api/cursos/{id}/progreso", ctrls.Progress.CourseProgress)
+		}
+
+		r.Get("/api/cursos/{id}/actividades", ctrls.Activity.List)
+		r.Post("/api/cursos/{id}/actividades", ctrls.Activity.Create)
+		r.Put("/api/actividades/{actividadId}", ctrls.Activity.Update)
+		r.Delete("/api/actividades/{actividadId}", ctrls.Activity.Delete)
+		r.Get("/api/actividades/{actividadId}/entregas", ctrls.Activity.ListSubmissions)
+
+		r.Get("/api/actividades/{actividadId}/asistencia", ctrls.Attendance.List)
+
+		r.Get("/api/asistencia-general", ctrls.GeneralAttendance.List)
+		r.Post("/api/asistencia-general", ctrls.GeneralAttendance.Register)
+		r.Get("/api/asistencia-general/reporte", ctrls.GeneralAttendance.Report)
+
+		r.Get("/api/participants/{id}/inscripciones", ctrls.Enrollment.ListByParticipant)
+		r.Get("/api/participants/{id}/cursos", ctrls.Submission.ListParticipantCoursesDetail)
+		r.Get("/api/participants/{id}/habilidades", ctrls.Skill.ParticipantSkills)
+		r.Get("/api/docentes/{id}/cursos", ctrls.Course.ListByTeacherAdmin)
+
+		r.Post("/api/bulk-cursos-usuarios", ctrls.Enrollment.GetBulkUserCourses)
+
+		if ctrls.Participante != nil {
+			r.Get("/api/participantes", ctrls.Participante.Buscar)
+			r.Get("/api/participants/{id}/asistencia", ctrls.Participante.HistorialAsistencia)
+		}
 	})
 }
