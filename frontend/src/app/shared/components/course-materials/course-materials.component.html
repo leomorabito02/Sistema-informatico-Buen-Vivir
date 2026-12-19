@@ -38,17 +38,19 @@
 
   <ul *ngIf="materials.length > 0" class="materials-grid">
     <li *ngFor="let m of materials" class="material-card">
-      <div class="material-icon" aria-hidden="true">
-        <i [class]="iconFor(m)"></i>
-      </div>
-      <div class="material-body">
-        <span class="material-title">{{ m.title }}</span>
-        <p-tag
-          *ngIf="m.type"
-          [value]="m.type"
-          severity="secondary"
-          styleClass="material-type-tag"
-        ></p-tag>
+      <div class="material-card-top">
+        <div class="material-icon" aria-hidden="true">
+          <i [class]="iconFor(m)"></i>
+        </div>
+        <div class="material-body">
+          <span class="material-title">{{ m.title }}</span>
+          <p-tag
+            *ngIf="m.type"
+            [value]="m.type"
+            severity="secondary"
+            styleClass="material-type-tag"
+          ></p-tag>
+        </div>
       </div>
       <div class="material-card-actions">
         <a

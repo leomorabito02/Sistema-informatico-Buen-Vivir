@@ -52,18 +52,26 @@
   padding: 0;
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 0.85rem;
 }
 
 .material-card {
   display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  padding: 0.85rem 1rem;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
   border: 1px solid var(--neutral-200, #e7e6da);
   border-radius: 0.65rem;
   background: var(--neutral-50, #faf9f5);
+}
+
+.material-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
 }
 
 .material-icon {
@@ -84,32 +92,38 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  align-items: flex-start;
+  gap: 0.35rem;
 }
 
 .material-title {
   font-weight: 600;
-  font-size: 0.94rem;
+  font-size: 0.95rem;
+  line-height: 1.35;
   color: var(--neutral-900, #262622);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .material-card-actions {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  flex-shrink: 0;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--neutral-200, #e7e6da);
 }
 
 .material-open-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  justify-content: center;
+  gap: 0.4rem;
+  flex: 1;
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--green-700, #3d4a30);
   text-decoration: none;
-  padding: 0.35rem 0.65rem;
+  padding: 0.42rem 0.75rem;
   border-radius: 0.45rem;
   border: 1px solid var(--green-700, #3d4a30);
   white-space: nowrap;
