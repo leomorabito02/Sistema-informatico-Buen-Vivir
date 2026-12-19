@@ -46,6 +46,7 @@ import {
   RoleCarouselComponent,
   RoleCarouselItem,
 } from "../../../shared/components/role-carousel/role-carousel.component";
+import { AsistenciaPersonalPanelComponent } from "../../../shared/components/asistencia-personal-panel/asistencia-personal-panel.component";
 
 export interface DashboardUser {
   id: string;
@@ -394,6 +395,7 @@ export function validateNewUserForm(
     ProgressSpinnerModule,
     SkeletonModule,
     RoleCarouselComponent,
+    AsistenciaPersonalPanelComponent,
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: "./usuarios.component.html",
@@ -428,6 +430,9 @@ export class UsuariosComponent implements OnInit {
   });
 
   isExportingUserData = false;
+  showPersonalAttendanceModal = false;
+  attendanceParticipantId = "";
+  attendanceParticipantName = "";
 
   searchTerm: string = "";
   /** Mostrar solo las cuentas pendientes de aprobación (HU-12, HU-38). */
@@ -1428,6 +1433,52 @@ export class UsuariosComponent implements OnInit {
     } finally {
       this.isExportingUserData = false;
     }
+  }
+
+  /** Opens the consolidated personal attendance modal for a participant. */
+  async openPersonalAttendance(user: DashboardUser | null): Promise<void> {
+    if (
+      !user ||
+      user.originalUser?.role_id !== "role_participant" ||
+      !this.canExportUserData(user)
+    ) {
+      return;
+    }
+    const userId = user.originalUser?.user_id || user.id;
+    if (!userId) return;
+
+    let participantId = user.profileData?.role_data?.participant_id as
+      | string
+      | undefined;
+    if (!participantId && !user.profileData) {
+      try {
+        const profile = await firstValueFrom(
+          this.usersService.getUserProfile(userId),
+        );
+        user.profileData = profile;
+        participantId = profile?.role_data?.participant_id as
+          | string
+          | undefined;
+      } catch {
+        // Fallback to userId if profile lookup fails temporarily.
+      }
+    }
+
+    this.attendanceParticipantId = participantId || userId;
+    this.attendanceParticipantName = user.name || "";
+    this.showPersonalAttendanceModal = true;
+  }
+
+  openPersonalAttendanceFullPage(): void {
+    if (!this.attendanceParticipantId) return;
+    this.showPersonalAttendanceModal = false;
+    this.showDetailModal = false;
+    void this.router.navigate(["/dashboard/asistencia-personal"], {
+      queryParams: {
+        participanteId: this.attendanceParticipantId,
+        nombre: this.attendanceParticipantName || undefined,
+      },
+    });
   }
 
   onDocumentSelected(event: any) {

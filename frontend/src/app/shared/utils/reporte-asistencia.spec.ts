@@ -1,9 +1,12 @@
-import { Activity } from "../../core/models/education.model";
+import { Activity, PersonalAttendanceReport } from "../../core/models/education.model";
 import {
   generarCsv,
+  generarCsvMultiSeccion,
   generarPdf,
+  generarPdfMultiSeccion,
   reporteAsistenciaCurso,
   reporteAsistenciaGeneral,
+  reporteAsistenciaPersonal,
 } from "./reporte-asistencia";
 
 async function leer(blob: Blob): Promise<string> {
@@ -89,6 +92,79 @@ describe("reporte-asistencia", () => {
       archivo: "x",
     });
     expect(pdf.size).toBeGreaterThan(0);
+    expect((await leer(pdf)).startsWith("%PDF")).toBeTrue();
+  });
+
+  it("arma, exporta CSV y PDF del reporte de asistencias personales", async () => {
+    // Arrange
+    const data: PersonalAttendanceReport = {
+      participanteId: "p1",
+      nombre: "Ana",
+      apellido: "Paz",
+      desde: "2026-09-01",
+      hasta: "2026-09-30",
+      resumenCentro: { total: 2, presentes: 1, ausentes: 1, porcentaje: 50 },
+      asistenciaCentro: [
+        {
+          participanteId: "p1",
+          fecha: "2026-09-10",
+          presente: true,
+          observacion: "Ok",
+        },
+        {
+          participanteId: "p1",
+          fecha: "2026-09-02",
+          presente: false,
+          observacion: "=mal",
+        },
+      ],
+      resumenCursos: {
+        cursosTotal: 1,
+        actividadesTotal: 2,
+        actividadesEntregadas: 1,
+        porcentaje: 50,
+      },
+      cursos: [
+        {
+          cursoId: "c1",
+          cursoTitulo: "Huerta",
+          estadoInscripcion: "activa",
+          fechaInscripcion: "2026-09-01T00:00:00Z",
+          actividadesTotal: 2,
+          actividadesEntregadas: 1,
+          porcentajeEntrega: 50,
+          actividades: [
+            {
+              actividadId: "a1",
+              titulo: "TP 1",
+              fechaActividad: "2026-09-05T00:00:00Z",
+              entregado: true,
+              fechaEntrega: "2026-09-06T00:00:00Z",
+            },
+            {
+              actividadId: "a2",
+              titulo: "TP 2",
+              fechaActividad: "2026-09-20T00:00:00Z",
+              entregado: false,
+            },
+          ],
+        },
+      ],
+    };
+
+    // Act
+    const reporte = reporteAsistenciaPersonal(data);
+    const csv = await leer(generarCsvMultiSeccion(reporte));
+    const pdf = await generarPdfMultiSeccion(reporte);
+
+    // Assert
+    expect(reporte.secciones).toHaveSize(2);
+    expect(reporte.archivo).toMatch(/^asistencias-personales-ana-paz-/);
+    expect(csv).toContain("1. Asistencias diarias al centro");
+    expect(csv).toContain("2. Entrega de trabajos por cursos");
+    expect(csv).toContain("'=mal");
+    expect(csv).toContain("Entregado");
+    expect(csv).toContain("Sin entregar");
     expect((await leer(pdf)).startsWith("%PDF")).toBeTrue();
   });
 });

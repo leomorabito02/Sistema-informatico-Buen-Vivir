@@ -238,6 +238,7 @@ func registerStaffRoutes(r chi.Router, ctrls Controllers) {
 		if ctrls.Participante != nil {
 			r.Get("/api/participantes", ctrls.Participante.Buscar)
 			r.Get("/api/participants/{id}/asistencia", ctrls.Participante.HistorialAsistencia)
+			r.Get("/api/participants/{id}/asistencia-personal", ctrls.Participante.AsistenciaPersonal)
 		}
 	})
 }

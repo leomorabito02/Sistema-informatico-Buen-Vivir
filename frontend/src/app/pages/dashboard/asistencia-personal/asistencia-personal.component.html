@@ -1,0 +1,39 @@
+<div class="page-container">
+  <div class="header-section">
+    <div>
+      <h1 class="page-title">Asistencia personal</h1>
+      <p class="page-subtitle">
+        Consultá y descargá las asistencias diarias al centro y entregas de
+        trabajos por curso de cada participante.
+      </p>
+    </div>
+  </div>
+
+  <p-card styleClass="p-card-shadow">
+    <div class="picker-row">
+      <label for="asistencia-personal-picker">Participante</label>
+      <app-participant-picker
+        inputId="asistencia-personal-picker"
+        placeholder="Buscá por nombre, apellido o DNI"
+        (seleccionado)="onParticipanteSeleccionado($event)"
+      ></app-participant-picker>
+    </div>
+
+    <div *ngIf="selectedParticipanteId; else emptySelection" class="panel-wrap">
+      <h2 class="participant-heading" *ngIf="selectedParticipanteNombre">
+        {{ selectedParticipanteNombre }}
+      </h2>
+      <app-asistencia-personal-panel
+        [participanteId]="selectedParticipanteId"
+        [participanteNombre]="selectedParticipanteNombre"
+      ></app-asistencia-personal-panel>
+    </div>
+
+    <ng-template #emptySelection>
+      <app-empty-state [compact]="true">
+        Elegí un participante para ver sus asistencias diarias y entregas de
+        trabajos por curso.
+      </app-empty-state>
+    </ng-template>
+  </p-card>
+</div>

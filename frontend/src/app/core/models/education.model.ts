@@ -289,6 +289,62 @@ export interface GeneralAttendanceInput {
   observacion?: string;
 }
 
+/** Daily center attendance record returned inside a personal attendance report. */
+export interface PersonalCenterRecord {
+  id?: string;
+  participanteId: string;
+  fecha: string;
+  presente: boolean;
+  observacion?: string;
+  updatedAt?: string;
+}
+
+export interface PersonalCenterSummary {
+  total: number;
+  presentes: number;
+  ausentes: number;
+  porcentaje: number;
+}
+
+export interface PersonalCoursesSummary {
+  cursosTotal: number;
+  actividadesTotal: number;
+  actividadesEntregadas: number;
+  porcentaje: number;
+}
+
+export interface PersonalActivityStatus {
+  actividadId: string;
+  titulo: string;
+  fechaActividad: string;
+  entregado: boolean;
+  fechaEntrega?: string;
+}
+
+export interface PersonalCourseSubmissionView {
+  cursoId: string;
+  cursoTitulo: string;
+  estadoInscripcion: EnrollmentEstado;
+  fechaInscripcion: string;
+  actividadesTotal: number;
+  actividadesEntregadas: number;
+  porcentajeEntrega: number;
+  actividades: PersonalActivityStatus[];
+}
+
+/** Consolidated personal attendance response (`GET /api/participants/{id}/asistencia-personal`). */
+export interface PersonalAttendanceReport {
+  participanteId: string;
+  nombre?: string;
+  apellido?: string;
+  desde?: string;
+  hasta?: string;
+  resumenCentro: PersonalCenterSummary;
+  asistenciaCentro: PersonalCenterRecord[];
+  resumenCursos: PersonalCoursesSummary;
+  cursos: PersonalCourseSubmissionView[];
+}
+
 /**
  * Progreso formativo (HU-20): actividades entregadas / total de
  * actividades del curso. `actividadesAsistidas` = actividades
@@ -318,7 +374,11 @@ export function richTextToPlain(
     }
     return "";
   };
-  return walk(doc).replace(/\n+$/g, "").trim();
+  let text = walk(doc);
+  while (text.endsWith("\n")) {
+    text = text.slice(0, -1);
+  }
+  return text.trim();
 }
 
 /**

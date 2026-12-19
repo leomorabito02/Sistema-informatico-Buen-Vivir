@@ -510,6 +510,21 @@
               : "Descargar informe en PDF"
           }}
         </button>
+        <button
+          *ngIf="
+            selectedUser.originalUser?.role_id === 'role_participant' &&
+            canExportUserData(selectedUser)
+          "
+          type="button"
+          class="p-button p-button-sm p-button-outlined"
+          (click)="openPersonalAttendance(selectedUser)"
+        >
+          <i
+            class="pi pi-calendar-clock mr-2"
+            style="margin-right: 0.5rem"
+          ></i>
+          Asistencias personales
+        </button>
       </div>
 
       <div>
@@ -565,6 +580,48 @@
             style="margin-right: 0.4rem"
           ></i>
           Editar
+        </button>
+      </div>
+    </ng-template>
+  </p-dialog>
+
+  <!-- Personal Attendance Modal -->
+  <p-dialog
+    [(visible)]="showPersonalAttendanceModal"
+    [modal]="true"
+    [header]="
+      'Asistencias personales' +
+      (attendanceParticipantName ? ' — ' + attendanceParticipantName : '')
+    "
+    [style]="{ width: '68vw', maxWidth: '1040px' }"
+    [breakpoints]="{ '960px': '90vw', '640px': '98vw' }"
+  >
+    <app-asistencia-personal-panel
+      *ngIf="showPersonalAttendanceModal && attendanceParticipantId"
+      [participanteId]="attendanceParticipantId"
+      [participanteNombre]="attendanceParticipantName"
+      [compacto]="true"
+    ></app-asistencia-personal-panel>
+    <ng-template pTemplate="footer">
+      <div class="modal-footer-actions">
+        <button
+          type="button"
+          class="btn-cancel"
+          (click)="openPersonalAttendanceFullPage()"
+        >
+          <i
+            class="pi pi-external-link"
+            aria-hidden="true"
+            style="margin-right: 0.4rem"
+          ></i>
+          Abrir en pantalla completa
+        </button>
+        <button
+          type="button"
+          class="btn-save"
+          (click)="showPersonalAttendanceModal = false"
+        >
+          Cerrar
         </button>
       </div>
     </ng-template>

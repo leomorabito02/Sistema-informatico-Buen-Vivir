@@ -282,6 +282,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: "asistencia-personal",
+        canActivate: [adminOrVolunteerGuard],
+        loadComponent: () =>
+          import("./pages/dashboard/asistencia-personal/asistencia-personal.component").then(
+            (m) => m.AsistenciaPersonalComponent,
+          ),
+      },
+      {
         path: "promocion-humana",
         canActivate: [adminOrVolunteerGuard],
         loadComponent: () =>

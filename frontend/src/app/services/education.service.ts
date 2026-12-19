@@ -33,6 +33,7 @@ import {
   ParticipantCourseDetail,
   ParticipantProgress,
   ParticipanteResumen,
+  PersonalAttendanceReport,
   RegistroAuditoria,
   Submission,
   SubmissionComment,
@@ -545,6 +546,23 @@ export class EducationService {
       .get<HistorialCurso[]>(
         `${this.base}/api/participants/${participanteId}/asistencia`,
         { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Fetches consolidated daily center attendance and course submissions for a participant. */
+  getParticipantPersonalAttendance(
+    participanteId: string,
+    desde = "",
+    hasta = "",
+  ): Observable<PersonalAttendanceReport> {
+    let params = new HttpParams();
+    if (desde.trim()) params = params.set("desde", desde.trim());
+    if (hasta.trim()) params = params.set("hasta", hasta.trim());
+    return this.http
+      .get<PersonalAttendanceReport>(
+        `${this.base}/api/participants/${encodeURIComponent(participanteId)}/asistencia-personal`,
+        { withCredentials: true, params },
       )
       .pipe(catchError(this.handleError));
   }

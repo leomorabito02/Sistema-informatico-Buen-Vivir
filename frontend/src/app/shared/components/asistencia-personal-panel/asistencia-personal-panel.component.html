@@ -1,0 +1,225 @@
+<div class="personal-panel" [class.compacto]="compacto">
+  <div class="panel-toolbar">
+    <div class="filtros-fecha">
+      <div class="date-field">
+        <label [attr.for]="'ap-desde-' + participanteId">Desde</label>
+        <p-datepicker
+          appendTo="body"
+          [inputId]="'ap-desde-' + participanteId"
+          [(ngModel)]="fechaDesde"
+          dateFormat="dd/mm/yy"
+          [showIcon]="true"
+          placeholder="Opcional"
+        ></p-datepicker>
+      </div>
+      <div class="date-field">
+        <label [attr.for]="'ap-hasta-' + participanteId">Hasta</label>
+        <p-datepicker
+          appendTo="body"
+          [inputId]="'ap-hasta-' + participanteId"
+          [(ngModel)]="fechaHasta"
+          dateFormat="dd/mm/yy"
+          [showIcon]="true"
+          placeholder="Opcional"
+        ></p-datepicker>
+      </div>
+      <p-button
+        label="Aplicar"
+        icon="pi pi-filter"
+        size="small"
+        [outlined]="true"
+        [disabled]="!rangoValido || loading"
+        (onClick)="cargar()"
+      ></p-button>
+      <p-button
+        *ngIf="tieneFiltrosFecha"
+        label="Ver todo"
+        size="small"
+        [text]="true"
+        [disabled]="loading"
+        (onClick)="limpiarFiltros()"
+      ></p-button>
+    </div>
+
+    <div class="descargas" *ngIf="reporte && !loading">
+      <p-button
+        label="Excel"
+        icon="pi pi-file-excel"
+        size="small"
+        [outlined]="true"
+        [loading]="generandoReporte === 'excel'"
+        [disabled]="generandoReporte !== null"
+        ariaLabel="Descargar asistencias personales en Excel"
+        (onClick)="descargar('excel')"
+      ></p-button>
+      <p-button
+        label="PDF"
+        icon="pi pi-file-pdf"
+        size="small"
+        [loading]="generandoReporte === 'pdf'"
+        [disabled]="generandoReporte !== null"
+        ariaLabel="Descargar asistencias personales en PDF"
+        (onClick)="descargar('pdf')"
+      ></p-button>
+    </div>
+  </div>
+
+  <small *ngIf="!rangoValido" class="error-rango">
+    La fecha "Desde" no puede ser posterior a "Hasta".
+  </small>
+
+  <app-error-state
+    *ngIf="error"
+    [message]="error"
+    (retry)="cargar()"
+  ></app-error-state>
+
+  <app-loading-state
+    *ngIf="loading"
+    variant="table"
+    label="Cargando asistencias personales…"
+  ></app-loading-state>
+
+  <ng-container *ngIf="reporte && !loading && !error">
+    <div class="resumen-grid">
+      <div class="resumen-card">
+        <span class="resumen-label">Asistencia diaria al centro</span>
+        <strong class="resumen-valor">
+          {{ reporte.resumenCentro.porcentaje | number: "1.0-0" }}%
+        </strong>
+        <span class="resumen-meta">
+          {{ reporte.resumenCentro.presentes }} presentes ·
+          {{ reporte.resumenCentro.ausentes }} ausentes ({{
+            reporte.resumenCentro.total
+          }}
+          registros)
+        </span>
+        <p-progressBar
+          [value]="reporte.resumenCentro.porcentaje"
+          [showValue]="false"
+        ></p-progressBar>
+      </div>
+
+      <div class="resumen-card">
+        <span class="resumen-label">Entrega de trabajos por cursos</span>
+        <strong class="resumen-valor">
+          {{ reporte.resumenCursos.porcentaje | number: "1.0-0" }}%
+        </strong>
+        <span class="resumen-meta">
+          {{ reporte.resumenCursos.actividadesEntregadas }} de
+          {{ reporte.resumenCursos.actividadesTotal }} entregas en
+          {{ reporte.resumenCursos.cursosTotal }} curso(s)
+        </span>
+        <p-progressBar
+          [value]="reporte.resumenCursos.porcentaje"
+          [showValue]="false"
+        ></p-progressBar>
+      </div>
+    </div>
+
+    <section class="bloque-seccion">
+      <h3 class="seccion-titulo">1. Asistencias diarias al centro</h3>
+      <p-table
+        [value]="reporte.asistenciaCentro"
+        class="p-datatable-striped"
+        [paginator]="reporte.asistenciaCentro.length > 10"
+        [rows]="10"
+      >
+        <ng-template pTemplate="header">
+          <tr>
+            <th scope="col">Fecha</th>
+            <th scope="col">Asistencia</th>
+            <th scope="col">Observación</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-r>
+          <tr>
+            <td>{{ formatDMY(r.fecha) }}</td>
+            <td>
+              <p-tag
+                [value]="r.presente ? 'Presente' : 'Ausente'"
+                [icon]="r.presente ? 'pi pi-check' : 'pi pi-times'"
+                [severity]="r.presente ? 'success' : 'danger'"
+              ></p-tag>
+            </td>
+            <td>{{ r.observacion || "—" }}</td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="3" class="empty-cell">
+              No hay asistencias diarias registradas en este período.
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </section>
+
+    <section class="bloque-seccion">
+      <h3 class="seccion-titulo">2. Entrega de trabajos por cursos</h3>
+
+      <p *ngIf="!reporte.cursos.length" class="empty-cell">
+        No hay cursos inscriptos registrados para este participante.
+      </p>
+
+      <div
+        *ngFor="let curso of reporte.cursos"
+        class="curso-bloque"
+      >
+        <div class="curso-header">
+          <div>
+            <strong>{{ curso.cursoTitulo }}</strong>
+            <p-tag
+              [value]="curso.estadoInscripcion"
+              severity="secondary"
+              styleClass="curso-estado"
+            ></p-tag>
+          </div>
+          <span class="curso-resumen">
+            {{ curso.actividadesEntregadas }} / {{ curso.actividadesTotal }}
+            entregadas ({{ curso.porcentajeEntrega | number: "1.0-0" }}%)
+          </span>
+        </div>
+
+        <p-table
+          [value]="curso.actividades"
+          class="p-datatable-striped"
+        >
+          <ng-template pTemplate="header">
+            <tr>
+              <th scope="col">Actividad</th>
+              <th scope="col">Fecha actividad</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Fecha entrega</th>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-act>
+            <tr>
+              <td>{{ act.titulo }}</td>
+              <td>
+                {{ act.fechaActividad ? formatDMY(act.fechaActividad) : "—" }}
+              </td>
+              <td>
+                <p-tag
+                  [value]="act.entregado ? 'Entregado' : 'Sin entregar'"
+                  [icon]="act.entregado ? 'pi pi-check' : 'pi pi-clock'"
+                  [severity]="act.entregado ? 'success' : 'warn'"
+                ></p-tag>
+              </td>
+              <td>
+                {{ act.fechaEntrega ? formatDMY(act.fechaEntrega) : "—" }}
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="emptymessage">
+            <tr>
+              <td colspan="4" class="empty-cell">
+                Sin actividades en este período.
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </div>
+    </section>
+  </ng-container>
+</div>

@@ -131,7 +131,22 @@ describe("UsuariosComponent", () => {
       "getBulkUserCourses",
       "getParticipantEnrollments",
       "getTeacherCourses",
+      "getParticipantPersonalAttendance",
     ]);
+    education.getParticipantPersonalAttendance.and.returnValue(
+      of({
+        participanteId: "part-1",
+        resumenCentro: { total: 0, presentes: 0, ausentes: 0, porcentaje: 0 },
+        asistenciaCentro: [],
+        resumenCursos: {
+          cursosTotal: 0,
+          actividadesTotal: 0,
+          actividadesEntregadas: 0,
+          porcentaje: 0,
+        },
+        cursos: [],
+      }),
+    );
     rxResumeService = jasmine.createSpyObj<RxResumeService>("RxResumeService", [
       "getUserResumeByAdmin",
       "uploadUserPictureByAdmin",
@@ -1199,7 +1214,22 @@ describe("UsuariosComponent (descarga de informe de datos personales)", () => {
       "getBulkUserCourses",
       "getParticipantEnrollments",
       "getTeacherCourses",
+      "getParticipantPersonalAttendance",
     ]);
+    education.getParticipantPersonalAttendance.and.returnValue(
+      of({
+        participanteId: "part-1",
+        resumenCentro: { total: 0, presentes: 0, ausentes: 0, porcentaje: 0 },
+        asistenciaCentro: [],
+        resumenCursos: {
+          cursosTotal: 0,
+          actividadesTotal: 0,
+          actividadesEntregadas: 0,
+          porcentaje: 0,
+        },
+        cursos: [],
+      }),
+    );
     rxResumeService = jasmine.createSpyObj<RxResumeService>("RxResumeService", [
       "getUserResumeByAdmin",
       "uploadUserPictureByAdmin",
@@ -1312,6 +1342,7 @@ describe("UsuariosComponent (descarga de informe de datos personales)", () => {
     expect(participantActions.textContent).toContain(
       "Descargar informe en PDF",
     );
+    expect(participantActions.textContent).toContain("Asistencias personales");
 
     // Act: admin without role_data
     component.selectedUser = row({
@@ -1329,7 +1360,33 @@ describe("UsuariosComponent (descarga de informe de datos personales)", () => {
     // Assert: admin
     expect(adminActions.textContent).not.toContain("Ver CV público");
     expect(adminActions.textContent).not.toContain("Editar CV");
+    expect(adminActions.textContent).not.toContain("Asistencias personales");
     expect(adminActions.textContent).toContain("Descargar informe en PDF");
+  });
+
+  it("opens personal attendance modal resolving participant_id from profile", async () => {
+    // Arrange
+    init("role_volunteer");
+    const target = row({
+      id: "u-p1",
+      name: "Ana Paz",
+      role: "Participante",
+      originalUser: apiUser({ user_id: "u-p1", role_id: "role_participant" }),
+    });
+    usersService.getUserProfile.and.returnValue(
+      of({
+        user: apiUser({ user_id: "u-p1", role_id: "role_participant" }),
+        role_data: { participant_id: "part-99" },
+      }),
+    );
+
+    // Act
+    await component.openPersonalAttendance(target);
+
+    // Assert
+    expect(component.showPersonalAttendanceModal).toBeTrue();
+    expect(component.attendanceParticipantId).toBe("part-99");
+    expect(component.attendanceParticipantName).toBe("Ana Paz");
   });
 
   it("exports selected user data and shows success toast", async () => {
