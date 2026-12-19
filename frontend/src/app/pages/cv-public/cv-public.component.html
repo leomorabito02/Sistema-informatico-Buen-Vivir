@@ -65,9 +65,9 @@
           </div>
         </section>
 
-        <section class="cv-section" *ngIf="resume.data?.education?.length">
+        <section class="cv-section" *ngIf="educationCombinada.length">
           <h3 class="section-title">Educación</h3>
-          <div class="timeline-item" *ngFor="let edu of resume.data.education">
+          <div class="timeline-item" *ngFor="let edu of educationCombinada">
             <div class="timeline-header">
               <h4 class="item-title">
                 {{ edu.degree }} {{ edu.field ? "en " + edu.field : "" }}
@@ -75,7 +75,15 @@
               <span class="item-company">{{ edu.institution }}</span>
             </div>
             <div class="item-date">
-              {{ edu.startDate }} - {{ edu.endDate || edu.status }}
+              <ng-container *ngIf="edu.startDate">{{
+                edu.startDate
+              }}</ng-container>
+              <ng-container
+                *ngIf="edu.startDate && (edu.endDate || edu.status)"
+              >
+                -
+              </ng-container>
+              {{ edu.endDate || edu.status }}
             </div>
             <span class="tag tag-blue" *ngIf="edu.grade">{{ edu.grade }}</span>
           </div>
@@ -95,10 +103,14 @@
       </div>
 
       <div class="cv-sidebar">
-        <section class="cv-section" *ngIf="resume.data?.skills?.length">
+        <section class="cv-section" *ngIf="skillsCombinadas.length">
           <h3 class="section-title">Habilidades</h3>
           <div class="tags-container">
-            <span class="tag" *ngFor="let skill of resume.data.skills">
+            <span
+              class="tag"
+              [class.tag-centro]="skill.level === nivelCentro"
+              *ngFor="let skill of skillsCombinadas"
+            >
               {{ skill.name }} <small>({{ skill.level }})</small>
             </span>
           </div>

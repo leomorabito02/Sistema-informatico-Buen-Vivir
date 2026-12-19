@@ -1,6 +1,9 @@
 package models
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 // CourseMode son los valores del campo "mode" del Content Type "course". Están en
 // español y capitalizados como en Contentful: no cambiarlos.
@@ -39,9 +42,12 @@ type Course struct {
 	TrainingArea           *TrainingArea `json:"trainingArea,omitempty"`
 	Material               []Material    `json:"material,omitempty"`
 	// Capacity es el cupo máximo de inscriptos activos. nil = sin límite.
-	Capacity  *int   `json:"capacity,omitempty"`
-	CreatedAt string `json:"createdAt,omitempty"`
-	UpdatedAt string `json:"updatedAt,omitempty"`
+	Capacity          *int       `json:"capacity,omitempty"`
+	Finalizado        bool       `json:"finalizado"`
+	EstadoCurso       string     `json:"estadoCurso,omitempty"`
+	FechaFinalizacion *time.Time `json:"fechaFinalizacion,omitempty"`
+	CreatedAt         string     `json:"createdAt,omitempty"`
+	UpdatedAt         string     `json:"updatedAt,omitempty"`
 }
 
 // CourseInput es el payload para crear o editar un curso. La descripción viaja como

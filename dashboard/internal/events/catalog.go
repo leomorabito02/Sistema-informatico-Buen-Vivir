@@ -242,11 +242,11 @@ type AsistenciaRegistradaPayload struct {
 	Presente       bool      `json:"presente"`
 }
 
-// CursoCompletadoPayload: el participante entregó el 100% de las
-// actividades del curso.
+// CursoCompletadoPayload: el participante completó un curso finalizado.
 type CursoCompletadoPayload struct {
 	CursoID        string    `json:"curso_id"`
 	ParticipanteID string    `json:"participante_id"`
+	Titulo         string    `json:"titulo,omitempty"`
 	CompletadoEn   time.Time `json:"completado_en"`
 }
 

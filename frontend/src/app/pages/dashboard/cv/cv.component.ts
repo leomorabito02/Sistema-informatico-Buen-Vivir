@@ -31,46 +31,23 @@ import { UsersService } from "../../../services/users.service";
 import { ImageService } from "../../../services/image.service";
 import { CvPdfService } from "../../../services/cv-pdf.service";
 import { SkillsService } from "../../../services/skills.service";
+import { EducationService } from "../../../services/education.service";
 import { WebShareService } from "../../../services/web-share.service";
 import { User, RoleData } from "../../../core/models/auth.model";
-import { skillKey } from "../../../core/models/skills.model";
+import { CompletedCourseItem } from "../../../core/models/education.model";
+import {
+  conCursosDelCentro,
+  conHabilidadesDelCentro,
+  nombresDeHabilidades,
+} from "../../../shared/utils/cv-enrichment";
 
-/** Nivel con el que figuran en el PDF las habilidades ganadas en el centro. */
-export const NIVEL_HABILIDAD_CENTRO = "Adquirida en el centro";
-
-/**
- * Suma al CV las habilidades ganadas en el centro que la persona no cargó
- * a mano (misma habilidad escrita distinto = una sola). No modifica el
- * CV guardado: se usa al armar el PDF.
- */
-export function conHabilidadesDelCentro(
-  skills: Skill[] | undefined,
-  delCentro: string[],
-): Skill[] {
-  const manuales = skills ?? [];
-  const vistas = new Set(manuales.map((s) => skillKey(s.name || "")));
-  const extra: Skill[] = [];
-  for (const nombre of delCentro) {
-    const key = skillKey(nombre);
-    if (!nombre.trim() || vistas.has(key)) continue;
-    vistas.add(key);
-    extra.push({
-      id: `centro-${key}`,
-      name: nombre,
-      level: NIVEL_HABILIDAD_CENTRO,
-    });
-  }
-  return [...manuales, ...extra];
-}
-
-/** Nombres de las habilidades ganadas, sin repetidos y en orden alfabético. */
-export function nombresDeHabilidades(
-  habilidades: { nombre?: string }[],
-): string[] {
-  return [
-    ...new Set(habilidades.map((h) => (h.nombre || "").trim()).filter(Boolean)),
-  ].sort((a, b) => a.localeCompare(b, "es"));
-}
+export {
+  INSTITUCION_CENTRO,
+  NIVEL_HABILIDAD_CENTRO,
+  conCursosDelCentro,
+  conHabilidadesDelCentro,
+  nombresDeHabilidades,
+} from "../../../shared/utils/cv-enrichment";
 
 @Component({
   selector: "app-cv",
@@ -102,6 +79,7 @@ export class CvComponent implements OnInit {
   private readonly imageService = inject(ImageService);
   private readonly cvPdfService = inject(CvPdfService);
   private readonly skillsService = inject(SkillsService);
+  private readonly educationService = inject(EducationService);
   private readonly webShare = inject(WebShareService);
   private readonly route = inject(ActivatedRoute);
   private readonly messages = inject(MessageService);
@@ -114,6 +92,14 @@ export class CvComponent implements OnInit {
    * no se editan a mano.
    */
   habilidadesCentro: string[] = [];
+  cursosFinalizadosCentro: CompletedCourseItem[] = [];
+
+  get educationCombinada(): EducationItem[] {
+    return conCursosDelCentro(
+      this.resume?.data?.education,
+      this.cursosFinalizadosCentro,
+    );
+  }
 
   userId: string | null = null;
   resume: Resume | null = null;
@@ -254,14 +240,22 @@ export class CvComponent implements OnInit {
       ? of([])
       : this.skillsService.mySkills().pipe(catchError(() => of([])));
 
+    const cursosFinalizados$ = this.userId
+      ? of([])
+      : this.educationService
+          .listMyCompletedCourses()
+          .pipe(catchError(() => of([])));
+
     forkJoin({
       resume: resume$,
       profile: profile$,
       habilidades: habilidades$,
+      cursosFinalizados: cursosFinalizados$,
     }).subscribe({
-      next: ({ resume, profile, habilidades }) => {
+      next: ({ resume, profile, habilidades, cursosFinalizados }) => {
         this.resume = resume;
         this.habilidadesCentro = nombresDeHabilidades(habilidades);
+        this.cursosFinalizadosCentro = cursosFinalizados;
         this.checkInitialPDFStatus();
         if (profile) {
           this.populateBasicsFromProfile(profile);
@@ -273,6 +267,7 @@ export class CvComponent implements OnInit {
           participanteId
         ) {
           this.cargarHabilidadesDe(participanteId);
+          this.cargarCursosFinalizadosDe(participanteId);
         }
         this.ensureResumeMetadata();
         this.loading = false;
@@ -291,6 +286,16 @@ export class CvComponent implements OnInit {
       .pipe(catchError(() => of([])))
       .subscribe((habilidades) => {
         this.habilidadesCentro = nombresDeHabilidades(habilidades);
+        this.cdr.detectChanges();
+      });
+  }
+
+  private cargarCursosFinalizadosDe(participanteId: string): void {
+    this.educationService
+      .listParticipantCompletedCourses(participanteId)
+      .pipe(catchError(() => of([])))
+      .subscribe((cursos) => {
+        this.cursosFinalizadosCentro = cursos;
         this.cdr.detectChanges();
       });
   }
@@ -410,11 +415,15 @@ export class CvComponent implements OnInit {
     const picToUse = this.resume.data.basics.picture || this.userProfilePicture;
     const picture = this.resolveImageUrl(picToUse);
 
-    // El PDF lleva también las habilidades ganadas en el centro.
+    // El PDF lleva también las habilidades y los cursos finalizados en el centro.
     const resumeParaPdf = {
       ...this.resume,
       data: {
         ...this.resume.data,
+        education: conCursosDelCentro(
+          this.resume.data.education,
+          this.cursosFinalizadosCentro,
+        ),
         skills: conHabilidadesDelCentro(
           this.resume.data.skills,
           this.habilidadesCentro,

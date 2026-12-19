@@ -29,6 +29,7 @@ type Controllers struct {
 	Participante      *controllers.ParticipanteController
 	Auditoria         *controllers.AuditoriaController
 	Progress          *controllers.ProgressController
+	CVAchievements    *controllers.CVAchievementsController
 }
 
 func RegisterRoutes(
@@ -49,6 +50,11 @@ func RegisterRoutes(
 	if ctrls.TeacherContent != nil {
 		r.Get("/api/biblioteca", ctrls.TeacherContent.ListPublic)
 		r.With(middlewares.StrictRateLimiter()).Post("/api/biblioteca/{id}/descargas", ctrls.TeacherContent.PublicDownload)
+	}
+
+	// -- public CV achievements (zero PII, rate-limited) --
+	if ctrls.CVAchievements != nil {
+		r.With(middlewares.StrictRateLimiter()).Get("/api/public/cv/{userId}", ctrls.CVAchievements.PublicCV)
 	}
 
 	r.Group(func(r chi.Router) {
@@ -108,6 +114,7 @@ func RegisterRoutes(
 
 			r.Get("/api/habilidades", ctrls.Skill.SearchCatalog)
 			r.Get("/api/habilidades/categorias", ctrls.Skill.Categories)
+			r.Put("/api/cursos/{id}/habilidades", ctrls.Skill.SetCourseSkills)
 			r.Put("/api/actividades/{actividadId}/habilidades", ctrls.Skill.SetActivitySkills)
 			// POST estático: no choca con PUT/DELETE /api/actividades/{actividadId}.
 			r.Post("/api/actividades/sugerir-habilidades", ctrls.Skill.Suggest)
@@ -122,6 +129,7 @@ func RegisterRoutes(
 			r.Get("/cursos/borradores", ctrls.Docente.ListMyDraftCourses)
 			r.Post("/cursos", ctrls.Docente.CreateMyCourse)
 			r.Put("/cursos/{id}", ctrls.Docente.UpdateMyCourse)
+			r.Put("/cursos/{id}/estado", ctrls.Docente.UpdateMyCourseStatus)
 			r.Delete("/cursos/{id}", ctrls.Docente.DeleteMyCourse)
 			r.Get("/cursos/{cursoId}/actividades", ctrls.Docente.ListActivities)
 			r.Post("/cursos/{cursoId}/actividades", ctrls.Docente.CreateActivity)
@@ -142,6 +150,9 @@ func RegisterRoutes(
 			r.Get("/cursos/{id}", ctrls.Submission.GetMyCourse)
 			r.Post("/actividades/{actividadId}/entrega", ctrls.Submission.Submit)
 			r.Get("/habilidades", ctrls.Skill.MySkills)
+			if ctrls.CVAchievements != nil {
+				r.Get("/cursos-finalizados", ctrls.CVAchievements.MyCompletedCourses)
+			}
 		})
 	})
 }
@@ -160,6 +171,7 @@ func registerAdminRoutes(r chi.Router, ctrls Controllers, apiCursosID string) {
 
 		r.Post("/api/cursos", ctrls.Course.Create)
 		r.Put(apiCursosID, ctrls.Course.Update)
+		r.Put("/api/cursos/{id}/estado", ctrls.Course.UpdateStatus)
 		r.Delete(apiCursosID, ctrls.Course.Delete)
 		r.Post("/api/cursos/{id}/publicar", ctrls.Course.Publish)
 		r.Post("/api/cursos/{id}/despublicar", ctrls.Course.Unpublish)
@@ -231,6 +243,9 @@ func registerStaffRoutes(r chi.Router, ctrls Controllers) {
 		r.Get("/api/participants/{id}/inscripciones", ctrls.Enrollment.ListByParticipant)
 		r.Get("/api/participants/{id}/cursos", ctrls.Submission.ListParticipantCoursesDetail)
 		r.Get("/api/participants/{id}/habilidades", ctrls.Skill.ParticipantSkills)
+		if ctrls.CVAchievements != nil {
+			r.Get("/api/participants/{id}/cursos-finalizados", ctrls.CVAchievements.ParticipantCompletedCourses)
+		}
 		r.Get("/api/docentes/{id}/cursos", ctrls.Course.ListByTeacherAdmin)
 
 		r.Post("/api/bulk-cursos-usuarios", ctrls.Enrollment.GetBulkUserCourses)

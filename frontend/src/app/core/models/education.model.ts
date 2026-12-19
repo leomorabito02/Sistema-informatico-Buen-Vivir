@@ -71,6 +71,8 @@ export function materialHref(m: Material): string | null {
 
 export type CourseMode = "Presencial" | "Virtual" | "Mixta";
 
+export type CourseLifecycleStatus = "en_curso" | "finalizado";
+
 export interface Course {
   id: string;
   title: string;
@@ -85,8 +87,25 @@ export interface Course {
   duration?: string;
   trainingArea?: TrainingArea;
   material?: Material[];
+  finalizado?: boolean;
+  estadoCurso?: CourseLifecycleStatus;
+  fechaFinalizacion?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface CompletedCourseItem {
+  cursoId: string;
+  titulo: string;
+  area?: string;
+  duracion?: string;
+  fechaInscripcion?: string;
+  fechaFinalizacion?: string;
+}
+
+export interface PublicCVAchievements {
+  habilidades: string[];
+  cursosFinalizados: CompletedCourseItem[];
 }
 
 /** Payload para crear/editar un curso (reemplazo completo). */

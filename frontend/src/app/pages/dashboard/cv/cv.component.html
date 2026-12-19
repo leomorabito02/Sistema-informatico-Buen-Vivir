@@ -456,6 +456,26 @@
                 </div>
               </div>
             </div>
+            <div
+              *ngIf="cursosFinalizadosCentro.length"
+              class="mt-3 p-3 border border-gray-200 rounded-md bg-gray-50"
+            >
+              <p class="text-sm font-semibold text-primary m-0 mb-2">
+                Cursos finalizados en el centro (automáticos)
+              </p>
+              <p class="text-xs text-gray-500 m-0 mb-2">
+                Se agregan automáticamente a Formación y cursos en tu CV y en el
+                PDF al finalizar un curso con todas las actividades entregadas.
+              </p>
+              <ul class="m-0 pl-4 text-sm text-gray-700">
+                <li *ngFor="let c of cursosFinalizadosCentro">
+                  {{ c.titulo }}
+                  <span *ngIf="c.area" class="text-gray-500"
+                    >· {{ c.area }}</span
+                  >
+                </li>
+              </ul>
+            </div>
           </div>
 
           <div class="form-section-group mb-4">
@@ -799,12 +819,15 @@
                 >
                   Formación y cursos
                 </h4>
-                <div *ngIf="cv.education?.length; else noEdu">
-                  <div *ngFor="let edu of cv.education" class="mb-2">
+                <div *ngIf="educationCombinada.length; else noEdu">
+                  <div *ngFor="let edu of educationCombinada" class="mb-2">
                     <div class="font-medium text-sm">{{ edu.institution }}</div>
                     <div class="text-sm">{{ edu.degree }}</div>
                     <div class="text-xs text-gray-500" *ngIf="edu.startDate">
                       Fechas: {{ edu.startDate }}
+                      <ng-container *ngIf="edu.endDate">
+                        - {{ edu.endDate }}</ng-container
+                      >
                     </div>
                     <div class="text-xs text-gray-500" *ngIf="edu.status">
                       Estado: {{ edu.status }}

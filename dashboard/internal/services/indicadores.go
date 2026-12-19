@@ -52,10 +52,12 @@ type metaIndicador struct {
 	id, titulo, descripcion, modulo, fuente string
 }
 
+const tituloParticipantesActivos = "Participantes activos"
+
 // Indicadores en el orden en que se muestran: los cinco de HU-52 y los
 // dos de Promoción Humana.
 var metaIndicadores = []metaIndicador{
-	{"participantesActivos", "Participantes activos", "Participantes con la cuenta activa al cierre del período.", ModuloUsuarios, "autenticacion"},
+	{"participantesActivos", tituloParticipantesActivos, "Participantes con la cuenta activa al cierre del período.", ModuloUsuarios, "autenticacion"},
 	{"empresasActivas", "Empresas activas", "Empresas con la cuenta activa y aprobada hoy.", ModuloUsuarios, "autenticacion"},
 	{"docentesActivos", "Docentes activos", "Docentes con la cuenta activa y aprobada hoy.", ModuloUsuarios, "autenticacion"},
 	{"voluntariosActivos", "Voluntarios activos", "Voluntarios con la cuenta activa y aprobada hoy.", ModuloUsuarios, "autenticacion"},
@@ -84,24 +86,22 @@ const (
 	cursoFinalizado   = "finalizado"
 )
 
-// EstadoCurso: a la fecha ref, un curso
-//   - no cuenta ("fuera") si es un borrador o todavía no existía;
-//   - está "finalizado" si tiene actividades y todas ya ocurrieron;
-//   - está "en_desarrollo" si tiene alguna actividad pendiente, o si
-//     todavía no tiene actividades cargadas (está activo y en preparación).
+// EstadoCurso returns the course status at reference time ref:
+//   - "fuera" if it is a draft or did not exist yet;
+//   - "finalizado" if it was manually finalized;
+//   - "en_desarrollo" otherwise.
 func EstadoCurso(c models.Curso, ref time.Time) string {
-	if c.Estado != "activo" || c.FechaCreacion.After(ref) {
+	if c.FechaCreacion.After(ref) {
 		return cursoFuera
 	}
-	if len(c.Actividades) == 0 {
+	switch c.Estado {
+	case "finalizado":
+		return cursoFinalizado
+	case "activo":
 		return cursoEnDesarrollo
+	default:
+		return cursoFuera
 	}
-	for _, a := range c.Actividades {
-		if a.Fecha.After(ref) {
-			return cursoEnDesarrollo
-		}
-	}
-	return cursoFinalizado
 }
 
 // ParticipanteActivoEn: ya estaba dado de alta y no tenía baja lógica a la
@@ -241,7 +241,7 @@ func CalcularResumen(d Datos, f Filtros) models.Resumen {
 		}
 		valores["participantesActivos"] = ptr(activos(corte))
 		series["participantes"] = []models.SerieGrafica{
-			{Nombre: "Participantes activos", Puntos: porMes(func(m Mes) int { return activos(m.Corte) })},
+			{Nombre: tituloParticipantesActivos, Puntos: porMes(func(m Mes) int { return activos(m.Corte) })},
 		}
 	}
 
@@ -302,6 +302,10 @@ func CalcularResumen(d Datos, f Filtros) models.Resumen {
 		}
 	}
 
+	return armarResumen(f, valores, series)
+}
+
+func armarResumen(f Filtros, valores map[string]*int, series map[string][]models.SerieGrafica) models.Resumen {
 	visible := func(modulo string) bool { return f.Modulo == ModuloTodos || f.Modulo == modulo }
 
 	out := models.Resumen{Indicadores: []models.Indicador{}, Graficas: []models.Grafica{}}
@@ -316,7 +320,7 @@ func CalcularResumen(d Datos, f Filtros) models.Resumen {
 		})
 	}
 	for _, g := range []models.Grafica{
-		{ID: "participantes", Titulo: "Participantes activos", Tipo: "line", Modulo: ModuloUsuarios, Indicadores: []string{"participantesActivos"}},
+		{ID: "participantes", Titulo: tituloParticipantesActivos, Tipo: "line", Modulo: ModuloUsuarios, Indicadores: []string{"participantesActivos"}},
 		{ID: "cursos", Titulo: "Cursos en desarrollo y finalizados", Tipo: "bar", Modulo: ModuloEducacion, Indicadores: []string{"cursosEnDesarrollo", "cursosFinalizados"}},
 		{ID: "habilidades", Titulo: "Habilidades desarrolladas por mes", Tipo: "line", Modulo: ModuloEducacion, Indicadores: []string{"habilidadesDesarrolladas"}},
 		{ID: "inserciones", Titulo: "Inserciones laborales por mes", Tipo: "line", Modulo: ModuloInsercion, Indicadores: []string{"insercionesLaborales"}},

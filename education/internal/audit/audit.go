@@ -25,6 +25,8 @@ const (
 	AccionBaja       = "baja"
 	AccionRegistrar  = "registrar"
 	AccionActualizar = "actualizar"
+	AccionFinalizar  = "finalizar"
+	AccionReabrir    = "reabrir"
 )
 
 const (

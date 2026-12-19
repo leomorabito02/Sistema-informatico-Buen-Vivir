@@ -73,6 +73,26 @@ func (c *SkillController) CourseSkills(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, skills)
 }
 
+// SetCourseSkills handles PUT /api/cursos/{id}/habilidades to manage a course's own skills.
+func (c *SkillController) SetCourseSkills(w http.ResponseWriter, r *http.Request) {
+	cursoID := chi.URLParam(r, "id")
+	if err := c.authorizeCourse(r, cursoID); err != nil {
+		writeError(w, err)
+		return
+	}
+	var input models.CourseSkillsInput
+	if err := decodeJSONBody(r, &input); err != nil {
+		writeErrorJSON(w, http.StatusBadRequest, errBodyInvalidoPrefix+err.Error())
+		return
+	}
+	saved, err := c.skillService.SetCourseSkills(r.Context(), cursoID, input.Habilidades)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, saved)
+}
+
 // SetActivitySkills responde PUT /api/actividades/{actividadId}/habilidades.
 // Body: {"habilidades": [{"id"?, "nombre", "categoria"}]}, la lista
 // completa (reemplazo).
@@ -89,7 +109,7 @@ func (c *SkillController) SetActivitySkills(w http.ResponseWriter, r *http.Reque
 
 	var input models.ActivitySkillsInput
 	if err := decodeJSONBody(r, &input); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "body inválido: "+err.Error())
+		writeErrorJSON(w, http.StatusBadRequest, errBodyInvalidoPrefix+err.Error())
 		return
 	}
 
@@ -108,7 +128,7 @@ func (c *SkillController) SetActivitySkills(w http.ResponseWriter, r *http.Reque
 func (c *SkillController) Suggest(w http.ResponseWriter, r *http.Request) {
 	var req models.SkillSuggestionRequest
 	if err := decodeJSONBody(r, &req); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "body inválido: "+err.Error())
+		writeErrorJSON(w, http.StatusBadRequest, errBodyInvalidoPrefix+err.Error())
 		return
 	}
 	if err := c.authorizeCourse(r, req.CursoID); err != nil {

@@ -76,6 +76,34 @@ func NewAuthServiceClient(target string, idTokenFn ...func(ctx context.Context) 
 	}
 }
 
+// NewAuthServiceClientGRPC forces gRPC transport even when target uses an https:// Cloud Run URL.
+func NewAuthServiceClientGRPC(target string, idTokenFn ...func(ctx context.Context) (string, error)) *AuthServiceClient {
+	var idToken func(ctx context.Context) (string, error)
+	if len(idTokenFn) > 0 {
+		idToken = idTokenFn[0]
+	}
+	target = strings.TrimRight(strings.TrimSpace(target), "/")
+	if target == "" {
+		return NewAuthServiceClient("", idTokenFn...)
+	}
+	grpcCfg := transport.GRPCClientConfigFromEnv(target, "auth", "education")
+	conn, err := transport.NewGRPCClientConn(context.Background(), grpcCfg)
+	if err != nil {
+		return &AuthServiceClient{
+			baseURL:    target,
+			httpClient: transport.NewHardenedHTTPClient(authClientTimeout),
+			idToken:    idToken,
+		}
+	}
+	return &AuthServiceClient{
+		baseURL:    target,
+		httpClient: transport.NewHardenedHTTPClient(authClientTimeout),
+		idToken:    idToken,
+		conn:       conn,
+		grpcClient: authpb.NewAuthServiceClient(conn),
+	}
+}
+
 func (c *AuthServiceClient) Close() error {
 	if c != nil && c.conn != nil {
 		return c.conn.Close()
@@ -238,6 +266,33 @@ func (c *AuthServiceClient) GetParticipantName(ctx context.Context, participantI
 		return models.AuthUser{}, err
 	}
 	return models.AuthUser{FirstName: parsed.Data.Nombre, LastName: parsed.Data.Apellido}, nil
+}
+
+// ResolveParticipantIDByUserID resolves a user_id to its participant_id via gRPC
+// (service-to-service, no user JWT required). Returns ("", nil) when not found.
+func (c *AuthServiceClient) ResolveParticipantIDByUserID(ctx context.Context, userID string) (string, error) {
+	if c == nil || (c.baseURL == "" && c.grpcClient == nil) {
+		return "", ErrAuthServiceNotConfigured
+	}
+	uid := strings.TrimSpace(userID)
+	if uid == "" {
+		return "", nil
+	}
+	if c.grpcClient != nil {
+		callCtx, cancel := context.WithTimeout(ctx, authClientTimeout)
+		defer cancel()
+		resp, err := c.grpcClient.GetParticipantProfile(callCtx, &authpb.GetParticipantProfileRequest{
+			Lookup: &authpb.GetParticipantProfileRequest_UserId{UserId: uid},
+		})
+		if err != nil {
+			if status.Code(err) == codes.NotFound {
+				return "", nil
+			}
+			return "", fmt.Errorf("error gRPC hablando con auth-service (ResolveParticipantIDByUserID): %w", err)
+		}
+		return resp.GetParticipantId(), nil
+	}
+	return "", ErrAuthServiceNotConfigured
 }
 
 // GetMyParticipantID devuelve el participant_id asociado al usuario autenticado.

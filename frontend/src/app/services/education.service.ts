@@ -19,8 +19,10 @@ import {
   Activity,
   ActivityInput,
   Attendance,
+  CompletedCourseItem,
   Course,
   CourseInput,
+  CourseLifecycleStatus,
   Enrollment,
   EnrollmentInput,
   FiltroAuditoria,
@@ -34,6 +36,7 @@ import {
   ParticipantProgress,
   ParticipanteResumen,
   PersonalAttendanceReport,
+  PublicCVAchievements,
   RegistroAuditoria,
   Submission,
   SubmissionComment,
@@ -224,6 +227,66 @@ export class EducationService {
       .post<{ id: string; status: string }>(
         `${this.base}/api/cursos/${id}/despublicar`,
         {},
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Changes a published course status ("en_curso" or "finalizado") as admin. */
+  setCourseStatus(
+    id: string,
+    estado: CourseLifecycleStatus,
+  ): Observable<Course> {
+    return this.http
+      .put<Course>(
+        `${this.base}/api/cursos/${encodeURIComponent(id)}/estado`,
+        { estado },
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Changes a published course status as the responsible teacher. */
+  setMyCourseStatus(
+    id: string,
+    estado: CourseLifecycleStatus,
+  ): Observable<Course> {
+    return this.http
+      .put<Course>(
+        `${this.base}/api/docente/cursos/${encodeURIComponent(id)}/estado`,
+        { estado },
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Public zero-PII endpoint with center skills and finalized courses for /cv-public/:id. */
+  getPublicCVAchievements(userId: string): Observable<PublicCVAchievements> {
+    return this.http
+      .get<PublicCVAchievements>(
+        `${this.base}/api/public/cv/${encodeURIComponent(userId)}`,
+        { ...withSkipGlobalError() },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Finalized courses for the currently authenticated participant. */
+  listMyCompletedCourses(): Observable<CompletedCourseItem[]> {
+    return this.http
+      .get<CompletedCourseItem[]>(
+        `${this.base}/api/participante/cursos-finalizados`,
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Finalized courses for a specific participant (admin/volunteer). */
+  listParticipantCompletedCourses(
+    participantId: string,
+  ): Observable<CompletedCourseItem[]> {
+    return this.http
+      .get<CompletedCourseItem[]>(
+        `${this.base}/api/participants/${encodeURIComponent(participantId)}/cursos-finalizados`,
         { withCredentials: true },
       )
       .pipe(catchError(this.handleError));

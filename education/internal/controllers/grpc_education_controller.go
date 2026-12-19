@@ -107,41 +107,51 @@ func (c *GrpcEducationController) ListCoursesWithActivities(ctx context.Context,
 	}
 
 	out := make([]*educationpb.CourseSummaryItem, 0, len(published)+len(drafts))
-	appendCourses := func(list []models.Course, estado string) error {
-		for _, course := range list {
-			acts, err := c.activityService.ListByCourse(ctx, course.ID)
-			if err != nil {
-				return err
-			}
-			areaID := ""
-			if course.TrainingArea != nil {
-				areaID = course.TrainingArea.ID
-			}
-			pbActs := make([]*educationpb.ActivitySummaryItem, 0, len(acts))
-			for _, a := range acts {
-				pbActs = append(pbActs, &educationpb.ActivitySummaryItem{
-					Id:    a.ID,
-					Fecha: a.Fecha.UTC().Format(time.RFC3339),
-				})
-			}
-			out = append(out, &educationpb.CourseSummaryItem{
-				Id:          course.ID,
-				Title:       course.Title,
-				AreaId:      areaID,
-				Estado:      estado,
-				CreatedAt:   course.CreatedAt,
-				Actividades: pbActs,
+	pubItems, err := c.toCourseSummaryItems(ctx, published, "activo")
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	draftItems, err := c.toCourseSummaryItems(ctx, drafts, "borrador")
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	out = append(out, pubItems...)
+	out = append(out, draftItems...)
+	return &educationpb.ListCoursesWithActivitiesResponse{Courses: out}, nil
+}
+
+func (c *GrpcEducationController) toCourseSummaryItems(ctx context.Context, list []models.Course, estado string) ([]*educationpb.CourseSummaryItem, error) {
+	items := make([]*educationpb.CourseSummaryItem, 0, len(list))
+	for _, course := range list {
+		acts, err := c.activityService.ListByCourse(ctx, course.ID)
+		if err != nil {
+			return nil, err
+		}
+		areaID := ""
+		if course.TrainingArea != nil {
+			areaID = course.TrainingArea.ID
+		}
+		pbActs := make([]*educationpb.ActivitySummaryItem, 0, len(acts))
+		for _, a := range acts {
+			pbActs = append(pbActs, &educationpb.ActivitySummaryItem{
+				Id:    a.ID,
+				Fecha: a.Fecha.UTC().Format(time.RFC3339),
 			})
 		}
-		return nil
+		courseEstado := estado
+		if estado == "activo" && course.Finalizado {
+			courseEstado = models.CourseEstadoFinalizado
+		}
+		items = append(items, &educationpb.CourseSummaryItem{
+			Id:          course.ID,
+			Title:       course.Title,
+			AreaId:      areaID,
+			Estado:      courseEstado,
+			CreatedAt:   course.CreatedAt,
+			Actividades: pbActs,
+		})
 	}
-	if err := appendCourses(published, "activo"); err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
-	}
-	if err := appendCourses(drafts, "borrador"); err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
-	}
-	return &educationpb.ListCoursesWithActivitiesResponse{Courses: out}, nil
+	return items, nil
 }
 
 func (c *GrpcEducationController) ListGrantedSkillsDetailed(ctx context.Context, _ *educationpb.ListGrantedSkillsDetailedRequest) (*educationpb.ListGrantedSkillsDetailedResponse, error) {

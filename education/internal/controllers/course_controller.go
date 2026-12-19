@@ -89,11 +89,13 @@ func (c *CourseController) Get(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, course)
 }
 
+const errBodyInvalidoPrefix = "body inválido: "
+
 // Create responde POST /api/cursos
 func (c *CourseController) Create(w http.ResponseWriter, r *http.Request) {
 	var input models.CourseInput
 	if err := decodeJSONBody(r, &input); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "body inválido: "+err.Error())
+		writeErrorJSON(w, http.StatusBadRequest, errBodyInvalidoPrefix+err.Error())
 		return
 	}
 
@@ -109,7 +111,7 @@ func (c *CourseController) Create(w http.ResponseWriter, r *http.Request) {
 func (c *CourseController) Update(w http.ResponseWriter, r *http.Request) {
 	var input models.CourseInput
 	if err := decodeJSONBody(r, &input); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "body inválido: "+err.Error())
+		writeErrorJSON(w, http.StatusBadRequest, errBodyInvalidoPrefix+err.Error())
 		return
 	}
 
@@ -146,4 +148,20 @@ func (c *CourseController) Unpublish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"id": chi.URLParam(r, "id"), "status": "despublicado"})
+}
+
+// UpdateStatus handles PUT /api/cursos/{id}/estado for role_admin.
+func (c *CourseController) UpdateStatus(w http.ResponseWriter, r *http.Request) {
+	var input models.CourseStatusInput
+	if err := decodeJSONBody(r, &input); err != nil {
+		writeErrorJSON(w, http.StatusBadRequest, errBodyInvalidoPrefix+err.Error())
+		return
+	}
+	course, err := c.service.SetCourseStatus(r.Context(), chi.URLParam(r, "id"), input.Estado)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	c.names.FillOne(r.Context(), course)
+	writeJSON(w, http.StatusOK, course)
 }
