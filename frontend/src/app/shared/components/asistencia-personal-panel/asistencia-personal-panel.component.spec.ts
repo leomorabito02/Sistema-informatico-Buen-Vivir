@@ -56,7 +56,9 @@ describe("AsistenciaPersonalPanelComponent", () => {
     education = jasmine.createSpyObj<EducationService>("EducationService", [
       "getParticipantPersonalAttendance",
     ]);
-    education.getParticipantPersonalAttendance.and.returnValue(of(sampleReport));
+    education.getParticipantPersonalAttendance.and.returnValue(
+      of(sampleReport),
+    );
 
     await TestBed.configureTestingModule({
       imports: [AsistenciaPersonalPanelComponent, NoopAnimationsModule],

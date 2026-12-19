@@ -1379,7 +1379,9 @@ export class UsuariosComponent implements OnInit {
     }
     if (this.isVolunteerOnly) {
       const targetRoleId = user.originalUser?.role_id ?? "";
-      return targetRoleId === "role_participant" || user.role === "Participante";
+      return (
+        targetRoleId === "role_participant" || user.role === "Participante"
+      );
     }
     return false;
   }
@@ -1387,7 +1389,11 @@ export class UsuariosComponent implements OnInit {
   /** Downloads the selected user's personal data report PDF using the shared report flow. */
   async exportSelectedUserData(): Promise<void> {
     const target = this.selectedUser;
-    if (!target || this.isExportingUserData || !this.canExportUserData(target)) {
+    if (
+      !target ||
+      this.isExportingUserData ||
+      !this.canExportUserData(target)
+    ) {
       return;
     }
 
@@ -1403,8 +1409,7 @@ export class UsuariosComponent implements OnInit {
 
       let docs = this.participantDocuments;
       const participantId = profileData?.role_data?.participant_id as
-        | string
-        | undefined;
+        string | undefined;
       if (participantId && !docs?.length) {
         docs =
           (await firstValueFrom(
@@ -1448,8 +1453,7 @@ export class UsuariosComponent implements OnInit {
     if (!userId) return;
 
     let participantId = user.profileData?.role_data?.participant_id as
-      | string
-      | undefined;
+      string | undefined;
     if (!participantId && !user.profileData) {
       try {
         const profile = await firstValueFrom(
@@ -1457,8 +1461,7 @@ export class UsuariosComponent implements OnInit {
         );
         user.profileData = profile;
         participantId = profile?.role_data?.participant_id as
-          | string
-          | undefined;
+          string | undefined;
       } catch {
         // Fallback to userId if profile lookup fails temporarily.
       }

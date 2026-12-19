@@ -132,7 +132,10 @@ export async function descargarReporteMultiSeccion(
   if (formato === "excel") {
     descargarBlob(generarCsvMultiSeccion(reporte), `${reporte.archivo}.csv`);
   } else {
-    descargarBlob(await generarPdfMultiSeccion(reporte), `${reporte.archivo}.pdf`);
+    descargarBlob(
+      await generarPdfMultiSeccion(reporte),
+      `${reporte.archivo}.pdf`,
+    );
   }
 }
 

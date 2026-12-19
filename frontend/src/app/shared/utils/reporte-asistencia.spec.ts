@@ -1,4 +1,7 @@
-import { Activity, PersonalAttendanceReport } from "../../core/models/education.model";
+import {
+  Activity,
+  PersonalAttendanceReport,
+} from "../../core/models/education.model";
 import {
   generarCsv,
   generarCsvMultiSeccion,

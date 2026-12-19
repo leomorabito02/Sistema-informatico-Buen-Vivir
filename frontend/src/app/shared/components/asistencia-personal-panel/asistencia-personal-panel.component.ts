@@ -101,18 +101,20 @@ export class AsistenciaPersonalPanelComponent implements OnChanges {
 
     this.loading = true;
     this.error = "";
-    this.education.getParticipantPersonalAttendance(id, desde, hasta).subscribe({
-      next: (data) => {
-        this.reporte = data;
-        this.loading = false;
-      },
-      error: (err: Error) => {
-        this.error =
-          err?.message || "No se pudo cargar la asistencia personal.";
-        this.reporte = null;
-        this.loading = false;
-      },
-    });
+    this.education
+      .getParticipantPersonalAttendance(id, desde, hasta)
+      .subscribe({
+        next: (data) => {
+          this.reporte = data;
+          this.loading = false;
+        },
+        error: (err: Error) => {
+          this.error =
+            err?.message || "No se pudo cargar la asistencia personal.";
+          this.reporte = null;
+          this.loading = false;
+        },
+      });
   }
 
   limpiarFiltros(): void {

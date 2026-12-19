@@ -162,10 +162,7 @@
         No hay cursos inscriptos registrados para este participante.
       </p>
 
-      <div
-        *ngFor="let curso of reporte.cursos"
-        class="curso-bloque"
-      >
+      <div *ngFor="let curso of reporte.cursos" class="curso-bloque">
         <div class="curso-header">
           <div>
             <strong>{{ curso.cursoTitulo }}</strong>
@@ -176,15 +173,14 @@
             ></p-tag>
           </div>
           <span class="curso-resumen">
-            {{ curso.actividadesEntregadas }} / {{ curso.actividadesTotal }}
-            entregadas ({{ curso.porcentajeEntrega | number: "1.0-0" }}%)
+            {{ curso.actividadesEntregadas }} /
+            {{ curso.actividadesTotal }} entregadas ({{
+              curso.porcentajeEntrega | number: "1.0-0"
+            }}%)
           </span>
         </div>
 
-        <p-table
-          [value]="curso.actividades"
-          class="p-datatable-striped"
-        >
+        <p-table [value]="curso.actividades" class="p-datatable-striped">
           <ng-template pTemplate="header">
             <tr>
               <th scope="col">Actividad</th>

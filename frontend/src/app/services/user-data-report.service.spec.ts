@@ -191,7 +191,9 @@ describe("UserDataReportService", () => {
     // Assert
     expect(educationSpy.getTeacherCourses).toHaveBeenCalledWith("usr-t");
     expect(educationSpy.listCourseActivities).toHaveBeenCalledWith("c-9");
-    expect(saveSpy).toHaveBeenCalledWith("datos_personales_buen_vivir_usr-t.pdf");
+    expect(saveSpy).toHaveBeenCalledWith(
+      "datos_personales_buen_vivir_usr-t.pdf",
+    );
   });
 
   it("exports company report filtered by company or user id", async () => {
@@ -228,7 +230,9 @@ describe("UserDataReportService", () => {
 
     // Assert
     expect(jobOfferSpy.getOffers).toHaveBeenCalled();
-    expect(saveSpy).toHaveBeenCalledWith("datos_personales_buen_vivir_usr-c.pdf");
+    expect(saveSpy).toHaveBeenCalledWith(
+      "datos_personales_buen_vivir_usr-c.pdf",
+    );
   });
 
   it("exports admin and volunteer reports without calling role-specific endpoints", async () => {
@@ -249,6 +253,8 @@ describe("UserDataReportService", () => {
     expect(educationSpy.getTeacherCourses).not.toHaveBeenCalled();
     expect(jobOfferSpy.getApplicationsByParticipant).not.toHaveBeenCalled();
     expect(jobOfferSpy.getOffers).not.toHaveBeenCalled();
-    expect(saveSpy).toHaveBeenCalledWith("datos_personales_buen_vivir_usr-a.pdf");
+    expect(saveSpy).toHaveBeenCalledWith(
+      "datos_personales_buen_vivir_usr-a.pdf",
+    );
   });
 });
