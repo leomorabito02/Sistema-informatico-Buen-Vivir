@@ -10,6 +10,7 @@ import (
 
 	"auth/internal/dto"
 	"auth/internal/events/producers"
+	"auth/internal/middlewares"
 	"auth/internal/models"
 	"auth/internal/repositories"
 	"auth/internal/utils"
@@ -23,6 +24,7 @@ var (
 	ErrAccountRejected        = errors.New("ACCOUNT_REJECTED")
 	ErrAccountBlocked         = errors.New("ACCOUNT_BLOCKED")
 	ErrRefreshTokenReused     = errors.New("REFRESH_TOKEN_REUSED")
+	ErrForbiddenProfileAccess = errors.New("forbidden: access denied to this user profile")
 )
 
 type AuthService interface {
@@ -570,6 +572,17 @@ func (s *authService) GetUserProfile(ctx context.Context, userID string) (map[st
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil {
 		return nil, errors.New("usuario no encontrado")
+	}
+
+	if reqRole, ok := ctx.Value(middlewares.RoleIDKey).(string); ok && reqRole != "" {
+		if reqRole != "role_admin" && reqRole != "role_dev" {
+			reqUserID, _ := ctx.Value(middlewares.UserIDKey).(string)
+			isSelf := reqUserID != "" && user.UserID == reqUserID
+			isVolunteerViewingParticipant := reqRole == "role_volunteer" && user.RoleID == "role_participant"
+			if !isSelf && !isVolunteerViewingParticipant {
+				return nil, ErrForbiddenProfileAccess
+			}
+		}
 	}
 
 	profile := map[string]interface{}{

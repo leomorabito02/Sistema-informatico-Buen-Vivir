@@ -2545,6 +2545,45 @@ paths:
               type: boolean
             Access-Control-Max-Age:
               type: integer
+  /api/participants/{id}/asistencia-personal:
+    get:
+      summary: GET /api/participants/{id}/asistencia-personal
+      operationId: get__api_participants_id_asistencia_personal
+      x-google-backend:
+        address: ${EDUCATION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${EDUCATION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    parameters:
+    - name: id
+      in: path
+      required: true
+      type: string
+    options:
+      summary: CORS preflight for /api/participants/{id}/asistencia-personal
+      operationId: options__api_participants_id_asistencia_personal
+      x-google-backend:
+        address: ${EDUCATION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${EDUCATION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+          headers:
+            Access-Control-Allow-Origin:
+              type: string
+            Access-Control-Allow-Methods:
+              type: string
+            Access-Control-Allow-Headers:
+              type: string
+            Access-Control-Expose-Headers:
+              type: string
+            Access-Control-Allow-Credentials:
+              type: boolean
+            Access-Control-Max-Age:
+              type: integer
   /api/auditoria:
     get:
       summary: GET /api/auditoria
@@ -2598,6 +2637,45 @@ paths:
     options:
       summary: CORS preflight for /api/participants/{id}/inscripciones
       operationId: options__api_participants_id_inscripciones
+      x-google-backend:
+        address: ${EDUCATION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${EDUCATION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+          headers:
+            Access-Control-Allow-Origin:
+              type: string
+            Access-Control-Allow-Methods:
+              type: string
+            Access-Control-Allow-Headers:
+              type: string
+            Access-Control-Expose-Headers:
+              type: string
+            Access-Control-Allow-Credentials:
+              type: boolean
+            Access-Control-Max-Age:
+              type: integer
+  /api/participants/{id}/cursos:
+    get:
+      summary: GET /api/participants/{id}/cursos
+      operationId: get__api_participants_id_cursos
+      x-google-backend:
+        address: ${EDUCATION_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${EDUCATION_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    parameters:
+    - name: id
+      in: path
+      required: true
+      type: string
+    options:
+      summary: CORS preflight for /api/participants/{id}/cursos
+      operationId: options__api_participants_id_cursos
       x-google-backend:
         address: ${EDUCATION_SERVICE_URL}
         path_translation: APPEND_PATH_TO_ADDRESS
@@ -4787,6 +4865,45 @@ paths:
     options:
       summary: CORS preflight for /api/v1/labor-integration/offers/{id}/applications
       operationId: options__api_v1_labor_integration_offers_id_applications
+      x-google-backend:
+        address: ${LABOR_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${LABOR_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+          headers:
+            Access-Control-Allow-Origin:
+              type: string
+            Access-Control-Allow-Methods:
+              type: string
+            Access-Control-Allow-Headers:
+              type: string
+            Access-Control-Expose-Headers:
+              type: string
+            Access-Control-Allow-Credentials:
+              type: boolean
+            Access-Control-Max-Age:
+              type: integer
+  /api/v1/labor-integration/participants/{id}/applications:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      type: string
+    get:
+      summary: GET /api/v1/labor-integration/participants/{id}/applications
+      operationId: get__api_v1_labor_integration_participants_id_applications
+      x-google-backend:
+        address: ${LABOR_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${LABOR_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    options:
+      summary: CORS preflight for /api/v1/labor-integration/participants/{id}/applications
+      operationId: options__api_v1_labor_integration_participants_id_applications
       x-google-backend:
         address: ${LABOR_SERVICE_URL}
         path_translation: APPEND_PATH_TO_ADDRESS

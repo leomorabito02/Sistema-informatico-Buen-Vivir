@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
+import { catchError, firstValueFrom, of } from "rxjs";
 import {
   LucideAngularModule,
   Eye,
@@ -31,6 +32,7 @@ import { Router } from "@angular/router";
 import { ErrorStateComponent } from "../../../shared/components/error-state.component";
 import { RxResumeService } from "../../../services/rxresume.service";
 import { ImageService } from "../../../services/image.service";
+import { UserDataReportService } from "../../../services/user-data-report.service";
 import { InAppNotificationService } from "../../../services/in-app-notification.service";
 import { resolveHttpErrorMessage } from "../../../shared/utils/error-messages.util";
 import { validarFotoPerfil } from "../../../shared/utils/foto-perfil";
@@ -44,6 +46,7 @@ import {
   RoleCarouselComponent,
   RoleCarouselItem,
 } from "../../../shared/components/role-carousel/role-carousel.component";
+import { AsistenciaPersonalPanelComponent } from "../../../shared/components/asistencia-personal-panel/asistencia-personal-panel.component";
 
 export interface DashboardUser {
   id: string;
@@ -392,6 +395,7 @@ export function validateNewUserForm(
     ProgressSpinnerModule,
     SkeletonModule,
     RoleCarouselComponent,
+    AsistenciaPersonalPanelComponent,
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: "./usuarios.component.html",
@@ -420,9 +424,15 @@ export class UsuariosComponent implements OnInit {
   loadError = "";
   private readonly rxResumeService = inject(RxResumeService);
   private readonly imageService = inject(ImageService);
+  private readonly userDataReportService = inject(UserDataReportService);
   private readonly inAppNotifications = inject(InAppNotificationService, {
     optional: true,
   });
+
+  isExportingUserData = false;
+  showPersonalAttendanceModal = false;
+  attendanceParticipantId = "";
+  attendanceParticipantName = "";
 
   searchTerm: string = "";
   /** Mostrar solo las cuentas pendientes de aprobación (HU-12, HU-38). */
@@ -1358,6 +1368,120 @@ export class UsuariosComponent implements OnInit {
         queryParams: { userId: user.originalUser.user_id },
       });
     }
+  }
+
+  /** Returns whether the current staff user may export the target user's personal data PDF. */
+  canExportUserData(user: DashboardUser | null): boolean {
+    if (!user) return false;
+    const role = this.currentUserRoleId;
+    if (role === "role_admin" || role === "admin" || role === "role_dev") {
+      return true;
+    }
+    if (this.isVolunteerOnly) {
+      const targetRoleId = user.originalUser?.role_id ?? "";
+      return (
+        targetRoleId === "role_participant" || user.role === "Participante"
+      );
+    }
+    return false;
+  }
+
+  /** Downloads the selected user's personal data report PDF using the shared report flow. */
+  async exportSelectedUserData(): Promise<void> {
+    const target = this.selectedUser;
+    if (
+      !target ||
+      this.isExportingUserData ||
+      !this.canExportUserData(target)
+    ) {
+      return;
+    }
+
+    const userId = target.originalUser?.user_id || target.id;
+    if (!userId) return;
+
+    this.isExportingUserData = true;
+    try {
+      const profileData =
+        target.profileData ||
+        (await firstValueFrom(this.usersService.getUserProfile(userId)));
+      target.profileData = profileData;
+
+      let docs = this.participantDocuments;
+      const participantId = profileData?.role_data?.participant_id as
+        string | undefined;
+      if (participantId && !docs?.length) {
+        docs =
+          (await firstValueFrom(
+            this.usersService
+              .getParticipantDocuments(participantId)
+              .pipe(catchError(() => of([]))),
+          )) || [];
+      }
+
+      await this.userDataReportService.exportUserDataByStaff(
+        profileData,
+        docs || [],
+      );
+      this.messages.add({
+        severity: "success",
+        summary: "Informe generado",
+        detail: `Se descargó el informe de datos personales de ${target.name}.`,
+      });
+    } catch (err: any) {
+      console.error("Error al generar el informe de datos:", err);
+      this.messages.add({
+        severity: "error",
+        summary: "No se pudo generar el informe",
+        detail: err?.message || "Volvé a intentar en unos minutos.",
+      });
+    } finally {
+      this.isExportingUserData = false;
+    }
+  }
+
+  /** Opens the consolidated personal attendance modal for a participant. */
+  async openPersonalAttendance(user: DashboardUser | null): Promise<void> {
+    if (
+      !user ||
+      user.originalUser?.role_id !== "role_participant" ||
+      !this.canExportUserData(user)
+    ) {
+      return;
+    }
+    const userId = user.originalUser?.user_id || user.id;
+    if (!userId) return;
+
+    let participantId = user.profileData?.role_data?.participant_id as
+      string | undefined;
+    if (!participantId && !user.profileData) {
+      try {
+        const profile = await firstValueFrom(
+          this.usersService.getUserProfile(userId),
+        );
+        user.profileData = profile;
+        participantId = profile?.role_data?.participant_id as
+          string | undefined;
+      } catch {
+        // Fallback to userId if profile lookup fails temporarily.
+      }
+    }
+
+    this.attendanceParticipantId = participantId || userId;
+    this.attendanceParticipantName = user.name || "";
+    this.showPersonalAttendanceModal = true;
+  }
+
+  openPersonalAttendanceFullPage(): void {
+    if (!this.attendanceParticipantId) return;
+    this.showPersonalAttendanceModal = false;
+    this.showDetailModal = false;
+    void this.router.navigate(["/dashboard/asistencia-personal"], {
+      queryParams: {
+        participanteId: this.attendanceParticipantId,
+        nombre: this.attendanceParticipantName || undefined,
+      },
+    });
   }
 
   onDocumentSelected(event: any) {

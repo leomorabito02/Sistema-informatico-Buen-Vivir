@@ -368,6 +368,7 @@ services:
       dockerfile: cv-engine/Dockerfile
     container_name: buenvivir-cv-renderer
     environment:
+      - APP_ENV=development
       - GRPC_PORT=50056
       - GRPC_TLS_MODE=${GRPC_TLS_MODE:-insecure}
       - INTERNAL_GRPC_JWT_SECRET=${INTERNAL_GRPC_JWT_SECRET:-dev-internal-grpc-jwt-secret}

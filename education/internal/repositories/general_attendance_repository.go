@@ -21,6 +21,8 @@ type GeneralAttendanceRepository interface {
 	// ListByRange devuelve los registros con fecha entre desde y hasta
 	// (YYYY-MM-DD, ambas incluidas).
 	ListByRange(ctx context.Context, desde, hasta string) ([]models.GeneralAttendance, error)
+	// ListByParticipant returns all daily center attendance records for a participant.
+	ListByParticipant(ctx context.Context, participanteID string) ([]models.GeneralAttendance, error)
 	RegisterBatch(ctx context.Context, fecha string, inputs []models.GeneralAttendanceInput) error
 }
 
@@ -54,6 +56,13 @@ func (r *generalAttendanceRepository) ListByDate(ctx context.Context, fecha stri
 func (r *generalAttendanceRepository) ListByRange(ctx context.Context, desde, hasta string) ([]models.GeneralAttendance, error) {
 	return r.list(ctx, r.client.Collection(generalAttendanceCollection).
 		Where("fecha", ">=", desde).Where("fecha", "<=", hasta))
+}
+
+// ListByParticipant queries daily center attendance using a single equality filter
+// so no composite Firestore index is required.
+func (r *generalAttendanceRepository) ListByParticipant(ctx context.Context, participanteID string) ([]models.GeneralAttendance, error) {
+	return r.list(ctx, r.client.Collection(generalAttendanceCollection).
+		Where("participante_id", "==", participanteID))
 }
 
 func (r *generalAttendanceRepository) list(ctx context.Context, q firestore.Query) ([]models.GeneralAttendance, error) {

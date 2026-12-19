@@ -43,24 +43,53 @@ func NewJobApplicationService(repo repositories.JobApplicationRepository, offerR
 	return s
 }
 
+func (s *JobApplicationService) validateActiveOffer(ctx context.Context, offerID string) (*models.JobOffer, error) {
+	if s.offerRepo == nil {
+		return nil, nil
+	}
+	fetched, err := s.offerRepo.GetByID(ctx, offerID)
+	if err != nil {
+		return nil, err
+	}
+	if fetched == nil {
+		return nil, repositories.ErrOfferNotFound
+	}
+	if fetched.Status == "Activa" && !fetched.Deadline.IsZero() && time.Now().After(fetched.Deadline) {
+		fetched.Status = "Vencida"
+		_ = s.offerRepo.UpdateStatus(ctx, fetched.ID, "Vencida")
+	}
+	if fetched.Status != "Activa" {
+		return nil, ErrOfferNotActive
+	}
+	return fetched, nil
+}
+
+func applicationParticipantKey(app *models.JobApplication) string {
+	if app.ParticipantID != "" {
+		return app.ParticipantID
+	}
+	return app.UserID
+}
+
+func (s *JobApplicationService) emitApplicationCreated(ctx context.Context, application *models.JobApplication, offer *models.JobOffer) {
+	if s.producer == nil {
+		return
+	}
+	empresaID := ""
+	if offer != nil {
+		empresaID = offer.CompanyID
+	}
+	if err := s.producer.PostulacionCreada(ctx, application.ID, application.OfferID, applicationParticipantKey(application), empresaID); err != nil {
+		slog.Warn("failed to emit postulacion.creada", slog.String("error", err.Error()), slog.String("application_id", application.ID))
+		return
+	}
+	s.producer.Notify()
+}
+
 func (s *JobApplicationService) ApplyToJob(ctx context.Context, application *models.JobApplication) error {
-	var offer *models.JobOffer
-	if s.offerRepo != nil {
-		fetched, err := s.offerRepo.GetByID(ctx, application.OfferID)
-		if err != nil {
-			return err
-		}
-		if fetched == nil {
-			return repositories.ErrOfferNotFound
-		}
-		if fetched.Status == "Activa" && !fetched.Deadline.IsZero() && time.Now().After(fetched.Deadline) {
-			fetched.Status = "Vencida"
-			_ = s.offerRepo.UpdateStatus(ctx, fetched.ID, "Vencida")
-		}
-		if fetched.Status != "Activa" {
-			return ErrOfferNotActive
-		}
-		offer = fetched
+	offer, err := s.validateActiveOffer(ctx, application.OfferID)
+	if err != nil {
+		return err
 	}
 
 	// Verify participant exists and is approved
@@ -100,33 +129,52 @@ func (s *JobApplicationService) ApplyToJob(ctx context.Context, application *mod
 		return err
 	}
 
-	if s.producer != nil {
-		partID := application.ParticipantID
-		if partID == "" {
-			partID = application.UserID
+	s.emitApplicationCreated(ctx, application, offer)
+	return nil
+}
+
+// ListByParticipant resolves both user and participant IDs (legacy rows may
+// store the user ID) and returns the participant's job applications.
+func (s *JobApplicationService) ListByParticipant(ctx context.Context, targetID string) ([]*models.JobApplication, error) {
+	idSet := make(map[string]bool, 3)
+	ids := make([]string, 0, 3)
+	addID := func(id string) {
+		id = strings.TrimSpace(id)
+		if id != "" && !idSet[id] {
+			idSet[id] = true
+			ids = append(ids, id)
 		}
-		empresaID := ""
-		if offer != nil {
-			empresaID = offer.CompanyID
+	}
+
+	addID(targetID)
+	if s.authClient != nil {
+		if participant, err := s.authClient.GetParticipant(ctx, targetID); err == nil && participant != nil {
+			addID(participant.Id)
+			addID(participant.UserId)
 		}
-		if err := s.producer.PostulacionCreada(ctx, application.ID, application.OfferID, partID, empresaID); err != nil {
-			slog.Warn("failed to emit postulacion.creada", slog.String("error", err.Error()), slog.String("application_id", application.ID))
+	}
+	return s.repo.ListByParticipant(ctx, ids)
+}
+
+func (s *JobApplicationService) emitApplicationStatusEvents(ctx context.Context, app *models.JobApplication, offer *models.JobOffer, previousStatus, status string) {
+	if s.producer == nil {
+		return
+	}
+	partID := applicationParticipantKey(app)
+	if isStatusSelected(status) && !isStatusSelected(previousStatus) {
+		if err := s.producer.PostulacionSeleccionada(ctx, app.ID, app.OfferID, partID, offer.CompanyID); err != nil {
+			slog.Warn("failed to emit postulacion.seleccionada", slog.String("error", err.Error()), slog.String("application_id", app.ID))
 		} else {
 			s.producer.Notify()
 		}
 	}
-
-	return nil
-}
-
-// ListByParticipant recibe el id de usuario del token. Busca por ese id
-// (postulaciones viejas) y por el id de participante que le corresponde.
-func (s *JobApplicationService) ListByParticipant(ctx context.Context, userID string) ([]*models.JobApplication, error) {
-	ids := []string{userID}
-	if participant, err := s.authClient.GetParticipant(ctx, userID); err == nil && participant != nil && participant.Id != "" {
-		ids = append(ids, participant.Id)
+	if previousStatus != status {
+		if err := s.producer.PostulacionDecidida(ctx, app.ID, app.OfferID, partID, offer.CompanyID, status); err != nil {
+			slog.Warn("failed to emit postulacion.decidida", slog.String("error", err.Error()), slog.String("application_id", app.ID))
+		} else {
+			s.producer.Notify()
+		}
 	}
-	return s.repo.ListByParticipant(ctx, ids)
 }
 
 func (s *JobApplicationService) UpdateStatus(ctx context.Context, applicationID string, role string, userID string, status string) error {
@@ -155,30 +203,7 @@ func (s *JobApplicationService) UpdateStatus(ctx context.Context, applicationID 
 		return err
 	}
 
-	if s.producer != nil && isStatusSelected(status) && !isStatusSelected(previousStatus) {
-		partID := app.ParticipantID
-		if partID == "" {
-			partID = app.UserID
-		}
-		if err := s.producer.PostulacionSeleccionada(ctx, app.ID, app.OfferID, partID, offer.CompanyID); err != nil {
-			slog.Warn("failed to emit postulacion.seleccionada", slog.String("error", err.Error()), slog.String("application_id", app.ID))
-		} else {
-			s.producer.Notify()
-		}
-	}
-
-	if s.producer != nil && previousStatus != status {
-		partID := app.ParticipantID
-		if partID == "" {
-			partID = app.UserID
-		}
-		if err := s.producer.PostulacionDecidida(ctx, app.ID, app.OfferID, partID, offer.CompanyID, status); err != nil {
-			slog.Warn("failed to emit postulacion.decidida", slog.String("error", err.Error()), slog.String("application_id", app.ID))
-		} else {
-			s.producer.Notify()
-		}
-	}
-
+	s.emitApplicationStatusEvents(ctx, app, offer, previousStatus, status)
 	return nil
 }
 

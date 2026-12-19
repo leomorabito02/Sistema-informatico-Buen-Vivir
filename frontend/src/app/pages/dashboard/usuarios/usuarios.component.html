@@ -437,14 +437,36 @@
           </ng-template>
         </div>
 
-        <div
+        <!-- Teacher Fields -->
+        <p *ngIf="roleData['specialization']">
+          <strong>Especialización:</strong> {{ roleData["specialization"] }}
+        </p>
+        <p *ngIf="roleData['is_external'] !== undefined">
+          <strong>Docente externo:</strong>
+          {{ roleData["is_external"] ? "Sí" : "No" }}
+        </p>
+
+        <!-- Company Fields -->
+        <p *ngIf="roleData['business_name']">
+          <strong>Empresa:</strong> {{ roleData["business_name"] }}
+        </p>
+        <p *ngIf="roleData['cuit']">
+          <strong>CUIT:</strong> {{ roleData["cuit"] }}
+        </p>
+      </div>
+      <ng-template #noRoleData>
+        <p class="text-muted">No hay información adicional para este rol.</p>
+      </ng-template>
+
+      <div
+        *ngIf="
+          selectedUser.originalUser?.role_id === 'role_participant' ||
+          canExportUserData(selectedUser)
+        "
+        class="detail-role-actions"
+      >
+        <ng-container
           *ngIf="selectedUser.originalUser?.role_id === 'role_participant'"
-          style="
-            grid-column: 1 / -1;
-            display: flex;
-            gap: 10px;
-            margin-top: 10px;
-          "
         >
           <a
             [href]="'/cv-public/' + selectedUser.originalUser?.user_id"
@@ -466,28 +488,41 @@
             <i class="pi pi-pencil mr-2" style="margin-right: 0.5rem"></i>
             Editar CV
           </button>
-        </div>
-
-        <!-- Teacher Fields -->
-        <p *ngIf="roleData['specialization']">
-          <strong>Especialización:</strong> {{ roleData["specialization"] }}
-        </p>
-        <p *ngIf="roleData['is_external'] !== undefined">
-          <strong>Docente externo:</strong>
-          {{ roleData["is_external"] ? "Sí" : "No" }}
-        </p>
-
-        <!-- Company Fields -->
-        <p *ngIf="roleData['business_name']">
-          <strong>Empresa:</strong> {{ roleData["business_name"] }}
-        </p>
-        <p *ngIf="roleData['cuit']">
-          <strong>CUIT:</strong> {{ roleData["cuit"] }}
-        </p>
+        </ng-container>
+        <button
+          *ngIf="canExportUserData(selectedUser)"
+          type="button"
+          class="p-button p-button-sm p-button-outlined"
+          [disabled]="isExportingUserData"
+          (click)="exportSelectedUserData()"
+        >
+          <i
+            [class]="
+              isExportingUserData
+                ? 'pi pi-spin pi-spinner mr-2'
+                : 'pi pi-download mr-2'
+            "
+            style="margin-right: 0.5rem"
+          ></i>
+          {{
+            isExportingUserData
+              ? "Generando PDF..."
+              : "Descargar informe en PDF"
+          }}
+        </button>
+        <button
+          *ngIf="
+            selectedUser.originalUser?.role_id === 'role_participant' &&
+            canExportUserData(selectedUser)
+          "
+          type="button"
+          class="p-button p-button-sm p-button-outlined"
+          (click)="openPersonalAttendance(selectedUser)"
+        >
+          <i class="pi pi-calendar-clock mr-2" style="margin-right: 0.5rem"></i>
+          Asistencias personales
+        </button>
       </div>
-      <ng-template #noRoleData>
-        <p class="text-muted">No hay información adicional para este rol.</p>
-      </ng-template>
 
       <div>
         <hr class="detail-divider" />
@@ -542,6 +577,48 @@
             style="margin-right: 0.4rem"
           ></i>
           Editar
+        </button>
+      </div>
+    </ng-template>
+  </p-dialog>
+
+  <!-- Personal Attendance Modal -->
+  <p-dialog
+    [(visible)]="showPersonalAttendanceModal"
+    [modal]="true"
+    [header]="
+      'Asistencias personales' +
+      (attendanceParticipantName ? ' — ' + attendanceParticipantName : '')
+    "
+    [style]="{ width: '68vw', maxWidth: '1040px' }"
+    [breakpoints]="{ '960px': '90vw', '640px': '98vw' }"
+  >
+    <app-asistencia-personal-panel
+      *ngIf="showPersonalAttendanceModal && attendanceParticipantId"
+      [participanteId]="attendanceParticipantId"
+      [participanteNombre]="attendanceParticipantName"
+      [compacto]="true"
+    ></app-asistencia-personal-panel>
+    <ng-template pTemplate="footer">
+      <div class="modal-footer-actions">
+        <button
+          type="button"
+          class="btn-cancel"
+          (click)="openPersonalAttendanceFullPage()"
+        >
+          <i
+            class="pi pi-external-link"
+            aria-hidden="true"
+            style="margin-right: 0.4rem"
+          ></i>
+          Abrir en pantalla completa
+        </button>
+        <button
+          type="button"
+          class="btn-save"
+          (click)="showPersonalAttendanceModal = false"
+        >
+          Cerrar
         </button>
       </div>
     </ng-template>

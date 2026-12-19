@@ -42,3 +42,15 @@ func (c *ParticipanteController) HistorialAsistencia(w http.ResponseWriter, r *h
 	}
 	writeJSON(w, http.StatusOK, out)
 }
+
+// AsistenciaPersonal handles GET /api/participants/{id}/asistencia-personal?desde=YYYY-MM-DD&hasta=YYYY-MM-DD.
+func (c *ParticipanteController) AsistenciaPersonal(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	token, _ := r.Context().Value(middlewares.TokenKey).(string)
+	out, err := c.service.AsistenciaPersonal(r.Context(), chi.URLParam(r, "id"), q.Get("desde"), q.Get("hasta"), token)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}

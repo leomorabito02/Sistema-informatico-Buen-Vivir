@@ -11,6 +11,7 @@ import (
 	"auth/internal/controllers"
 	"auth/internal/dto"
 	"auth/internal/models"
+	"auth/internal/services"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
@@ -86,4 +87,19 @@ func TestAuthController_GetUserProfile(t *testing.T) {
 	w = httptest.NewRecorder()
 	ctrl.GetUserProfile(w, httptest.NewRequest("GET", "/users//profile", nil))
 	assert.Equal(t, http.StatusBadRequest, w.Code)
+}
+
+func TestAuthController_GetUserProfile_Forbidden(t *testing.T) {
+	// Arrange
+	mockSvc := new(MockAuthService)
+	ctrl := controllers.NewAuthController(mockSvc)
+	mockSvc.On("GetUserProfile", mock.Anything, "adm-1").Return(nil, services.ErrForbiddenProfileAccess)
+	w := httptest.NewRecorder()
+
+	// Act
+	ctrl.GetUserProfile(w, withUserIDParam(httptest.NewRequest("GET", "/users/adm-1/profile", nil), "adm-1"))
+
+	// Assert
+	assert.Equal(t, http.StatusForbidden, w.Code)
+	assert.Contains(t, w.Body.String(), services.ErrForbiddenProfileAccess.Error())
 }

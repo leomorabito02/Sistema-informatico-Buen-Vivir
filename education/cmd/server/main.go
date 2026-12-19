@@ -159,7 +159,9 @@ func main() {
 		WithComments(services.NewSubmissionCommentService(submissionCommentRepo, activityRepo))
 	commentController := controllers.NewCommentController(services.NewCommentService(commentRepo))
 	teacherContentController := controllers.NewTeacherContentController(services.NewTeacherContentService(teacherContentRepo, fileStorage))
-	participanteController := controllers.NewParticipanteController(services.NewParticipanteService(authServiceClient, enrollmentRepo, activityRepo, attendanceRepo, courseRepo))
+	participanteService := services.NewParticipanteService(authServiceClient, enrollmentRepo, activityRepo, attendanceRepo, courseRepo)
+	services.SetPersonalAttendanceRepos(participanteService, generalAttendanceRepo, submissionRepo)
+	participanteController := controllers.NewParticipanteController(participanteService)
 	auditoriaController := controllers.NewAuditoriaController(services.NewAuditoriaService(auditRepo, authServiceClient))
 	skillController := controllers.NewSkillController(courseService, activityService, skillService, skillSuggestionService, submissionService)
 	grpcEducationController := controllers.NewGrpcEducationController(skillService).
@@ -197,7 +199,16 @@ func main() {
 
 	handler := mountEducationGRPC(
 		cfg.GRPCPort,
-		routes.WithAsync(r, asyncEndpoints(cfg, firestoreClient, enrollmentRepo, activityRepo, contentfulClient, eventProducer, relay, kvSyncService)),
+		routes.WithAsync(r, asyncEndpoints(asyncDeps{
+			cfg:         cfg,
+			client:      firestoreClient,
+			enrollments: enrollmentRepo,
+			activities:  activityRepo,
+			contentful:  contentfulClient,
+			producer:    eventProducer,
+			relay:       relay,
+			kvSync:      kvSyncService,
+		})),
 		grpcEducationController,
 	)
 
@@ -309,13 +320,26 @@ func startRelay(ctx context.Context, cfg *config.Config, client *firestore.Clien
 	return relay
 }
 
+type asyncDeps struct {
+	cfg         *config.Config
+	client      *firestore.Client
+	enrollments repositories.EnrollmentRepository
+	activities  repositories.ActivityRepository
+	contentful  *repositories.ContentfulClient
+	producer    *producers.Educacion
+	relay       *outbox.Relay
+	kvSync      services.KVSyncService
+}
+
 // asyncEndpoints arma los endpoints de eventos según la configuración:
 // los push de Pub/Sub solo si se puede verificar quién los manda, y el
 // webhook de Contentful solo si tiene secreto y hay dónde publicar.
-func asyncEndpoints(cfg *config.Config, client *firestore.Client, enrollments repositories.EnrollmentRepository, activities repositories.ActivityRepository, contentful *repositories.ContentfulClient, producer *producers.Educacion, relay *outbox.Relay, kvSync ...services.KVSyncService) routes.AsyncEndpoints {
+func asyncEndpoints(deps asyncDeps) routes.AsyncEndpoints {
+	cfg, client, enrollments, activities := deps.cfg, deps.client, deps.enrollments, deps.activities
+	contentful, producer, relay := deps.contentful, deps.producer, deps.relay
 	var statsSync consumers.CourseStatsSyncer
-	if len(kvSync) > 0 {
-		statsSync = kvSync[0]
+	if deps.kvSync != nil {
+		statsSync = deps.kvSync
 	}
 	var a routes.AsyncEndpoints
 	if cfg.Events.ContentfulWebhookSecret != "" && producer.Enabled() {

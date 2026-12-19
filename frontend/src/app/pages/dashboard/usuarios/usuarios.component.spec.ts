@@ -18,6 +18,7 @@ import { AuthService } from "../../../services/auth.service";
 import { UsersService } from "../../../services/users.service";
 import { EducationService } from "../../../services/education.service";
 import { RxResumeService } from "../../../services/rxresume.service";
+import { UserDataReportService } from "../../../services/user-data-report.service";
 import { MeResponse, User } from "../../../core/models/auth.model";
 
 function apiUser(overrides: Partial<User>): User {
@@ -56,6 +57,7 @@ describe("UsuariosComponent", () => {
   let usersService: jasmine.SpyObj<UsersService>;
   let education: jasmine.SpyObj<EducationService>;
   let rxResumeService: jasmine.SpyObj<RxResumeService>;
+  let userDataReportService: jasmine.SpyObj<UserDataReportService>;
 
   const admin: MeResponse = {
     user: apiUser({ user_id: "admin-1" }),
@@ -129,11 +131,31 @@ describe("UsuariosComponent", () => {
       "getBulkUserCourses",
       "getParticipantEnrollments",
       "getTeacherCourses",
+      "getParticipantPersonalAttendance",
     ]);
+    education.getParticipantPersonalAttendance.and.returnValue(
+      of({
+        participanteId: "part-1",
+        resumenCentro: { total: 0, presentes: 0, ausentes: 0, porcentaje: 0 },
+        asistenciaCentro: [],
+        resumenCursos: {
+          cursosTotal: 0,
+          actividadesTotal: 0,
+          actividadesEntregadas: 0,
+          porcentaje: 0,
+        },
+        cursos: [],
+      }),
+    );
     rxResumeService = jasmine.createSpyObj<RxResumeService>("RxResumeService", [
       "getUserResumeByAdmin",
       "uploadUserPictureByAdmin",
     ]);
+    userDataReportService = jasmine.createSpyObj<UserDataReportService>(
+      "UserDataReportService",
+      ["exportUserDataByStaff"],
+    );
+    userDataReportService.exportUserDataByStaff.and.resolveTo();
     rxResumeService.getUserResumeByAdmin.and.returnValue(
       of({ data: { basics: { picture: "" } } } as any),
     );
@@ -162,6 +184,7 @@ describe("UsuariosComponent", () => {
         { provide: UsersService, useValue: usersService },
         { provide: EducationService, useValue: education },
         { provide: RxResumeService, useValue: rxResumeService },
+        { provide: UserDataReportService, useValue: userDataReportService },
       ],
     });
 
@@ -1166,5 +1189,278 @@ describe("UsuariosComponent: aprobar desde la lista (HU-12, HU-38)", () => {
     expect(usersService.setApproval).toHaveBeenCalledWith("u1", "rejected");
     expect(c.showEditModal).toBeFalse();
     expect(recarga).toHaveBeenCalled();
+  });
+});
+
+describe("UsuariosComponent (descarga de informe de datos personales)", () => {
+  let component: UsuariosComponent;
+  let fixture: ComponentFixture<UsuariosComponent>;
+  let authService: jasmine.SpyObj<AuthService>;
+  let usersService: jasmine.SpyObj<UsersService>;
+  let education: jasmine.SpyObj<EducationService>;
+  let rxResumeService: jasmine.SpyObj<RxResumeService>;
+  let userDataReportService: jasmine.SpyObj<UserDataReportService>;
+
+  function init(roleId: string, users: User[] = []) {
+    authService = jasmine.createSpyObj<AuthService>("AuthService", [
+      "isAuthenticated",
+    ]);
+    usersService = jasmine.createSpyObj<UsersService>("UsersService", [
+      "listUsers",
+      "getUserProfile",
+      "getParticipantDocuments",
+    ]);
+    education = jasmine.createSpyObj<EducationService>("EducationService", [
+      "getBulkUserCourses",
+      "getParticipantEnrollments",
+      "getTeacherCourses",
+      "getParticipantPersonalAttendance",
+    ]);
+    education.getParticipantPersonalAttendance.and.returnValue(
+      of({
+        participanteId: "part-1",
+        resumenCentro: { total: 0, presentes: 0, ausentes: 0, porcentaje: 0 },
+        asistenciaCentro: [],
+        resumenCursos: {
+          cursosTotal: 0,
+          actividadesTotal: 0,
+          actividadesEntregadas: 0,
+          porcentaje: 0,
+        },
+        cursos: [],
+      }),
+    );
+    rxResumeService = jasmine.createSpyObj<RxResumeService>("RxResumeService", [
+      "getUserResumeByAdmin",
+      "uploadUserPictureByAdmin",
+    ]);
+    userDataReportService = jasmine.createSpyObj<UserDataReportService>(
+      "UserDataReportService",
+      ["exportUserDataByStaff"],
+    );
+
+    authService.isAuthenticated.and.returnValue(
+      of({
+        user: apiUser({ user_id: "actor-1", role_id: roleId }),
+        role_id: roleId,
+      }),
+    );
+    usersService.listUsers.and.returnValue(of(users));
+    usersService.getParticipantDocuments.and.returnValue(of([]));
+    education.getBulkUserCourses.and.returnValue(of([]));
+    education.getParticipantEnrollments.and.returnValue(of([]));
+    education.getTeacherCourses.and.returnValue(of([]));
+    rxResumeService.getUserResumeByAdmin.and.returnValue(of(null as any));
+    userDataReportService.exportUserDataByStaff.and.resolveTo();
+
+    TestBed.configureTestingModule({
+      imports: [UsuariosComponent, NoopAnimationsModule],
+      providers: [
+        { provide: AuthService, useValue: authService },
+        { provide: UsersService, useValue: usersService },
+        { provide: EducationService, useValue: education },
+        { provide: RxResumeService, useValue: rxResumeService },
+        { provide: UserDataReportService, useValue: userDataReportService },
+      ],
+    });
+    fixture = TestBed.createComponent(UsuariosComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  it("allows role_admin to export data for all roles", () => {
+    // Arrange
+    init("role_admin");
+    const roles = [
+      { role: "Participante", role_id: "role_participant" },
+      { role: "Docente", role_id: "role_teacher" },
+      { role: "Voluntario", role_id: "role_volunteer" },
+      { role: "Empresa", role_id: "role_company" },
+      { role: "Responsable", role_id: "role_admin" },
+    ];
+
+    // Act & Assert
+    for (const r of roles) {
+      const target = row({
+        id: r.role_id,
+        role: r.role,
+        originalUser: apiUser({ user_id: r.role_id, role_id: r.role_id }),
+      });
+      expect(component.canExportUserData(target)).toBeTrue();
+    }
+  });
+
+  it("restricts role_volunteer to exporting only role_participant data", () => {
+    // Arrange
+    init("role_volunteer");
+    const participant = row({
+      id: "p-1",
+      role: "Participante",
+      originalUser: apiUser({ user_id: "p-1", role_id: "role_participant" }),
+    });
+    const teacher = row({
+      id: "t-1",
+      role: "Docente",
+      originalUser: apiUser({ user_id: "t-1", role_id: "role_teacher" }),
+    });
+    const adminUser = row({
+      id: "a-1",
+      role: "Responsable",
+      originalUser: apiUser({ user_id: "a-1", role_id: "role_admin" }),
+    });
+
+    // Act & Assert
+    expect(component.canExportUserData(participant)).toBeTrue();
+    expect(component.canExportUserData(teacher)).toBeFalse();
+    expect(component.canExportUserData(adminUser)).toBeFalse();
+  });
+
+  it("renders download button next to CV buttons for participants and alone for admin without role_data", () => {
+    // Arrange
+    init("role_admin");
+
+    // Act: participant
+    component.selectedUser = row({
+      id: "p-1",
+      name: "Ana",
+      role: "Participante",
+      originalUser: apiUser({ user_id: "p-1", role_id: "role_participant" }),
+      profileData: {
+        user: { user_id: "p-1", role_id: "role_participant" },
+        role_data: { participant_id: "part-1" },
+      },
+    });
+    component.showDetailModal = true;
+    fixture.detectChanges();
+    const participantActions = fixture.nativeElement.querySelector(
+      ".detail-role-actions",
+    ) as HTMLElement;
+
+    // Assert: participant
+    expect(participantActions.textContent).toContain("Ver CV público");
+    expect(participantActions.textContent).toContain("Editar CV");
+    expect(participantActions.textContent).toContain(
+      "Descargar informe en PDF",
+    );
+    expect(participantActions.textContent).toContain("Asistencias personales");
+
+    // Act: admin without role_data
+    component.selectedUser = row({
+      id: "a-1",
+      name: "Boss",
+      role: "Responsable",
+      originalUser: apiUser({ user_id: "a-1", role_id: "role_admin" }),
+      profileData: { user: { user_id: "a-1", role_id: "role_admin" } },
+    });
+    fixture.detectChanges();
+    const adminActions = fixture.nativeElement.querySelector(
+      ".detail-role-actions",
+    ) as HTMLElement;
+
+    // Assert: admin
+    expect(adminActions.textContent).not.toContain("Ver CV público");
+    expect(adminActions.textContent).not.toContain("Editar CV");
+    expect(adminActions.textContent).not.toContain("Asistencias personales");
+    expect(adminActions.textContent).toContain("Descargar informe en PDF");
+  });
+
+  it("opens personal attendance modal resolving participant_id from profile", async () => {
+    // Arrange
+    init("role_volunteer");
+    const target = row({
+      id: "u-p1",
+      name: "Ana Paz",
+      role: "Participante",
+      originalUser: apiUser({ user_id: "u-p1", role_id: "role_participant" }),
+    });
+    usersService.getUserProfile.and.returnValue(
+      of({
+        user: apiUser({ user_id: "u-p1", role_id: "role_participant" }),
+        role_data: { participant_id: "part-99" },
+      }),
+    );
+
+    // Act
+    await component.openPersonalAttendance(target);
+
+    // Assert
+    expect(component.showPersonalAttendanceModal).toBeTrue();
+    expect(component.attendanceParticipantId).toBe("part-99");
+    expect(component.attendanceParticipantName).toBe("Ana Paz");
+  });
+
+  it("exports selected user data and shows success toast", async () => {
+    // Arrange
+    init("role_admin");
+    const toastSpy = spyOn(
+      fixture.debugElement.injector.get(MessageService),
+      "add",
+    );
+    const profile = {
+      user: apiUser({ user_id: "p-1", role_id: "role_participant" }),
+      role_data: { participant_id: "part-1" },
+    };
+    usersService.getUserProfile.and.returnValue(of(profile));
+    usersService.getParticipantDocuments.and.returnValue(
+      of([{ id: "d-1", name: "DNI.pdf" }]),
+    );
+    component.selectedUser = row({
+      id: "p-1",
+      name: "Ana Pérez",
+      role: "Participante",
+      originalUser: apiUser({ user_id: "p-1", role_id: "role_participant" }),
+    });
+    component.participantDocuments = [];
+
+    // Act
+    await component.exportSelectedUserData();
+
+    // Assert
+    expect(usersService.getUserProfile).toHaveBeenCalledWith("p-1");
+    expect(usersService.getParticipantDocuments).toHaveBeenCalledWith("part-1");
+    expect(userDataReportService.exportUserDataByStaff).toHaveBeenCalledWith(
+      profile,
+      [{ id: "d-1", name: "DNI.pdf" }],
+    );
+    expect(component.isExportingUserData).toBeFalse();
+    expect(toastSpy).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        severity: "success",
+        summary: "Informe generado",
+      }),
+    );
+  });
+
+  it("shows error toast when report export fails", async () => {
+    // Arrange
+    init("role_admin");
+    spyOn(console, "error");
+    const toastSpy = spyOn(
+      fixture.debugElement.injector.get(MessageService),
+      "add",
+    );
+    userDataReportService.exportUserDataByStaff.and.rejectWith(
+      new Error("fallo pdf"),
+    );
+    component.selectedUser = row({
+      id: "t-1",
+      name: "Juan",
+      role: "Docente",
+      originalUser: apiUser({ user_id: "t-1", role_id: "role_teacher" }),
+      profileData: { user: { user_id: "t-1", role_id: "role_teacher" } },
+    });
+
+    // Act
+    await component.exportSelectedUserData();
+
+    // Assert
+    expect(component.isExportingUserData).toBeFalse();
+    expect(toastSpy).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        severity: "error",
+        summary: "No se pudo generar el informe",
+        detail: "fallo pdf",
+      }),
+    );
   });
 });

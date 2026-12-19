@@ -82,6 +82,10 @@ const ASISTENCIA: MenuItem = {
       label: "Asistencia general",
       routerLink: "/dashboard/asistencia-general",
     },
+    {
+      label: "Asistencia personal",
+      routerLink: "/dashboard/asistencia-personal",
+    },
   ],
 };
 

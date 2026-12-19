@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"auth/internal/middlewares"
 	"auth/internal/models"
 	"auth/internal/services"
 	"auth/internal/utils"
@@ -227,4 +228,68 @@ func TestAuthService_GetUserProfile_NotFound(t *testing.T) {
 	_, err := svc.GetUserProfile(context.Background(), "zzz")
 
 	assert.EqualError(t, err, "usuario no encontrado")
+}
+
+func TestAuthService_GetUserProfile_RBAC(t *testing.T) {
+	allRoles := []string{"role_participant", "role_teacher", "role_volunteer", "role_company", "role_admin"}
+
+	t.Run("admin accesses all roles", func(t *testing.T) {
+		for _, targetRole := range allRoles {
+			users := new(MockUserRepository)
+			svc := services.NewAuthService(nil, nil, users, nil, nil, nil)
+			users.On("FindByID", mock.Anything, "target-1").Return(&models.User{
+				UserID: "target-1", RoleID: targetRole,
+			}, nil)
+			ctx := context.WithValue(context.Background(), middlewares.RoleIDKey, "role_admin")
+			ctx = context.WithValue(ctx, middlewares.UserIDKey, "admin-1")
+
+			profile, err := svc.GetUserProfile(ctx, "target-1")
+
+			require.NoError(t, err, targetRole)
+			assert.NotNil(t, profile)
+		}
+	})
+
+	t.Run("volunteer accesses participant and self", func(t *testing.T) {
+		cases := []struct {
+			name       string
+			targetID   string
+			targetRole string
+		}{
+			{name: "participant", targetID: "part-1", targetRole: "role_participant"},
+			{name: "self", targetID: "vol-1", targetRole: "role_volunteer"},
+		}
+		for _, tc := range cases {
+			users := new(MockUserRepository)
+			svc := services.NewAuthService(nil, nil, users, nil, nil, nil)
+			users.On("FindByID", mock.Anything, tc.targetID).Return(&models.User{
+				UserID: tc.targetID, RoleID: tc.targetRole,
+			}, nil)
+			ctx := context.WithValue(context.Background(), middlewares.RoleIDKey, "role_volunteer")
+			ctx = context.WithValue(ctx, middlewares.UserIDKey, "vol-1")
+
+			profile, err := svc.GetUserProfile(ctx, tc.targetID)
+
+			require.NoError(t, err, tc.name)
+			assert.NotNil(t, profile)
+		}
+	})
+
+	t.Run("volunteer denied for non-participant other users", func(t *testing.T) {
+		deniedRoles := []string{"role_admin", "role_teacher", "role_company", "role_volunteer"}
+		for _, targetRole := range deniedRoles {
+			users := new(MockUserRepository)
+			svc := services.NewAuthService(nil, nil, users, nil, nil, nil)
+			users.On("FindByID", mock.Anything, "other-1").Return(&models.User{
+				UserID: "other-1", RoleID: targetRole,
+			}, nil)
+			ctx := context.WithValue(context.Background(), middlewares.RoleIDKey, "role_volunteer")
+			ctx = context.WithValue(ctx, middlewares.UserIDKey, "vol-1")
+
+			profile, err := svc.GetUserProfile(ctx, "other-1")
+
+			assert.Nil(t, profile, targetRole)
+			assert.ErrorIs(t, err, services.ErrForbiddenProfileAccess, targetRole)
+		}
+	})
 }
