@@ -90,10 +90,19 @@ export interface HitoParticipante {
  */
 export interface EntradaActividad {
   id: string;
-  tipo: "inscripcion" | "curso_completado" | "asistencia_general";
+  tipo:
+    | "inscripcion"
+    | "actividad_completada"
+    | "curso_completado"
+    | "asistencia_general"
+    | "observacion_asistencia";
   fecha: string;
   descripcion: string;
   curso_id?: string;
+  curso_titulo?: string;
+  confidencial?: boolean;
+  responsable_id?: string;
+  responsable_nombre?: string;
 }
 
 /** Respuesta de /mi-linea-de-tiempo (HU-34). */

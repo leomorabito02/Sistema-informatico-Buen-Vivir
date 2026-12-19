@@ -43,6 +43,8 @@ func NewPDFService(fichas FichaService, hitos HitoService, actividad ...Activida
 	return s
 }
 
+const pdfFechaLayout = "02/01/2006"
+
 func (s *pdfService) FichaPDF(ctx context.Context, fichaID string) ([]byte, error) {
 	ficha, err := s.fichas.GetDetalle(ctx, fichaID)
 	if err != nil {
@@ -61,7 +63,7 @@ func (s *pdfService) FichaPDF(ctx context.Context, fichaID string) ([]byte, erro
 	pdf.SetTitle(tr("Ficha de proceso personal"), false)
 	pdf.SetCreator("Buen Vivir", false)
 
-	generado := s.now().Format("02/01/2006")
+	generado := s.now().Format(pdfFechaLayout)
 	pdf.SetFooterFunc(func() {
 		pdf.SetY(-15)
 		pdf.SetFont("Helvetica", "I", 8)
@@ -77,26 +79,7 @@ func (s *pdfService) FichaPDF(ctx context.Context, fichaID string) ([]byte, erro
 	pdf.Line(20, pdf.GetY()+1, 190, pdf.GetY()+1)
 	pdf.Ln(6)
 
-	seccion(pdf, tr, "Datos del participante")
-	if p := ficha.Participante; p != nil {
-		campo(pdf, tr, "Nombre", p.Nombre)
-		campo(pdf, tr, "Apellido", p.Apellido)
-		if p.FechaNacimiento != "" {
-			campo(pdf, tr, "Fecha de nacimiento", formatoFecha(p.FechaNacimiento))
-		}
-		if p.Edad != nil {
-			campo(pdf, tr, "Edad", fmt.Sprintf("%d años", *p.Edad))
-		}
-	} else {
-		parrafo(pdf, tr, "Los datos personales no están disponibles en este momento.")
-	}
-	habilidades := "Sin habilidades registradas"
-	if len(ficha.Habilidades) > 0 {
-		habilidades = strings.Join(ficha.Habilidades, ", ")
-	}
-	campo(pdf, tr, "Habilidades", habilidades)
-	campo(pdf, tr, "Última actualización", ficha.UpdatedAt.Local().Format("02/01/2006"))
-	pdf.Ln(4)
+	seccionParticipante(pdf, tr, ficha)
 
 	seccion(pdf, tr, "Situación actual")
 	parrafo(pdf, tr, ficha.SituacionActual)
@@ -153,8 +136,18 @@ func (s *pdfService) seccionActividad(ctx context.Context, pdf *fpdf.Fpdf, tr fu
 	for _, e := range entradas {
 		pdf.SetFont("Helvetica", "B", 10)
 		setColor(pdf, colorPrimario)
-		pdf.MultiCell(0, 5, tr(formatoFecha(e.Fecha)), "", "L", false)
+		encabezado := formatoFecha(e.Fecha)
+		if e.Confidencial {
+			encabezado += "  ·  Confidencial"
+		}
+		pdf.MultiCell(0, 5, tr(encabezado), "", "L", false)
 		parrafo(pdf, tr, e.Descripcion)
+		if e.CursoTitulo != "" {
+			parrafo(pdf, tr, "Curso: "+e.CursoTitulo)
+		}
+		if e.Confidencial && e.ResponsableNombre != "" {
+			parrafo(pdf, tr, "Responsable: "+e.ResponsableNombre)
+		}
 		pdf.Ln(1)
 	}
 }
@@ -183,11 +176,34 @@ func setColor(pdf *fpdf.Fpdf, c [3]int) {
 	pdf.SetTextColor(c[0], c[1], c[2])
 }
 
+func seccionParticipante(pdf *fpdf.Fpdf, tr func(string) string, ficha *models.FichaDetalle) {
+	seccion(pdf, tr, "Datos del participante")
+	if p := ficha.Participante; p != nil {
+		campo(pdf, tr, "Nombre", p.Nombre)
+		campo(pdf, tr, "Apellido", p.Apellido)
+		if p.FechaNacimiento != "" {
+			campo(pdf, tr, "Fecha de nacimiento", formatoFecha(p.FechaNacimiento))
+		}
+		if p.Edad != nil {
+			campo(pdf, tr, "Edad", fmt.Sprintf("%d años", *p.Edad))
+		}
+	} else {
+		parrafo(pdf, tr, "Los datos personales no están disponibles en este momento.")
+	}
+	habilidades := "Sin habilidades registradas"
+	if len(ficha.Habilidades) > 0 {
+		habilidades = strings.Join(ficha.Habilidades, ", ")
+	}
+	campo(pdf, tr, "Habilidades", habilidades)
+	campo(pdf, tr, "Última actualización", ficha.UpdatedAt.Local().Format(pdfFechaLayout))
+	pdf.Ln(4)
+}
+
 // formatoFecha pasa AAAA-MM-DD a DD/MM/AAAA (HU-31).
 func formatoFecha(fecha string) string {
 	t, err := time.Parse(models.FechaLayout, fecha)
 	if err != nil {
 		return fecha
 	}
-	return t.Format("02/01/2006")
+	return t.Format(pdfFechaLayout)
 }

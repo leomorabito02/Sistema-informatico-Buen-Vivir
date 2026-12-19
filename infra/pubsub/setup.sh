@@ -151,7 +151,7 @@ ensure_push_sub educacion-usuarios usuarios-eventos "$EDUCATION_URL/eventos/usua
 ensure_push_sub educacion-contenido contenido-eventos "$EDUCATION_URL/eventos/contenido" "$SA_EDU_CONTENIDO" "$EDUCATION_URL" \
   "$(filter contenido.despublicado contenido.publicado)" false
 ensure_push_sub promocion-humana-educacion educacion-eventos "$HUMAN_PROMOTION_URL/eventos/educacion" "$SA_PH_EDUCACION" "$HUMAN_PROMOTION_URL" \
-  "$(filter educacion.asistencia_general.registrada educacion.curso.completado_por_participante educacion.inscripcion.creada)" true
+  "$(filter educacion.asistencia.registrada educacion.asistencia_general.actualizada educacion.asistencia_general.registrada educacion.curso.completado_por_participante educacion.curso.reabierto educacion.inscripcion.creada)" true
 ensure_push_sub promocion-humana-usuarios usuarios-eventos "$HUMAN_PROMOTION_URL/eventos/usuarios" "$SA_PH_USUARIOS" "$HUMAN_PROMOTION_URL" \
   "$(filter usuarios.participante.eliminado)" true
 ensure_push_sub dashboard-usuarios usuarios-eventos "$DASHBOARD_URL/eventos" "$SA_DASHBOARD" "$DASHBOARD_URL/eventos" \

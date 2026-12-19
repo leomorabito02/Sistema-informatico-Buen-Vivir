@@ -17,8 +17,10 @@ import (
 )
 
 type fakeLinea struct {
-	entries map[string]repositories.EntradaLineaTiempo
-	err     error
+	entries         map[string]repositories.EntradaLineaTiempo
+	deleted         []string
+	reopenedCourses []string
+	err             error
 }
 
 func (f *fakeLinea) Add(_ context.Context, eventID string, e repositories.EntradaLineaTiempo) error {
@@ -30,6 +32,27 @@ func (f *fakeLinea) Add(_ context.Context, eventID string, e repositories.Entrad
 	}
 	f.entries[eventID] = e
 	return nil
+}
+
+func (f *fakeLinea) Delete(_ context.Context, docID string) error {
+	f.deleted = append(f.deleted, docID)
+	delete(f.entries, docID)
+	return nil
+}
+
+func (f *fakeLinea) DeleteCursoCompletado(_ context.Context, cursoID string) error {
+	f.reopenedCourses = append(f.reopenedCourses, cursoID)
+	return nil
+}
+
+type fakeObsReader struct {
+	obs   string
+	found bool
+	err   error
+}
+
+func (f fakeObsReader) GetObservacionAsistencia(context.Context, string) (string, bool, error) {
+	return f.obs, f.found, f.err
 }
 
 type fakeFichas struct {
@@ -153,5 +176,90 @@ func TestFiltrosDeInfraCoincidenConLosConsumidores(t *testing.T) {
 	}
 	if got := NewUsuarios(events.NoVerifier{}, nil, nil, nil).EventTypes(); !events.SameTypes(got, filters["promocion-humana-usuarios"]) {
 		t.Errorf("promocion-humana-usuarios: consumidor %v, filtro %v", got, filters["promocion-humana-usuarios"])
+	}
+}
+
+func pushWithActor(t *testing.T, ctx context.Context, h http.Handler, eventType string, payload any, msgID string) int {
+	t.Helper()
+	env, err := events.New(ctx, events.ProducerEducacion, eventType, payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := env.Marshal()
+	body, _ := events.BuildPushBody(data, env.Attributes(), msgID, "s", 1)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/eventos", bytes.NewReader(body)))
+	return rec.Code
+}
+
+func findEntryByTipo(entries map[string]repositories.EntradaLineaTiempo, tipo string) repositories.EntradaLineaTiempo {
+	for _, e := range entries {
+		if e.Tipo == tipo {
+			return e
+		}
+	}
+	return repositories.EntradaLineaTiempo{}
+}
+
+func TestEducacionActividadCursoReabiertoYObservacionConfidencial(t *testing.T) {
+	// Arrange
+	linea := &fakeLinea{}
+	obsReader := fakeObsReader{obs: "Situación familiar delicada", found: true}
+	c := NewEducacion(events.NoVerifier{}, events.NewMemoryStore(20), linea, quiet(), obsReader)
+	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+
+	// Act
+	if code := push(t, c, events.AsistenciaRegistrada, events.AsistenciaRegistradaPayload{
+		AsistenciaID:    "a1_p1",
+		ActividadID:     "a1",
+		CursoID:         "c1",
+		ParticipanteID:  "p1",
+		Fecha:           at,
+		Presente:        true,
+		ActividadTitulo: "Armado de compostera",
+		CursoTitulo:     "Huerta Orgánica",
+	}); code != http.StatusNoContent {
+		t.Fatalf("asistencia.registrada status %d", code)
+	}
+
+	ctx := events.WithActor(context.Background(), "vol-42")
+	if code := pushWithActor(t, ctx, c, events.AsistenciaGeneralRegistrada, events.AsistenciaGeneralPayload{
+		AsistenciaID:     "2026-12-01_p1",
+		ParticipanteID:   "p1",
+		Fecha:            "2026-12-01",
+		Presente:         false,
+		TieneObservacion: true,
+	}, "m2"); code != http.StatusNoContent {
+		t.Fatalf("asistencia_general.registrada status %d", code)
+	}
+
+	if code := push(t, c, events.CursoReabierto, events.CursoReabiertoPayload{CursoID: "c1"}); code != http.StatusNoContent {
+		t.Fatalf("curso.reabierto status %d", code)
+	}
+
+	if code := push(t, c, events.AsistenciaGeneralActualizada, events.AsistenciaGeneralPayload{
+		AsistenciaID:     "2026-12-01_p2",
+		ParticipanteID:   "p2",
+		Fecha:            "2026-12-01",
+		Presente:         true,
+		TieneObservacion: false,
+	}); code != http.StatusNoContent {
+		t.Fatalf("asistencia_general.actualizada status %d", code)
+	}
+
+	// Assert
+	actEntry := findEntryByTipo(linea.entries, repositories.LineaTiempoActividadCompletada)
+	obsEntry := findEntryByTipo(linea.entries, repositories.LineaTiempoObservacionAsistencia)
+	if actEntry.Descripcion != "Completó la actividad «Armado de compostera»" || actEntry.CursoTitulo != "Huerta Orgánica" {
+		t.Fatalf("actividad inesperada: %+v", actEntry)
+	}
+	if !obsEntry.Confidencial || obsEntry.Descripcion != "Situación familiar delicada" || obsEntry.ResponsableID != "vol-42" {
+		t.Fatalf("observación confidencial inesperada: %+v", obsEntry)
+	}
+	if len(linea.reopenedCourses) != 1 || linea.reopenedCourses[0] != "c1" {
+		t.Fatalf("esperaba borrar curso_completado de c1, obtuve %v", linea.reopenedCourses)
+	}
+	if len(linea.deleted) != 1 || linea.deleted[0] != "obs_asistencia_2026-12-01_p2" {
+		t.Fatalf("esperaba borrar observación vacía, obtuve %v", linea.deleted)
 	}
 }

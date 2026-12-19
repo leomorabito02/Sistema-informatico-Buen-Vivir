@@ -175,11 +175,19 @@ func (s *submissionService) Submit(ctx context.Context, actividadID, participant
 		})
 	}
 
+	courseTitle := ""
+	if s.courseRepo != nil && activity.CursoID != "" {
+		if course, getErr := s.courseRepo.Get(ctx, activity.CursoID); getErr == nil && course != nil {
+			courseTitle = course.Title
+		}
+	}
+
 	sub, err := s.repo.CreateWithAttendance(ctx, activity, models.Submission{
 		ParticipanteID: participanteID,
 		Texto:          texto,
 		Archivos:       files,
 		FechaEntrega:   now,
+		CourseTitle:    courseTitle,
 	})
 	if err != nil {
 		s.cleanupUploads(ctx, uploadPrefix, len(files) > 0)

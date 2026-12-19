@@ -32,7 +32,8 @@ export function mezclarLineaDeTiempo<H extends { id: string; fecha: string }>(
       key: `a-${a.id}`,
       fecha: a.fecha,
       actividad: a,
-      curso: a.curso_id ? cursos.get(a.curso_id) : undefined,
+      curso:
+        a.curso_titulo || (a.curso_id ? cursos.get(a.curso_id) : undefined),
     })),
     ...hitos.map((h) => ({
       tipo: "hito" as const,
@@ -43,7 +44,8 @@ export function mezclarLineaDeTiempo<H extends { id: string; fecha: string }>(
   ];
   // Se ordena de viejo a nuevo (sort es estable: en la misma fecha la
   // actividad queda antes que el hito) y se da vuelta.
-  return items.sort((a, b) => a.fecha.localeCompare(b.fecha)).reverse();
+  items.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return items.reverse();
 }
 
 /**

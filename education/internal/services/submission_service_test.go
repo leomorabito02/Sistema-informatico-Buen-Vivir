@@ -144,6 +144,7 @@ func (f *submissionFixture) givenActivityAndEnrollment(estado string) *models.Ac
 		{ParticipanteID: "p1", CursoID: "otro", Estado: models.EnrollmentEstadoActiva},
 		{ParticipanteID: "p1", CursoID: "c1", Estado: estado},
 	}, nil)
+	f.courses.On("Get", mock.Anything, "c1").Return(&models.Course{ID: "c1", Title: "Curso 1"}, nil).Maybe()
 	return activity
 }
 
@@ -714,12 +715,14 @@ func TestSubmissionService_Submit_SafeFileNameBoundaries(t *testing.T) {
 				{CursoID: "c1", Estado: models.EnrollmentEstadoActiva},
 			}, nil)
 			f.repo.On("GetForParticipant", mock.Anything, "p1", []string{"a1"}).Return(map[string]*models.Submission{}, nil)
+			f.courses.On("Get", mock.Anything, "c1").Return(&models.Course{ID: "c1", Title: "Curso 1"}, nil).Maybe()
 
 			f.storage.On("Upload", mock.Anything, mock.MatchedBy(func(path string) bool {
 				return strings.HasSuffix(path, tt.expectedTail)
 			}), "application/pdf", mock.Anything).Return(nil)
 
-			f.repo.On("CreateWithAttendance", mock.Anything, mock.Anything, mock.Anything).Return(&models.Submission{ID: "s1"}, nil)
+			f.courses.On("Get", mock.Anything, "c1").Return(&models.Course{ID: "c1", Title: "Curso 1"}, nil).Maybe()
+	f.repo.On("CreateWithAttendance", mock.Anything, mock.Anything, mock.Anything).Return(&models.Submission{ID: "s1"}, nil)
 
 			_, err := f.svc.Submit(context.Background(), "a1", "p1", "texto", []models.SubmissionUpload{
 				{Nombre: tt.fileName, Tipo: "application/pdf", Data: []byte("%PDF")},
@@ -738,6 +741,7 @@ func TestSubmissionService_Submit_CleanupUploadsFailure(t *testing.T) {
 	}, nil)
 	f.repo.On("GetForParticipant", mock.Anything, "p1", []string{"a1"}).Return(map[string]*models.Submission{}, nil)
 	f.storage.On("Upload", mock.Anything, mock.Anything, "application/pdf", mock.Anything).Return(nil)
+	f.courses.On("Get", mock.Anything, "c1").Return(&models.Course{ID: "c1", Title: "Curso 1"}, nil).Maybe()
 	f.repo.On("CreateWithAttendance", mock.Anything, mock.Anything, mock.Anything).Return(nil, assert.AnError)
 	f.storage.On("DeletePrefix", mock.Anything, mock.Anything).Return(assert.AnError)
 
@@ -875,6 +879,7 @@ func TestSubmissionService_Submit_TextLengthBoundary(t *testing.T) {
 		{CursoID: "c1", Estado: models.EnrollmentEstadoActiva},
 	}, nil)
 	f.repo.On("GetForParticipant", mock.Anything, "p1", []string{"a1"}).Return(map[string]*models.Submission{}, nil)
+	f.courses.On("Get", mock.Anything, "c1").Return(&models.Course{ID: "c1", Title: "Curso 1"}, nil).Maybe()
 	f.repo.On("CreateWithAttendance", mock.Anything, mock.Anything, mock.Anything).Return(&models.Submission{ID: "s1"}, nil)
 
 	// Act & Assert: exactly 10,000 runes is accepted
@@ -900,6 +905,7 @@ func TestSubmissionService_Submit_UploadsCountBoundary(t *testing.T) {
 	}, nil)
 	f.repo.On("GetForParticipant", mock.Anything, "p1", []string{"a1"}).Return(map[string]*models.Submission{}, nil)
 	f.storage.On("Upload", mock.Anything, mock.Anything, "application/pdf", mock.Anything).Return(nil)
+	f.courses.On("Get", mock.Anything, "c1").Return(&models.Course{ID: "c1", Title: "Curso 1"}, nil).Maybe()
 	f.repo.On("CreateWithAttendance", mock.Anything, mock.Anything, mock.Anything).Return(&models.Submission{ID: "s1"}, nil)
 
 	// Act & Assert: exactly 5 uploads is accepted
@@ -931,6 +937,7 @@ func TestSubmissionService_Submit_UploadFileBytesBoundary(t *testing.T) {
 	}, nil)
 	f.repo.On("GetForParticipant", mock.Anything, "p1", []string{"a1"}).Return(map[string]*models.Submission{}, nil)
 	f.storage.On("Upload", mock.Anything, mock.Anything, "application/pdf", mock.Anything).Return(nil)
+	f.courses.On("Get", mock.Anything, "c1").Return(&models.Course{ID: "c1", Title: "Curso 1"}, nil).Maybe()
 	f.repo.On("CreateWithAttendance", mock.Anything, mock.Anything, mock.Anything).Return(&models.Submission{ID: "s1"}, nil)
 
 	// Exact 10 MB is accepted

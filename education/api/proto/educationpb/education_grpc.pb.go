@@ -19,11 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	EducationService_GetGrantedSkills_FullMethodName          = "/education.EducationService/GetGrantedSkills"
-	EducationService_GetParticipantSkills_FullMethodName      = "/education.EducationService/GetParticipantSkills"
-	EducationService_ListTrainingAreas_FullMethodName         = "/education.EducationService/ListTrainingAreas"
-	EducationService_ListCoursesWithActivities_FullMethodName = "/education.EducationService/ListCoursesWithActivities"
-	EducationService_ListGrantedSkillsDetailed_FullMethodName = "/education.EducationService/ListGrantedSkillsDetailed"
+	EducationService_GetGrantedSkills_FullMethodName                = "/education.EducationService/GetGrantedSkills"
+	EducationService_GetParticipantSkills_FullMethodName            = "/education.EducationService/GetParticipantSkills"
+	EducationService_ListTrainingAreas_FullMethodName               = "/education.EducationService/ListTrainingAreas"
+	EducationService_ListCoursesWithActivities_FullMethodName       = "/education.EducationService/ListCoursesWithActivities"
+	EducationService_ListGrantedSkillsDetailed_FullMethodName       = "/education.EducationService/ListGrantedSkillsDetailed"
+	EducationService_GetGeneralAttendanceObservation_FullMethodName = "/education.EducationService/GetGeneralAttendanceObservation"
 )
 
 // EducationServiceClient is the client API for EducationService service.
@@ -35,6 +36,7 @@ type EducationServiceClient interface {
 	ListTrainingAreas(ctx context.Context, in *ListTrainingAreasRequest, opts ...grpc.CallOption) (*ListTrainingAreasResponse, error)
 	ListCoursesWithActivities(ctx context.Context, in *ListCoursesWithActivitiesRequest, opts ...grpc.CallOption) (*ListCoursesWithActivitiesResponse, error)
 	ListGrantedSkillsDetailed(ctx context.Context, in *ListGrantedSkillsDetailedRequest, opts ...grpc.CallOption) (*ListGrantedSkillsDetailedResponse, error)
+	GetGeneralAttendanceObservation(ctx context.Context, in *GetGeneralAttendanceObservationRequest, opts ...grpc.CallOption) (*GetGeneralAttendanceObservationResponse, error)
 }
 
 type educationServiceClient struct {
@@ -95,6 +97,16 @@ func (c *educationServiceClient) ListGrantedSkillsDetailed(ctx context.Context, 
 	return out, nil
 }
 
+func (c *educationServiceClient) GetGeneralAttendanceObservation(ctx context.Context, in *GetGeneralAttendanceObservationRequest, opts ...grpc.CallOption) (*GetGeneralAttendanceObservationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetGeneralAttendanceObservationResponse)
+	err := c.cc.Invoke(ctx, EducationService_GetGeneralAttendanceObservation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // EducationServiceServer is the server API for EducationService service.
 // All implementations must embed UnimplementedEducationServiceServer
 // for forward compatibility.
@@ -104,6 +116,7 @@ type EducationServiceServer interface {
 	ListTrainingAreas(context.Context, *ListTrainingAreasRequest) (*ListTrainingAreasResponse, error)
 	ListCoursesWithActivities(context.Context, *ListCoursesWithActivitiesRequest) (*ListCoursesWithActivitiesResponse, error)
 	ListGrantedSkillsDetailed(context.Context, *ListGrantedSkillsDetailedRequest) (*ListGrantedSkillsDetailedResponse, error)
+	GetGeneralAttendanceObservation(context.Context, *GetGeneralAttendanceObservationRequest) (*GetGeneralAttendanceObservationResponse, error)
 	mustEmbedUnimplementedEducationServiceServer()
 }
 
@@ -128,6 +141,9 @@ func (UnimplementedEducationServiceServer) ListCoursesWithActivities(context.Con
 }
 func (UnimplementedEducationServiceServer) ListGrantedSkillsDetailed(context.Context, *ListGrantedSkillsDetailedRequest) (*ListGrantedSkillsDetailedResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListGrantedSkillsDetailed not implemented")
+}
+func (UnimplementedEducationServiceServer) GetGeneralAttendanceObservation(context.Context, *GetGeneralAttendanceObservationRequest) (*GetGeneralAttendanceObservationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetGeneralAttendanceObservation not implemented")
 }
 func (UnimplementedEducationServiceServer) mustEmbedUnimplementedEducationServiceServer() {}
 func (UnimplementedEducationServiceServer) testEmbeddedByValue()                          {}
@@ -240,6 +256,24 @@ func _EducationService_ListGrantedSkillsDetailed_Handler(srv interface{}, ctx co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EducationService_GetGeneralAttendanceObservation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetGeneralAttendanceObservationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EducationServiceServer).GetGeneralAttendanceObservation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EducationService_GetGeneralAttendanceObservation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EducationServiceServer).GetGeneralAttendanceObservation(ctx, req.(*GetGeneralAttendanceObservationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // EducationService_ServiceDesc is the grpc.ServiceDesc for EducationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -266,6 +300,10 @@ var EducationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListGrantedSkillsDetailed",
 			Handler:    _EducationService_ListGrantedSkillsDetailed_Handler,
+		},
+		{
+			MethodName: "GetGeneralAttendanceObservation",
+			Handler:    _EducationService_GetGeneralAttendanceObservation_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

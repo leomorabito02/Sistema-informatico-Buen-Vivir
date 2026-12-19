@@ -167,7 +167,8 @@ func main() {
 	skillController := controllers.NewSkillController(courseService, activityService, skillService, skillSuggestionService, submissionService)
 	cvAchievementsController := controllers.NewCVAchievementsController(cvAchievementsService, submissionService)
 	grpcEducationController := controllers.NewGrpcEducationController(skillService).
-		WithDashboardServices(courseService, trainingAreaService, activityService)
+		WithDashboardServices(courseService, trainingAreaService, activityService).
+		WithGeneralAttendanceRepository(generalAttendanceRepo)
 
 	r := chi.NewRouter()
 	r.Use(observability.HTTPMiddleware(metrics, routePatternFromRequest))

@@ -12,6 +12,7 @@ type Submission struct {
 	Texto          string           `json:"texto" firestore:"texto"`
 	Archivos       []SubmissionFile `json:"archivos" firestore:"archivos"`
 	FechaEntrega   time.Time        `json:"fechaEntrega" firestore:"fecha_entrega"`
+	CourseTitle    string           `json:"-" firestore:"-"`
 }
 
 // SubmissionFile son los metadatos de un adjunto. Ruta no se expone: el archivo se
