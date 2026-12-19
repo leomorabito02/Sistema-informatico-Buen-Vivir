@@ -9,7 +9,7 @@
       <p class="page-subtitle">
         {{
           esParticipante
-            ? "Entrá a cada curso para ver y entregar sus actividades."
+            ? "Entrá a cada curso para acceder a sus materiales y actividades."
             : "Cursos y capacitaciones disponibles para la comunidad."
         }}
       </p>
@@ -101,6 +101,12 @@
               [value]="curso.mode"
               [severity]="modeSeverity(curso.mode)"
             ></p-tag>
+            <p-tag
+              *ngIf="curso.raw.finalizado"
+              value="Finalizado"
+              severity="info"
+              icon="pi pi-check-circle"
+            ></p-tag>
           </div>
         </div>
         <ng-template pTemplate="footer">
@@ -113,11 +119,18 @@
               (onClick)="openDetail(curso)"
             ></p-button>
             <p-button
-              *ngIf="canEnrollParticipants"
+              *ngIf="canEnrollParticipants && !curso.raw.finalizado"
               label="Inscribir participante"
               icon="pi pi-check-circle"
               styleClass="p-button-success"
               (onClick)="openEnrollDialog(curso)"
+            ></p-button>
+            <p-button
+              *ngIf="esParticipante && curso.materialsCount > 0"
+              [label]="'Materiales (' + curso.materialsCount + ')'"
+              icon="pi pi-folder-open"
+              [outlined]="true"
+              (onClick)="openMaterials(curso)"
             ></p-button>
             <p-button
               *ngIf="esParticipante"

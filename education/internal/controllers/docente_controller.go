@@ -74,7 +74,7 @@ func (c *DocenteController) ListMyDraftCourses(w http.ResponseWriter, r *http.Re
 func (c *DocenteController) CreateMyCourse(w http.ResponseWriter, r *http.Request) {
 	var input models.CourseInput
 	if err := decodeJSONBody(r, &input); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "body inválido: "+err.Error())
+		writeErrorJSON(w, http.StatusBadRequest, errBodyInvalidoPrefix+err.Error())
 		return
 	}
 
@@ -90,7 +90,7 @@ func (c *DocenteController) CreateMyCourse(w http.ResponseWriter, r *http.Reques
 func (c *DocenteController) UpdateMyCourse(w http.ResponseWriter, r *http.Request) {
 	var input models.CourseInput
 	if err := decodeJSONBody(r, &input); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "body inválido: "+err.Error())
+		writeErrorJSON(w, http.StatusBadRequest, errBodyInvalidoPrefix+err.Error())
 		return
 	}
 
@@ -110,6 +110,21 @@ func (c *DocenteController) DeleteMyCourse(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// UpdateMyCourseStatus handles PUT /api/docente/cursos/{id}/estado.
+func (c *DocenteController) UpdateMyCourseStatus(w http.ResponseWriter, r *http.Request) {
+	var input models.CourseStatusInput
+	if err := decodeJSONBody(r, &input); err != nil {
+		writeErrorJSON(w, http.StatusBadRequest, errBodyInvalidoPrefix+err.Error())
+		return
+	}
+	course, err := c.courseService.SetCourseStatusAsTeacher(r.Context(), chi.URLParam(r, "id"), teacherIDFromRequest(r), input.Estado)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, course)
 }
 
 // ListActivities responde GET /api/docente/cursos/{cursoId}/actividades
@@ -138,7 +153,7 @@ func (c *DocenteController) CreateActivity(w http.ResponseWriter, r *http.Reques
 
 	var input models.ActivityInput
 	if err := decodeJSONBody(r, &input); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "body inválido: "+err.Error())
+		writeErrorJSON(w, http.StatusBadRequest, errBodyInvalidoPrefix+err.Error())
 		return
 	}
 
@@ -173,7 +188,7 @@ func (c *DocenteController) UpdateActivity(w http.ResponseWriter, r *http.Reques
 
 	var input models.ActivityInput
 	if err := decodeJSONBody(r, &input); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "body inválido: "+err.Error())
+		writeErrorJSON(w, http.StatusBadRequest, errBodyInvalidoPrefix+err.Error())
 		return
 	}
 

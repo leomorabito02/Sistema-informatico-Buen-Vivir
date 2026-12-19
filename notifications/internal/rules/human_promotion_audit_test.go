@@ -24,6 +24,7 @@ var rutasDelFront = []string{
 	"/dashboard/usuarios",
 	"/dashboard/ofertas",
 	"/dashboard/campanas",
+	"/dashboard/cv",
 	"/campanas-publico",
 }
 

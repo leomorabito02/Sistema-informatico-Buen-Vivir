@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"buenvivir/education/internal/models"
 	"buenvivir/education/internal/services"
@@ -42,6 +43,16 @@ func (m *MockEnrollmentRepository) Create(ctx context.Context, e models.Enrollme
 
 func (m *MockEnrollmentRepository) DeactivateByParticipant(ctx context.Context, participanteID, motivo string) (int, error) {
 	args := m.Called(ctx, participanteID, motivo)
+	return args.Int(0), args.Error(1)
+}
+
+func (m *MockEnrollmentRepository) FinalizeParticipantsByCourse(ctx context.Context, cursoID, titulo string, participantIDs []string, at time.Time) (int, error) {
+	args := m.Called(ctx, cursoID, titulo, participantIDs, at)
+	return args.Int(0), args.Error(1)
+}
+
+func (m *MockEnrollmentRepository) ReopenByCourse(ctx context.Context, cursoID string) (int, error) {
+	args := m.Called(ctx, cursoID)
 	return args.Int(0), args.Error(1)
 }
 

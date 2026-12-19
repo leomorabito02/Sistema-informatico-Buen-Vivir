@@ -51,6 +51,22 @@ func (m *MockSkillRepository) ListLinksByCourse(ctx context.Context, cursoID str
 	return args.Get(0).([]models.ActivitySkill), args.Error(1)
 }
 
+func (m *MockSkillRepository) ListCourseLinks(ctx context.Context, cursoID string) ([]models.CourseSkill, error) {
+	args := m.Called(ctx, cursoID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]models.CourseSkill), args.Error(1)
+}
+
+func (m *MockSkillRepository) SetCourseSkills(ctx context.Context, cursoID string, skills []models.Skill) ([]models.Skill, error) {
+	args := m.Called(ctx, cursoID, skills)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]models.Skill), args.Error(1)
+}
+
 func (m *MockSkillRepository) SetActivitySkills(ctx context.Context, activity *models.Activity, skills []models.Skill) ([]models.Skill, error) {
 	args := m.Called(ctx, activity, skills)
 	if args.Get(0) == nil {
@@ -128,6 +144,7 @@ func TestSkillService_GetCourseSkills_UnionWithoutRepeats(t *testing.T) {
 		{ActividadID: "a2", HabilidadID: skEquipo.ID, CursoID: "c1"},
 		{ActividadID: "a2", HabilidadID: "borrada", CursoID: "c1"},
 	}, nil)
+	repo.On("ListCourseLinks", mock.Anything, "c1").Return([]models.CourseSkill{}, nil)
 	repo.On("GetCatalog", mock.Anything, []string{skHuerta.ID, skEquipo.ID, "borrada"}).
 		Return(map[string]models.Skill{skHuerta.ID: skHuerta, skEquipo.ID: skEquipo}, nil)
 
@@ -163,6 +180,7 @@ func TestSkillService_GetCourseSkills_Errors(t *testing.T) {
 		repo.On("ListLinksByCourse", mock.Anything, "c1").Return([]models.ActivitySkill{
 			{ActividadID: "a1", HabilidadID: skHuerta.ID, CursoID: "c1"},
 		}, nil)
+		repo.On("ListCourseLinks", mock.Anything, "c1").Return([]models.CourseSkill{}, nil)
 		repo.On("GetCatalog", mock.Anything, []string{skHuerta.ID}).Return(nil, errors.New("firestore down"))
 
 		// Act

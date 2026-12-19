@@ -63,6 +63,12 @@ func (m *mockEnrollmentRepo) Create(ctx context.Context, e models.Enrollment) (*
 func (m *mockEnrollmentRepo) DeactivateByParticipant(ctx context.Context, participanteID, motivo string) (int, error) {
 	return 0, nil
 }
+func (m *mockEnrollmentRepo) FinalizeParticipantsByCourse(ctx context.Context, cursoID, titulo string, participantIDs []string, at time.Time) (int, error) {
+	return 0, nil
+}
+func (m *mockEnrollmentRepo) ReopenByCourse(ctx context.Context, cursoID string) (int, error) {
+	return 0, nil
+}
 
 func TestReminderService_TriggerReminders(t *testing.T) {
 	now := time.Now().UTC()

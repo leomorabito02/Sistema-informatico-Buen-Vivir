@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"buenvivir/education/api/proto/educationpb"
 	"buenvivir/education/internal/models"
@@ -29,6 +30,12 @@ func (s *stubSkillService) GetCourseSkills(context.Context, string) (*models.Cou
 }
 func (s *stubSkillService) SetActivitySkills(context.Context, *models.Activity, []models.SkillInput) ([]models.Skill, error) {
 	return nil, nil
+}
+func (s *stubSkillService) SetCourseSkills(context.Context, string, []models.SkillInput) ([]models.Skill, error) {
+	return nil, nil
+}
+func (s *stubSkillService) GrantCourseSkillsToParticipants(context.Context, string, []string, time.Time) error {
+	return nil
 }
 func (s *stubSkillService) ListParticipantSkills(_ context.Context, participanteID string) ([]models.ParticipantSkillView, error) {
 	s.lastPartArg = participanteID

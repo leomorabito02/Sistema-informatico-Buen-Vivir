@@ -50,10 +50,10 @@ func curso(id, area string, fechas []string, estado, creacion string) models.Cur
 }
 
 var cursosPrueba = []models.Curso{
-	curso("c1", "huerta", []string{"2026-02-01", "2026-03-01"}, "activo", "2026-01-05"), // finaliza en marzo
-	curso("c2", "huerta", []string{"2026-02-01", "2026-09-01"}, "activo", "2026-01-05"), // pendiente al 30/06
-	curso("c3", "oficios", []string{"2026-04-01"}, "activo", "2026-01-05"),              // finaliza en abril
-	curso("c4", "oficios", []string{"2026-02-01"}, "borrador", "2026-01-05"),            // borrador: no cuenta
+	curso("c1", "huerta", []string{"2026-02-01", "2026-03-01"}, "finalizado", "2026-01-05"), // finalizado manualmente
+	curso("c2", "huerta", []string{"2026-02-01", "2026-09-01"}, "activo", "2026-01-05"),     // en desarrollo
+	curso("c3", "oficios", []string{"2026-04-01"}, "finalizado", "2026-01-05"),              // finalizado manualmente
+	curso("c4", "oficios", []string{"2026-02-01"}, "borrador", "2026-01-05"),                // borrador: no cuenta
 }
 
 func hab(id, area, fecha, estado string) models.ParticipanteHabilidad {
@@ -142,10 +142,13 @@ func valores(s models.SerieGrafica) []int {
 func TestEstadoCurso(t *testing.T) {
 	c := curso("x", "a", []string{"2026-02-01", "2026-03-01"}, "activo", "2026-01-05")
 	if got := EstadoCurso(c, d("2026-02-15")); got != cursoEnDesarrollo {
-		t.Errorf("con actividades pendientes: %s", got)
+		t.Errorf("activo con actividades pendientes: %s", got)
 	}
-	if got := EstadoCurso(c, d("2026-03-02")); got != cursoFinalizado {
-		t.Errorf("con todas las actividades ocurridas: %s", got)
+	if got := EstadoCurso(c, d("2026-03-02")); got != cursoEnDesarrollo {
+		t.Errorf("activo con actividades pasadas sigue en desarrollo: %s", got)
+	}
+	if got := EstadoCurso(curso("z", "a", []string{"2026-02-01"}, "finalizado", "2026-01-05"), d("2026-03-02")); got != cursoFinalizado {
+		t.Errorf("finalizado manualmente: %s", got)
 	}
 	if got := EstadoCurso(curso("b", "a", []string{"2026-02-01"}, "borrador", "2026-01-05"), d("2026-06-01")); got != cursoFuera {
 		t.Errorf("borrador: %s", got)
@@ -282,8 +285,8 @@ func TestCalcularResumen_Graficas(t *testing.T) {
 	if cursos.Tipo != "bar" || cursos.Series[0].Nombre != "En desarrollo" || cursos.Series[1].Nombre != "Finalizados" {
 		t.Errorf("gráfica de cursos: %+v", cursos)
 	}
-	if len(cursos.Series[0].Puntos) != 6 || cursos.Series[0].Puntos[1].Valor != 3 || cursos.Series[1].Puntos[2].Valor != 1 {
-		t.Errorf("febrero: 3 en desarrollo; marzo: c1 finalizado: %+v", cursos.Series)
+	if len(cursos.Series[0].Puntos) != 6 || cursos.Series[0].Puntos[1].Valor != 1 || cursos.Series[1].Puntos[2].Valor != 2 {
+		t.Errorf("cursos por mes según estado real: %+v", cursos.Series)
 	}
 
 	if got := valores(grafica(t, r, "participantes").Series[0]); !reflect.DeepEqual(got, []int{2, 2, 3, 2, 2, 2}) {
@@ -302,8 +305,8 @@ func TestCalcularResumen_Graficas(t *testing.T) {
 
 func TestCalcularResumen_Periodo(t *testing.T) {
 	r := CalcularResumen(todos(), filtros("2026-01-01", "2026-02-28", ModuloTodos, ""))
-	esperar(t, r, "cursosFinalizados", 0)
-	esperar(t, r, "cursosEnDesarrollo", 3)
+	esperar(t, r, "cursosFinalizados", 2)
+	esperar(t, r, "cursosEnDesarrollo", 1)
 	esperar(t, r, "habilidadesDesarrolladas", 2)
 	esperar(t, r, "insercionesLaborales", 1)
 	if n := len(r.Graficas[0].Series[0].Puntos); n != 2 {

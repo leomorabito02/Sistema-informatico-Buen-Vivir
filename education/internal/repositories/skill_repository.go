@@ -16,6 +16,7 @@ import (
 const (
 	skillsCollection            = "habilidades"
 	activitySkillsCollection    = "actividad_habilidades"
+	courseSkillsCollection      = "curso_habilidades"
 	participantSkillsCollection = "participante_habilidades"
 )
 
@@ -24,6 +25,11 @@ const (
 // haber dos documentos para el mismo par.
 func ActivitySkillDocID(actividadID, habilidadID string) string {
 	return actividadID + "_" + habilidadID
+}
+
+// CourseSkillDocID builds the document ID for "curso_habilidades".
+func CourseSkillDocID(cursoID, habilidadID string) string {
+	return cursoID + "_" + habilidadID
 }
 
 // ParticipantSkillDocID arma el id del documento de
@@ -43,9 +49,12 @@ type SkillRepository interface {
 	GetCatalog(ctx context.Context, ids []string) (map[string]models.Skill, error)
 	ListLinksByActivity(ctx context.Context, actividadID string) ([]models.ActivitySkill, error)
 	ListLinksByCourse(ctx context.Context, cursoID string) ([]models.ActivitySkill, error)
+	ListCourseLinks(ctx context.Context, cursoID string) ([]models.CourseSkill, error)
 	// SetActivitySkills reemplaza las habilidades de una actividad en una transacción:
 	// crea en el catálogo las que faltan, agrega los vínculos nuevos y borra los que ya no van.
 	SetActivitySkills(ctx context.Context, activity *models.Activity, skills []models.Skill) ([]models.Skill, error)
+	// SetCourseSkills replaces the course's own skills atomically.
+	SetCourseSkills(ctx context.Context, cursoID string, skills []models.Skill) ([]models.Skill, error)
 	// GrantToParticipants asigna las habilidades a cada participante. Si
 	// un participante ya tenía una, no se toca (se conserva la primera
 	// vez que la ganó). Es idempotente: se puede reintentar sin duplicar.
@@ -124,6 +133,22 @@ func (r *skillRepository) ListLinksBySkill(ctx context.Context, habilidadID stri
 	return r.listLinks(ctx, "habilidad_id", habilidadID)
 }
 
+func (r *skillRepository) ListCourseLinks(ctx context.Context, cursoID string) ([]models.CourseSkill, error) {
+	docs, err := r.client.Collection(courseSkillsCollection).Where("curso_id", "==", cursoID).Documents(ctx).GetAll()
+	if err != nil {
+		return nil, fmt.Errorf("error listando habilidades propias del curso: %w", err)
+	}
+	links := make([]models.CourseSkill, 0, len(docs))
+	for _, d := range docs {
+		var l models.CourseSkill
+		if err := d.DataTo(&l); err != nil {
+			return nil, fmt.Errorf("error leyendo habilidad propia del curso: %w", err)
+		}
+		links = append(links, l)
+	}
+	return links, nil
+}
+
 func (r *skillRepository) listLinks(ctx context.Context, field, value string) ([]models.ActivitySkill, error) {
 	docs, err := r.client.Collection(activitySkillsCollection).Where(field, "==", value).Documents(ctx).GetAll()
 	if err != nil {
@@ -162,6 +187,72 @@ func (r *skillRepository) SetActivitySkills(ctx context.Context, activity *model
 	})
 	if err != nil {
 		return nil, fmt.Errorf("error guardando habilidades de la actividad: %w", err)
+	}
+	return saved, nil
+}
+
+func (r *skillRepository) SetCourseSkills(ctx context.Context, cursoID string, skills []models.Skill) ([]models.Skill, error) {
+	catalogRefs := make([]*firestore.DocumentRef, len(skills))
+	for i, s := range skills {
+		catalogRefs[i] = r.client.Collection(skillsCollection).Doc(s.ID)
+	}
+	var saved []models.Skill
+
+	err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		catalogDocs, current, err := r.readLinksAndCatalog(tx, catalogRefs, courseSkillsCollection, "curso_id", cursoID)
+		if err != nil {
+			return err
+		}
+		saved, err = r.writeCourseSkills(tx, cursoID, skills, catalogRefs, catalogDocs)
+		if err != nil {
+			return err
+		}
+		return deleteStaleLinks(tx, current, skills)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("error guardando habilidades del curso: %w", err)
+	}
+	return saved, nil
+}
+
+func (r *skillRepository) readLinksAndCatalog(
+	tx *firestore.Transaction,
+	catalogRefs []*firestore.DocumentRef,
+	collection, field, value string,
+) ([]*firestore.DocumentSnapshot, []*firestore.DocumentSnapshot, error) {
+	var catalogDocs []*firestore.DocumentSnapshot
+	if len(catalogRefs) > 0 {
+		var err error
+		catalogDocs, err = tx.GetAll(catalogRefs)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	current, err := tx.Documents(r.client.Collection(collection).Where(field, "==", value)).GetAll()
+	if err != nil {
+		return nil, nil, err
+	}
+	return catalogDocs, current, nil
+}
+
+func (r *skillRepository) writeCourseSkills(
+	tx *firestore.Transaction,
+	cursoID string,
+	skills []models.Skill,
+	catalogRefs []*firestore.DocumentRef,
+	catalogDocs []*firestore.DocumentSnapshot,
+) ([]models.Skill, error) {
+	saved := make([]models.Skill, 0, len(skills))
+	for i, s := range skills {
+		skill, err := ensureInCatalog(tx, catalogRefs[i], catalogDocs[i], s)
+		if err != nil {
+			return nil, err
+		}
+		saved = append(saved, skill)
+		link := models.CourseSkill{CursoID: cursoID, HabilidadID: s.ID}
+		if err := tx.Set(r.client.Collection(courseSkillsCollection).Doc(CourseSkillDocID(cursoID, s.ID)), link); err != nil {
+			return nil, err
+		}
 	}
 	return saved, nil
 }

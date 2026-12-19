@@ -29,10 +29,18 @@ type EnrollmentService interface {
 }
 
 type enrollmentService struct {
-	repo       repositories.EnrollmentRepository
-	courseRepo repositories.CourseRepository
-	authClient *repositories.AuthServiceClient
-	bajas      repositories.CursoBajaRepository
+	repo        repositories.EnrollmentRepository
+	courseRepo  repositories.CourseRepository
+	authClient  *repositories.AuthServiceClient
+	bajas       repositories.CursoBajaRepository
+	finalizados repositories.CursoFinalizadoRepository
+}
+
+// SetEnrollmentFinalizadosRepo prevents enrollments into finalized courses.
+func SetEnrollmentFinalizadosRepo(svc EnrollmentService, repo repositories.CursoFinalizadoRepository) {
+	if s, ok := svc.(*enrollmentService); ok {
+		s.finalizados = repo
+	}
 }
 
 // NewEnrollmentService recibe opcionalmente el repositorio de bajas de
@@ -309,29 +317,48 @@ func (s *enrollmentService) Enroll(ctx context.Context, participanteID, cursoID,
 func (s *enrollmentService) validateEnrollableCourse(ctx context.Context, cursoID string) (*models.Course, error) {
 	course, err := s.courseRepo.Get(ctx, cursoID)
 	if err != nil {
-		if !repositories.IsNotFound(err) {
-			return nil, err
-		}
-		exists, existsErr := s.courseRepo.ExistsInManagement(ctx, cursoID)
-		if existsErr != nil {
-			return nil, existsErr
-		}
-		if exists {
-			return nil, NewValidationError("El curso no está disponible (inactivo o no publicado)")
-		}
-		return nil, NewValidationError("El curso no existe")
+		return nil, s.courseLookupError(ctx, cursoID, err)
 	}
-	if s.bajas == nil {
-		return course, nil
-	}
-	dadoDeBaja, err := s.bajas.EstaDadoDeBaja(ctx, cursoID)
-	if err != nil {
+	if err := s.ensureCourseOpen(ctx, cursoID); err != nil {
 		return nil, err
 	}
-	if dadoDeBaja {
-		return nil, NewValidationError("El curso fue dado de baja y no acepta inscripciones")
-	}
 	return course, nil
+}
+
+func (s *enrollmentService) courseLookupError(ctx context.Context, cursoID string, err error) error {
+	if !repositories.IsNotFound(err) {
+		return err
+	}
+	exists, existsErr := s.courseRepo.ExistsInManagement(ctx, cursoID)
+	if existsErr != nil {
+		return existsErr
+	}
+	if exists {
+		return NewValidationError("El curso no está disponible (inactivo o no publicado)")
+	}
+	return NewValidationError("El curso no existe")
+}
+
+func (s *enrollmentService) ensureCourseOpen(ctx context.Context, cursoID string) error {
+	if s.bajas != nil {
+		dadoDeBaja, err := s.bajas.EstaDadoDeBaja(ctx, cursoID)
+		if err != nil {
+			return err
+		}
+		if dadoDeBaja {
+			return NewValidationError("El curso fue dado de baja y no acepta inscripciones")
+		}
+	}
+	if s.finalizados != nil {
+		finalizado, err := s.finalizados.EstaFinalizado(ctx, cursoID)
+		if err != nil {
+			return err
+		}
+		if finalizado {
+			return NewValidationError("El curso ya finalizó y no acepta nuevas inscripciones")
+		}
+	}
+	return nil
 }
 
 func (s *enrollmentService) validateApprovedParticipant(ctx context.Context, participanteID, bearerToken string) error {

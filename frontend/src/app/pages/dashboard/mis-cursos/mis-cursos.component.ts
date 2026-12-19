@@ -8,7 +8,8 @@ import { DialogModule } from "primeng/dialog";
 import { SelectModule } from "primeng/select";
 import { InputTextModule } from "primeng/inputtext";
 import { ToastModule } from "primeng/toast";
-import { MessageService } from "primeng/api";
+import { MessageService, ConfirmationService } from "primeng/api";
+import { ConfirmDialogModule } from "primeng/confirmdialog";
 import { Observable, forkJoin, of } from "rxjs";
 import { map, switchMap } from "rxjs/operators";
 import { EducationService } from "../../../services/education.service";
@@ -55,14 +56,16 @@ interface CourseVM {
     SelectModule,
     InputTextModule,
     ToastModule,
+    ConfirmDialogModule,
   ],
-  providers: [MessageService],
+  providers: [MessageService, ConfirmationService],
   templateUrl: "./mis-cursos.component.html",
   styleUrls: ["./mis-cursos.component.css"],
 })
 export class MisCursosComponent implements OnInit {
-  private education = inject(EducationService);
-  private toast = inject(MessageService);
+  private readonly education = inject(EducationService);
+  private readonly toast = inject(MessageService);
+  private readonly confirm = inject(ConfirmationService);
 
   loading = true;
   error = "";
@@ -243,6 +246,7 @@ export class MisCursosComponent implements OnInit {
 
   private attachToCourse(material: Material) {
     const c = this.matCourse!.raw;
+    const nextMaterials: Material[] = [...(c.material ?? []), material];
     const input: CourseInput = {
       title: c.title,
       description: c.description ?? plainToRichText(""),
@@ -251,7 +255,7 @@ export class MisCursosComponent implements OnInit {
       trainingAreaId: c.trainingArea?.id ?? "",
       // El PUT reemplaza el curso entero: sin esto se perdería la portada.
       coverImageAssetId: c.coverImage?.id,
-      materialIds: [...(c.material ?? []).map((m) => m.id), material.id],
+      materialIds: nextMaterials.map((m) => m.id),
     };
     this.education.updateMyCourse(c.id, input).subscribe({
       next: (updated) => {
@@ -262,12 +266,18 @@ export class MisCursosComponent implements OnInit {
           summary: "Material agregado al curso",
           detail: material.title,
         });
-        // refrescar la fila
+        // Preserve full material metadata (PUT response returns only ids).
         const vm = this.courses.find((x) => x.id === c.id);
         if (vm) {
-          // La respuesta trae la portada solo con su id.
-          vm.raw = { ...updated, coverImage: c.coverImage };
-          vm.materialsCount = updated.material?.length ?? vm.materialsCount + 1;
+          vm.raw = {
+            ...updated,
+            coverImage: c.coverImage,
+            material: nextMaterials,
+            finalizado: c.finalizado,
+            estadoCurso: c.estadoCurso,
+            fechaFinalizacion: c.fechaFinalizacion,
+          };
+          vm.materialsCount = nextMaterials.length;
         }
       },
       error: (err: Error) => {
@@ -276,6 +286,45 @@ export class MisCursosComponent implements OnInit {
           severity: "warn",
           summary: "Material creado, pero no se pudo adjuntar",
           detail: err.message,
+        });
+      },
+    });
+  }
+
+  toggleCourseStatus(course: CourseVM): void {
+    const finalizar = !course.raw.finalizado;
+    const nuevoEstado = finalizar ? "finalizado" : "en_curso";
+    this.confirm.confirm({
+      header: finalizar ? "Finalizar curso" : "Reabrir curso",
+      message: finalizar
+        ? `¿Finalizar "${course.title}"? Solo los participantes con todas las actividades entregadas lo verán en su CV, recibirán las habilidades del curso y un correo de aviso.`
+        : `¿Reabrir "${course.title}"? Volverá a estado "En curso" y se revertirán las inscripciones finalizadas.`,
+      acceptLabel: finalizar ? "Finalizar curso" : "Reabrir curso",
+      rejectLabel: "Cancelar",
+      acceptButtonStyleClass: finalizar
+        ? "p-button-warning"
+        : "p-button-primary",
+      accept: () => {
+        this.education.setMyCourseStatus(course.id, nuevoEstado).subscribe({
+          next: (updated) => {
+            course.raw = {
+              ...course.raw,
+              finalizado: updated.finalizado,
+              estadoCurso: updated.estadoCurso,
+              fechaFinalizacion: updated.fechaFinalizacion,
+            };
+            this.toast.add({
+              severity: "success",
+              summary: finalizar ? "Curso finalizado" : "Curso reabierto",
+              detail: course.title,
+            });
+          },
+          error: (err: Error) =>
+            this.toast.add({
+              severity: "error",
+              summary: "Error al cambiar el estado",
+              detail: err.message,
+            }),
         });
       },
     });

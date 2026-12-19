@@ -68,7 +68,7 @@ export class ActivitySkillsComponent {
   @Output() skillsChange = new EventEmitter<SkillInput[]>();
 
   readonly categorias = [...SKILL_CATEGORIES];
-  readonly maxSkills = MAX_SKILLS_PER_ACTIVITY;
+  @Input() maxSkills = MAX_SKILLS_PER_ACTIVITY;
   readonly Sparkles = Sparkles;
   readonly Check = Check;
   readonly CheckCheck = CheckCheck;

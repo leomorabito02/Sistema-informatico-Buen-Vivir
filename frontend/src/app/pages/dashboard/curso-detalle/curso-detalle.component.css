@@ -168,6 +168,7 @@
   white-space: pre-line;
   display: -webkit-box;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -305,6 +306,36 @@
   gap: 0.75rem;
   flex-wrap: wrap;
   margin: 0.5rem 0;
+}
+
+.course-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.course-finalized-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  background: #e8f3ea;
+  border: 1px solid #b8d8be;
+  color: #1f4d28;
+  border-radius: 0.6rem;
+  padding: 0.75rem 1rem;
+  margin: 0.75rem 0 1rem;
+  font-size: 0.92rem;
+}
+
+.course-skills-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 
 .entrega-estado {

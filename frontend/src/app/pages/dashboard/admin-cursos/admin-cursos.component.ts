@@ -230,7 +230,7 @@ export class AdminCursosComponent implements OnInit {
    * lo publicado: si la recarga llega antes, devolvía el curso viejo (p. ej.
    * el docente anterior). Durante ese rato se muestra lo que se guardó.
    */
-  private recentEdits = new Map<
+  private readonly recentEdits = new Map<
     string,
     { data: Partial<Course>; at: number }
   >();
@@ -278,7 +278,7 @@ export class AdminCursosComponent implements OnInit {
 
   /** Detalle del curso con el CRUD de actividades y sus entregas. */
   openDetail(c: Course) {
-    this.router.navigate(["/dashboard/cursos", c.id]);
+    void this.router.navigate(["/dashboard/cursos", c.id]);
   }
 
   editCourse(c: Course) {
@@ -441,6 +441,40 @@ export class AdminCursosComponent implements OnInit {
     });
   }
 
+  toggleCourseStatus(c: CourseRow) {
+    const finalizar = !c.finalizado;
+    const nuevoEstado = finalizar ? "finalizado" : "en_curso";
+    this.confirm.confirm({
+      header: finalizar ? "Finalizar curso" : "Reabrir curso",
+      message: finalizar
+        ? `¿Finalizar "${c.title}"? Solo los participantes con todas las actividades entregadas lo verán en su CV, recibirán las habilidades del curso y un correo de aviso. No se admitirán nuevas inscripciones ni entregas.`
+        : `¿Reabrir "${c.title}"? Volverá a estado "En curso" y se revertirán las inscripciones finalizadas.`,
+      acceptLabel: finalizar ? "Finalizar curso" : "Reabrir curso",
+      rejectLabel: "Cancelar",
+      acceptButtonStyleClass: finalizar
+        ? "p-button-warning"
+        : "p-button-primary",
+      accept: () => {
+        this.education.setCourseStatus(c.id, nuevoEstado).subscribe({
+          next: () => {
+            this.toast.add({
+              severity: "success",
+              summary: finalizar ? "Curso finalizado" : "Curso reabierto",
+              detail: c.title,
+            });
+            this.reloadAll();
+          },
+          error: (err: Error) =>
+            this.toast.add({
+              severity: "error",
+              summary: "Error",
+              detail: err.message,
+            }),
+        });
+      },
+    });
+  }
+
   /**
    * Baja lógica (HU-16): antes de confirmar, el backend dice cuántos
    * inscriptos activos tiene el curso para avisarlo. Si ese conteo falla,
@@ -454,12 +488,18 @@ export class AdminCursosComponent implements OnInit {
   }
 
   private confirmarBaja(c: Course, inscriptos: number | null) {
-    const aviso =
-      inscriptos === null
-        ? "No pudimos contar los inscriptos."
-        : inscriptos === 0
-          ? "No tiene participantes inscriptos."
-          : `Tiene ${inscriptos} ${inscriptos === 1 ? "participante inscripto" : "participantes inscriptos"}: lo van a seguir viendo en sus cursos.`;
+    let aviso: string;
+    if (inscriptos === null) {
+      aviso = "No pudimos contar los inscriptos.";
+    } else if (inscriptos === 0) {
+      aviso = "No tiene participantes inscriptos.";
+    } else {
+      const etiqueta =
+        inscriptos === 1
+          ? "participante inscripto"
+          : "participantes inscriptos";
+      aviso = `Tiene ${inscriptos} ${etiqueta}: lo van a seguir viendo en sus cursos.`;
+    }
     this.confirm.confirm({
       header: "Eliminar curso",
       message: `¿Eliminar "${c.title}"? ${aviso} El curso deja de verse en el catálogo y no acepta inscripciones nuevas, pero no se borra: queda guardado y la baja se registra en la auditoría.`,
@@ -604,7 +644,7 @@ export class AdminCursosComponent implements OnInit {
   /**
    * Después de crear un material: lo suma a la lista y, si se abrió
    * desde el curso, lo deja seleccionado en el formulario. No recarga
-   * todo para no perder lo que se está escribiendo en el curso.
+   * la lista completa para no perder lo que se está escribiendo en el curso.
    */
   private materialCreado(m: Material) {
     if (!this.materials.some((x) => x.id === m.id)) {

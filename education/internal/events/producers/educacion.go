@@ -171,12 +171,14 @@ func (p *Educacion) AsistenciaRegistrada(ctx context.Context, tx *firestore.Tran
 	}, a.ParticipanteID))
 }
 
-// CursoCompletado: el participante entregó todas las actividades del
-// curso. No dispara IA (las habilidades se ganan por actividad, al
-// entregar; ver docs/ia-habilidades.md).
-func (p *Educacion) CursoCompletado(ctx context.Context, tx *firestore.Transaction, cursoID, participanteID string, at time.Time) error {
+// CursoCompletado records that a participant completed a finalized course.
+func (p *Educacion) CursoCompletado(ctx context.Context, tx *firestore.Transaction, cursoID, participanteID string, at time.Time, titulo ...string) error {
+	title := ""
+	if len(titulo) > 0 {
+		title = titulo[0]
+	}
 	return p.emit(ctx, tx, p.event(events.CursoCompletadoParticipante, events.CursoCompletadoPayload{
-		CursoID: cursoID, ParticipanteID: participanteID, CompletadoEn: at,
+		CursoID: cursoID, ParticipanteID: participanteID, Titulo: title, CompletadoEn: at,
 	}, participanteID))
 }
 

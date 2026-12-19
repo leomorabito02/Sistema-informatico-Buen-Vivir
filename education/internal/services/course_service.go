@@ -52,6 +52,18 @@ type CourseService interface {
 	// borrador (consulta la CMA). Lo usan admin/voluntario antes de
 	// crear actividades, que se pueden armar antes de publicar.
 	VerifyExists(ctx context.Context, cursoID string) error
+	// SetCourseStatus changes a published course's lifecycle status ("en_curso" or "finalizado").
+	SetCourseStatus(ctx context.Context, id, estado string) (*models.Course, error)
+	// SetCourseStatusAsTeacher changes the lifecycle status of a course owned by teacherID.
+	SetCourseStatusAsTeacher(ctx context.Context, id, teacherID, estado string) (*models.Course, error)
+}
+
+// CourseLifecycleDeps bundles optional repositories/services used for manual course finalization.
+type CourseLifecycleDeps struct {
+	Finalizados repositories.CursoFinalizadoRepository
+	Activities  repositories.ActivityRepository
+	Submissions repositories.SubmissionRepository
+	Skills      SkillService
 }
 
 type courseService struct {
@@ -60,6 +72,20 @@ type courseService struct {
 	events        *producers.Educacion
 	bajas         repositories.CursoBajaRepository
 	inscripciones repositories.EnrollmentRepository
+	finalizados   repositories.CursoFinalizadoRepository
+	activities    repositories.ActivityRepository
+	submissions   repositories.SubmissionRepository
+	skills        SkillService
+}
+
+// SetCourseLifecycleDeps attaches manual course finalization dependencies.
+func SetCourseLifecycleDeps(svc CourseService, deps CourseLifecycleDeps) {
+	if s, ok := svc.(*courseService); ok {
+		s.finalizados = deps.Finalizados
+		s.activities = deps.Activities
+		s.submissions = deps.Submissions
+		s.skills = deps.Skills
+	}
 }
 
 func NewCourseService(repo repositories.CourseRepository, kvSync ...KVSyncService) CourseService {
@@ -131,19 +157,31 @@ func (s *courseService) syncKV() {
 
 func (s *courseService) ListCourses(ctx context.Context) ([]models.Course, error) {
 	courses, err := s.repo.List(ctx)
-	return s.sinBajas(ctx, courses, err)
+	courses, err = s.sinBajas(ctx, courses, err)
+	if err != nil {
+		return nil, err
+	}
+	return s.enrichCoursesStatus(ctx, courses)
 }
 
 const (
-	errCourseIDRequired = "el id del curso es requerido"
-	errTeacherIDMissing = "falta el id del docente autenticado"
+	errCourseIDRequired      = "el id del curso es requerido"
+	errTeacherIDMissing      = "falta el id del docente autenticado"
+	errNotResponsibleTeacher = "no sos el docente responsable de este curso"
 )
 
 func (s *courseService) GetCourse(ctx context.Context, id string) (*models.Course, error) {
 	if strings.TrimSpace(id) == "" {
 		return nil, NewValidationError(errCourseIDRequired)
 	}
-	return s.repo.Get(ctx, id)
+	course, err := s.repo.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.enrichCourseStatus(ctx, course); err != nil {
+		return nil, err
+	}
+	return course, nil
 }
 
 func (s *courseService) CreateCourse(ctx context.Context, input models.CourseInput) (*models.Course, error) {
@@ -264,7 +302,11 @@ func (s *courseService) ListCoursesByTeacher(ctx context.Context, teacherID stri
 	if strings.TrimSpace(teacherID) == "" {
 		return nil, NewValidationError(errTeacherIDMissing)
 	}
-	return s.repo.ListByResponsibleTeacher(ctx, teacherID)
+	courses, err := s.repo.ListByResponsibleTeacher(ctx, teacherID)
+	if err != nil {
+		return nil, err
+	}
+	return s.enrichCoursesStatus(ctx, courses)
 }
 
 func (s *courseService) ListDraftCoursesByTeacher(ctx context.Context, teacherID string) ([]models.Course, error) {
@@ -290,7 +332,7 @@ func (s *courseService) VerifyOwnership(ctx context.Context, cursoID, teacherID 
 		return err
 	}
 	if course.ResponsibleTeacher != teacherID {
-		return NewForbiddenError("no sos el docente responsable de este curso")
+		return NewForbiddenError(errNotResponsibleTeacher)
 	}
 	return nil
 }
@@ -368,7 +410,7 @@ func (s *courseService) verifyTeacherOwnsCourse(ctx context.Context, id, teacher
 	course, err := s.repo.Get(ctx, id)
 	if err == nil {
 		if course.ResponsibleTeacher != teacherID {
-			return true, NewForbiddenError("no sos el docente responsable de este curso")
+			return true, NewForbiddenError(errNotResponsibleTeacher)
 		}
 		return true, nil
 	}
@@ -384,7 +426,234 @@ func (s *courseService) verifyTeacherOwnsCourse(ctx context.Context, id, teacher
 			return false, nil
 		}
 	}
-	return false, NewForbiddenError("no sos el docente responsable de este curso")
+	return false, NewForbiddenError(errNotResponsibleTeacher)
+}
+
+var errFinalizacionNoConfigurada = errors.New("la finalización de cursos no está configurada")
+
+func (s *courseService) SetCourseStatus(ctx context.Context, id, estado string) (*models.Course, error) {
+	if strings.TrimSpace(id) == "" {
+		return nil, NewValidationError(errCourseIDRequired)
+	}
+	return s.applyCourseStatus(ctx, id, estado)
+}
+
+func (s *courseService) SetCourseStatusAsTeacher(ctx context.Context, id, teacherID, estado string) (*models.Course, error) {
+	if err := s.VerifyOwnership(ctx, id, teacherID); err != nil {
+		return nil, err
+	}
+	return s.applyCourseStatus(ctx, id, estado)
+}
+
+func (s *courseService) applyCourseStatus(ctx context.Context, id, estado string) (*models.Course, error) {
+	normalized := strings.TrimSpace(estado)
+	if normalized != models.CourseEstadoEnCurso && normalized != models.CourseEstadoFinalizado {
+		return nil, NewValidationError("el campo 'estado' debe ser 'en_curso' o 'finalizado'")
+	}
+	if s.finalizados == nil || s.inscripciones == nil {
+		return nil, errFinalizacionNoConfigurada
+	}
+	course, err := s.validateStatusTargetCourse(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if normalized == models.CourseEstadoFinalizado {
+		if err := s.finalizeCourse(ctx, course); err != nil {
+			return nil, err
+		}
+	} else {
+		if err := s.reopenCourse(ctx, course); err != nil {
+			return nil, err
+		}
+	}
+	s.syncKV()
+	return course, nil
+}
+
+func (s *courseService) validateStatusTargetCourse(ctx context.Context, id string) (*models.Course, error) {
+	course, err := s.repo.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if s.bajas != nil {
+		baja, err := s.bajas.EstaDadoDeBaja(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if baja {
+			return nil, NewValidationError("El curso fue dado de baja y no puede cambiar de estado")
+		}
+	}
+	return course, nil
+}
+
+func (s *courseService) finalizeCourse(ctx context.Context, course *models.Course) error {
+	now := time.Now().UTC()
+	area := ""
+	if course.TrainingArea != nil {
+		area = course.TrainingArea.Name
+	}
+	err := s.finalizados.Finalizar(ctx, models.CursoFinalizado{
+		CursoID:           course.ID,
+		Titulo:            course.Title,
+		Area:              area,
+		Duracion:          course.Duration,
+		Modalidad:         course.Mode,
+		FechaFinalizacion: now,
+		FinalizadoPor:     events.ActorFrom(ctx),
+	})
+	if errors.Is(err, repositories.ErrCursoYaFinalizado) {
+		return NewValidationError("El curso ya está finalizado")
+	}
+	if err != nil {
+		return err
+	}
+
+	completedIDs, err := s.completedParticipantIDs(ctx, course.ID)
+	if err != nil {
+		return err
+	}
+	if _, err := s.inscripciones.FinalizeParticipantsByCourse(ctx, course.ID, course.Title, completedIDs, now); err != nil {
+		return err
+	}
+	if s.skills != nil && len(completedIDs) > 0 {
+		if err := s.skills.GrantCourseSkillsToParticipants(ctx, course.ID, completedIDs, now); err != nil {
+			slog.ErrorContext(ctx, "failed to grant course skills on finalization",
+				slog.String("curso_id", course.ID),
+				slog.String("error", err.Error()))
+		}
+	}
+	course.Finalizado = true
+	course.EstadoCurso = models.CourseEstadoFinalizado
+	course.FechaFinalizacion = &now
+	return nil
+}
+
+func (s *courseService) reopenCourse(ctx context.Context, course *models.Course) error {
+	if err := s.finalizados.Reabrir(ctx, course.ID); err != nil {
+		return err
+	}
+	if _, err := s.inscripciones.ReopenByCourse(ctx, course.ID); err != nil {
+		return err
+	}
+	course.Finalizado = false
+	course.EstadoCurso = models.CourseEstadoEnCurso
+	course.FechaFinalizacion = nil
+	return nil
+}
+
+// completedParticipantIDs returns active enrolled participant IDs who submitted
+// every activity of the course. Courses with zero activities return an empty list.
+func (s *courseService) completedParticipantIDs(ctx context.Context, cursoID string) ([]string, error) {
+	if s.activities == nil || s.submissions == nil {
+		return nil, nil
+	}
+	activities, err := s.activities.ListByCourse(ctx, cursoID)
+	if err != nil {
+		return nil, err
+	}
+	if len(activities) == 0 {
+		return nil, nil
+	}
+	enrollments, err := s.inscripciones.ListByCourse(ctx, cursoID)
+	if err != nil {
+		return nil, err
+	}
+	activeIDs := collectActiveParticipants(enrollments)
+	if len(activeIDs) == 0 {
+		return nil, nil
+	}
+	counts, err := s.countSubmittedActivities(ctx, activities, activeIDs)
+	if err != nil {
+		return nil, err
+	}
+	completed := make([]string, 0, len(activeIDs))
+	for pid := range activeIDs {
+		if counts[pid] == len(activities) {
+			completed = append(completed, pid)
+		}
+	}
+	return completed, nil
+}
+
+func collectActiveParticipants(enrollments []models.Enrollment) map[string]bool {
+	active := make(map[string]bool)
+	for _, e := range enrollments {
+		if e.Estado == models.EnrollmentEstadoActiva {
+			active[e.ParticipanteID] = true
+		}
+	}
+	return active
+}
+
+func (s *courseService) countSubmittedActivities(
+	ctx context.Context,
+	activities []models.Activity,
+	activeIDs map[string]bool,
+) (map[string]int, error) {
+	counts := make(map[string]int, len(activeIDs))
+	for _, act := range activities {
+		subs, err := s.submissions.ListByActivity(ctx, act.ID)
+		if err != nil {
+			return nil, err
+		}
+		seenInAct := make(map[string]bool, len(subs))
+		for _, sub := range subs {
+			if activeIDs[sub.ParticipanteID] && !seenInAct[sub.ParticipanteID] {
+				seenInAct[sub.ParticipanteID] = true
+				counts[sub.ParticipanteID]++
+			}
+		}
+	}
+	return counts, nil
+}
+
+func (s *courseService) enrichCoursesStatus(ctx context.Context, courses []models.Course) ([]models.Course, error) {
+	if s.finalizados == nil || len(courses) == 0 {
+		return courses, nil
+	}
+	all, err := s.finalizados.Todos(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range courses {
+		applyFinalizadoStatus(&courses[i], all)
+	}
+	return courses, nil
+}
+
+func (s *courseService) enrichCourseStatus(ctx context.Context, course *models.Course) error {
+	if s.finalizados == nil || course == nil {
+		return nil
+	}
+	fin, err := s.finalizados.Obtener(ctx, course.ID)
+	if err != nil {
+		return err
+	}
+	if fin != nil {
+		t := fin.FechaFinalizacion
+		course.Finalizado = true
+		course.EstadoCurso = models.CourseEstadoFinalizado
+		course.FechaFinalizacion = &t
+		return nil
+	}
+	course.Finalizado = false
+	course.EstadoCurso = models.CourseEstadoEnCurso
+	course.FechaFinalizacion = nil
+	return nil
+}
+
+func applyFinalizadoStatus(course *models.Course, all map[string]models.CursoFinalizado) {
+	if fin, ok := all[course.ID]; ok {
+		t := fin.FechaFinalizacion
+		course.Finalizado = true
+		course.EstadoCurso = models.CourseEstadoFinalizado
+		course.FechaFinalizacion = &t
+		return
+	}
+	course.Finalizado = false
+	course.EstadoCurso = models.CourseEstadoEnCurso
+	course.FechaFinalizacion = nil
 }
 
 // validateCourseInput refleja los campos requeridos y los valores de "mode" del

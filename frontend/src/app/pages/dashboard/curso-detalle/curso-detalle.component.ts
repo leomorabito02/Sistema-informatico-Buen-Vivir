@@ -22,10 +22,13 @@ import { SkillsService } from "../../../services/skills.service";
 import { Skill, SkillInput, skillKey } from "../../../core/models/skills.model";
 import { ActivitySkillsComponent } from "./activity-skills/activity-skills.component";
 import { ComentariosEntregaComponent } from "./comentarios-entrega/comentarios-entrega.component";
+import { CourseMaterialsComponent } from "../../../shared/components/course-materials/course-materials.component";
 import {
   Activity,
   ActivityInput,
   Course,
+  CourseLifecycleStatus,
+  Material,
   ParticipantActivity,
   ParticipantProgress,
   Submission,
@@ -107,6 +110,7 @@ const EXTENSIONES_PERMITIDAS = [
     ActivitySkillsComponent,
     ComentariosComponent,
     ComentariosEntregaComponent,
+    CourseMaterialsComponent,
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: "./curso-detalle.component.html",
@@ -143,11 +147,18 @@ export class CursoDetalleComponent implements OnInit {
   progreso: ParticipantProgress | null = null;
 
   // --- habilidades (HU-21 / HU-58) ---
-  /** Habilidades de todo el curso: la unión de las de sus actividades. */
+  /** Habilidades de todo el curso: la unión de las propias del curso y sus actividades. */
   habilidadesCurso: Skill[] = [];
+  /** Habilidades propias asignadas al curso (se otorgan al finalizar). */
+  habilidadesCursoPropias: Skill[] = [];
   habilidadesPorActividad: Record<string, Skill[]> = {};
   /** Habilidades de la actividad que se está creando / editando. */
   formSkills: SkillInput[] = [];
+  /** Diálogo de edición de habilidades propias del curso. */
+  courseSkillsVisible = false;
+  courseSkillsForm: SkillInput[] = [];
+  guardandoCourseSkills = false;
+  cambiandoEstadoCurso = false;
 
   // --- gestión: alta / edición de actividad ---
   formVisible = false;
@@ -195,6 +206,110 @@ export class CursoDetalleComponent implements OnInit {
     return this.modo === "participante";
   }
 
+  /** Admin y docente responsable pueden gestionar materiales y finalizar/reabrir el curso. */
+  get puedeAdministrarCurso(): boolean {
+    return this.esAdmin || this.modo === "docente";
+  }
+
+  get cursoFinalizado(): boolean {
+    return !!this.curso?.finalizado;
+  }
+
+  onMaterialsChanged(materials: Material[]): void {
+    if (this.curso) {
+      this.curso = { ...this.curso, material: materials };
+    }
+  }
+
+  abrirHabilidadesCurso(): void {
+    this.courseSkillsForm = this.habilidadesCursoPropias.map((h) => ({ ...h }));
+    this.courseSkillsVisible = true;
+  }
+
+  guardarHabilidadesCurso(): void {
+    this.guardandoCourseSkills = true;
+    this.skills.setCourseSkills(this.cursoId, this.courseSkillsForm).subscribe({
+      next: () => {
+        this.guardandoCourseSkills = false;
+        this.courseSkillsVisible = false;
+        this.cargarHabilidades();
+        this.toast.add({
+          severity: "success",
+          summary: "Habilidades del curso guardadas",
+          detail:
+            "Se otorgarán automáticamente a quienes finalicen el curso con todas las actividades entregadas.",
+        });
+      },
+      error: (err: Error) => {
+        this.guardandoCourseSkills = false;
+        this.toast.add({
+          severity: "error",
+          summary: "No se pudieron guardar las habilidades del curso",
+          detail: err.message,
+        });
+      },
+    });
+  }
+
+  confirmarCambioEstadoCurso(): void {
+    if (!this.curso) return;
+    const finalizar = !this.cursoFinalizado;
+    const nuevoEstado: CourseLifecycleStatus = finalizar
+      ? "finalizado"
+      : "en_curso";
+    this.confirm.confirm({
+      header: finalizar ? "Finalizar curso" : "Reabrir curso",
+      message: finalizar
+        ? `¿Finalizar "${this.curso.title}"? Solo los participantes con todas las actividades entregadas lo verán en su CV, recibirán las habilidades del curso y un correo de aviso. No se admitirán nuevas inscripciones ni entregas.`
+        : `¿Reabrir "${this.curso.title}"? Volverá a estado "En curso" y se revertirán las inscripciones finalizadas.`,
+      acceptLabel: finalizar ? "Finalizar curso" : "Reabrir curso",
+      rejectLabel: "Cancelar",
+      acceptButtonStyleClass: finalizar
+        ? "p-button-warning"
+        : "p-button-primary",
+      accept: () => this.aplicarCambioEstadoCurso(nuevoEstado),
+    });
+  }
+
+  private aplicarCambioEstadoCurso(nuevoEstado: CourseLifecycleStatus): void {
+    this.cambiandoEstadoCurso = true;
+    const call$ =
+      this.modo === "docente"
+        ? this.education.setMyCourseStatus(this.cursoId, nuevoEstado)
+        : this.education.setCourseStatus(this.cursoId, nuevoEstado);
+
+    call$.subscribe({
+      next: (updated) => {
+        this.cambiandoEstadoCurso = false;
+        this.curso = {
+          ...this.curso!,
+          finalizado: updated.finalizado,
+          estadoCurso: updated.estadoCurso,
+          fechaFinalizacion: updated.fechaFinalizacion,
+        };
+        this.toast.add({
+          severity: "success",
+          summary:
+            nuevoEstado === "finalizado"
+              ? "Curso finalizado"
+              : "Curso reabierto",
+          detail:
+            nuevoEstado === "finalizado"
+              ? "Se actualizaron las inscripciones, el CV y las notificaciones de quienes completaron todas las actividades."
+              : "El curso volvió a estar en curso.",
+        });
+      },
+      error: (err: Error) => {
+        this.cambiandoEstadoCurso = false;
+        this.toast.add({
+          severity: "error",
+          summary: "No se pudo cambiar el estado del curso",
+          detail: err.message,
+        });
+      },
+    });
+  }
+
   get entregadasCount(): number {
     return this.entregas.filter((e) => e.estado === "entregado").length;
   }
@@ -235,6 +350,13 @@ export class CursoDetalleComponent implements OnInit {
         this.resolverDocente();
         this.cargarHabilidades();
         this.abrirActividadDeLaUrl();
+        if (this.route.snapshot.fragment === "materiales") {
+          setTimeout(() => {
+            document
+              .getElementById("materiales")
+              ?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }, 50);
+        }
       },
       error: (err: Error) => {
         this.loading = false;
@@ -283,9 +405,14 @@ export class CursoDetalleComponent implements OnInit {
   private cargarHabilidades() {
     this.skills
       .getCourseSkills(this.cursoId)
-      .pipe(catchError(() => of({ habilidades: [], porActividad: {} })))
+      .pipe(
+        catchError(() =>
+          of({ habilidades: [], habilidadesCurso: [], porActividad: {} }),
+        ),
+      )
       .subscribe((res) => {
         this.habilidadesCurso = res.habilidades;
+        this.habilidadesCursoPropias = res.habilidadesCurso ?? [];
         this.habilidadesPorActividad = res.porActividad;
       });
   }

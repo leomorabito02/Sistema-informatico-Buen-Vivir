@@ -83,13 +83,13 @@ interface CursoVM {
   styleUrls: ["./cursos.component.css"],
 })
 export class CursosComponent implements OnInit {
-  private education = inject(EducationService);
-  private authService = inject(AuthService);
-  private toast = inject(MessageService);
-  private router = inject(Router);
-  private destroyRef = inject(DestroyRef);
+  private readonly education = inject(EducationService);
+  private readonly authService = inject(AuthService);
+  private readonly toast = inject(MessageService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   /** Buscador y área elegida; los dos los aplica el backend (?q=&area=). */
-  private busqueda$ = new Subject<{ q: string; area: string }>();
+  private readonly busqueda$ = new Subject<{ q: string; area: string }>();
 
   searchTerm = "";
   /** Filtro por área formativa (HU-28), combinable con el buscador. */
@@ -264,11 +264,17 @@ export class CursosComponent implements OnInit {
    */
   openDetail(c: CursoVM) {
     if (this.tieneDetalleCompleto(c)) {
-      this.router.navigate(["/dashboard/cursos", c.id]);
+      void this.router.navigate(["/dashboard/cursos", c.id]);
       return;
     }
     this.detail = c;
     this.detailVisible = true;
+  }
+
+  openMaterials(c: CursoVM) {
+    void this.router.navigate(["/dashboard/cursos", c.id], {
+      fragment: "materiales",
+    });
   }
 
   private tieneDetalleCompleto(c: CursoVM): boolean {

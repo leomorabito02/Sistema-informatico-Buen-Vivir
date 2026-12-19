@@ -14,8 +14,9 @@ type Enrollment struct {
 	// MotivoBaja y FechaBaja se completan cuando la inscripción pasa a
 	// "baja" por un evento (por ejemplo, el participante se dio de baja
 	// en auth-service). Vacíos en las inscripciones activas.
-	MotivoBaja string     `json:"motivoBaja,omitempty" firestore:"motivo_baja,omitempty"`
-	FechaBaja  *time.Time `json:"fechaBaja,omitempty" firestore:"fecha_baja,omitempty"`
+	MotivoBaja        string     `json:"motivoBaja,omitempty" firestore:"motivo_baja,omitempty"`
+	FechaBaja         *time.Time `json:"fechaBaja,omitempty" firestore:"fecha_baja,omitempty"`
+	FechaFinalizacion *time.Time `json:"fechaFinalizacion,omitempty" firestore:"fecha_finalizacion,omitempty"`
 	// Nombre y Apellido no se guardan: los completa
 	// GET /api/cursos/{id}/inscripciones contra auth-service.
 	Nombre      string `json:"nombre,omitempty" firestore:"-"`

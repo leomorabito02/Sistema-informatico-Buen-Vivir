@@ -135,16 +135,53 @@ func TestSubmission_PublicaAsistenciaHabilidadYCursoCompletado(t *testing.T) {
 
 	_, err = subs.CreateWithAttendance(ctx, a2, models.Submission{ParticipanteID: "p1", FechaEntrega: time.Now().UTC()})
 	require.NoError(t, err)
-	done := outboxEvents(t, client)[events.CursoCompletadoParticipante]
-	require.Len(t, done, 1, "con la última entrega completa el curso")
-	assert.Equal(t, "p1", decode[events.CursoCompletadoPayload](t, done[0]).ParticipanteID)
+	assert.Empty(t, outboxEvents(t, client)[events.CursoCompletadoParticipante], "la entrega ya no finaliza el curso automáticamente")
 
-	// Un curso de una sola actividad se completa con esa entrega.
+	// Un curso de una sola actividad tampoco se finaliza al entregarla.
 	solo, err := activities.Create(ctx, "curso-2", models.ActivityInput{Titulo: "Única", Consigna: "z", Fecha: time.Now().UTC()})
 	require.NoError(t, err)
 	_, err = subs.CreateWithAttendance(ctx, solo, models.Submission{ParticipanteID: "p2", FechaEntrega: time.Now().UTC()})
 	require.NoError(t, err)
-	assert.Len(t, outboxEvents(t, client)[events.CursoCompletadoParticipante], 2)
+	assert.Empty(t, outboxEvents(t, client)[events.CursoCompletadoParticipante])
+}
+
+func TestEnrollmentFinalizeAndReopenByCourse(t *testing.T) {
+	client, p := newEventsTestEnv(t)
+	repo := NewEnrollmentRepository(client, p)
+	ctx := t.Context()
+	for _, e := range []models.Enrollment{
+		{ParticipanteID: "p1", CursoID: "curso-1", Estado: models.EnrollmentEstadoActiva},
+		{ParticipanteID: "p2", CursoID: "curso-1", Estado: models.EnrollmentEstadoActiva},
+		{ParticipanteID: "p3", CursoID: "curso-1", Estado: models.EnrollmentEstadoBaja},
+	} {
+		_, err := repo.Create(ctx, e)
+		require.NoError(t, err)
+	}
+
+	at := time.Now().UTC().Truncate(time.Second)
+	n, err := repo.FinalizeParticipantsByCourse(ctx, "curso-1", "Huerta", []string{"p1", "p3"}, at)
+	require.NoError(t, err)
+	assert.Equal(t, 1, n)
+
+	done := outboxEvents(t, client)[events.CursoCompletadoParticipante]
+	require.Len(t, done, 1)
+	payload := decode[events.CursoCompletadoPayload](t, done[0])
+	assert.Equal(t, "p1", payload.ParticipanteID)
+	assert.Equal(t, "Huerta", payload.Titulo)
+
+	list, err := repo.ListByCourse(ctx, "curso-1")
+	require.NoError(t, err)
+	estados := map[string]string{}
+	for _, e := range list {
+		estados[e.ParticipanteID] = e.Estado
+	}
+	assert.Equal(t, models.EnrollmentEstadoFinalizada, estados["p1"])
+	assert.Equal(t, models.EnrollmentEstadoActiva, estados["p2"])
+	assert.Equal(t, models.EnrollmentEstadoBaja, estados["p3"])
+
+	reopened, err := repo.ReopenByCourse(ctx, "curso-1")
+	require.NoError(t, err)
+	assert.Equal(t, 1, reopened)
 }
 
 func TestGrantToParticipants_PublicaSoloLasNuevas(t *testing.T) {

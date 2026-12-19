@@ -1,5 +1,9 @@
 <div class="page-container">
   <p-toast></p-toast>
+  <p-confirmDialog
+    [style]="{ width: '460px' }"
+    [breakpoints]="{ '640px': '92vw' }"
+  ></p-confirmDialog>
   <div class="header-section">
     <div>
       <h1 class="page-title">Mis cursos asignados</h1>
@@ -38,10 +42,19 @@
         />
         <header class="course-card__head">
           <h2 class="course-card__title">{{ course.title }}</h2>
-          <p-tag
-            [value]="course.publicado ? 'Publicado' : 'Pendiente de aprobación'"
-            [severity]="course.publicado ? 'success' : 'warn'"
-          ></p-tag>
+          <div style="display: flex; gap: 0.35rem; flex-wrap: wrap">
+            <p-tag
+              [value]="
+                course.publicado ? 'Publicado' : 'Pendiente de aprobación'
+              "
+              [severity]="course.publicado ? 'success' : 'warn'"
+            ></p-tag>
+            <p-tag
+              *ngIf="course.publicado"
+              [value]="course.raw.finalizado ? 'Finalizado' : 'En curso'"
+              [severity]="course.raw.finalizado ? 'info' : 'secondary'"
+            ></p-tag>
+          </div>
         </header>
 
         <p class="course-card__area">
@@ -85,6 +98,17 @@
             size="small"
             [outlined]="true"
             (onClick)="openCourseForm(course)"
+          ></p-button>
+          <p-button
+            *ngIf="course.publicado"
+            [label]="course.raw.finalizado ? 'Reabrir' : 'Finalizar'"
+            [icon]="
+              course.raw.finalizado ? 'pi pi-replay' : 'pi pi-check-circle'
+            "
+            size="small"
+            [severity]="course.raw.finalizado ? 'secondary' : 'warn'"
+            [outlined]="true"
+            (onClick)="toggleCourseStatus(course)"
           ></p-button>
           <p-button
             *ngIf="!course.publicado"
@@ -147,9 +171,10 @@
         Título
         <input pInputText [(ngModel)]="matForm.title" />
       </label>
-      <label>
+      <label for="mc-mat-type">
         Tipo
         <p-select
+          inputId="mc-mat-type"
           appendTo="body"
           [options]="[
             { label: 'PDF', value: 'PDF' },
@@ -231,9 +256,10 @@
       [(actual)]="portadaActual"
     ></app-portada-input>
 
-    <label>
+    <label for="mc-course-area">
       Área formativa *
       <p-select
+        inputId="mc-course-area"
         appendTo="body"
         [options]="areaOptions"
         optionLabel="label"
@@ -242,9 +268,10 @@
         placeholder="Elegí un área"
       ></p-select>
     </label>
-    <label>
+    <label for="mc-course-mode">
       Modalidad *
       <p-select
+        inputId="mc-course-mode"
         appendTo="body"
         [options]="modeOptions"
         optionLabel="label"
