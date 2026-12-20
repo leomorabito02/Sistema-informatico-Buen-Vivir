@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/zlib"
 	"context"
+	"encoding/base64"
 	"errors"
 	"image"
 	"image/color"
@@ -287,7 +288,36 @@ func TestFichaPDF_MuestraMismaInformacionQueLaFichaEnPantalla(t *testing.T) {
 	}
 }
 
-func TestFichaPDF_EmbebeFotoPNGYSoportaFallbackWEBPYError(t *testing.T) {
+func makeTestWEBP(t *testing.T) []byte {
+	t.Helper()
+	// Valid 1x1 lossless (VP8L) WEBP image.
+	raw, err := base64.StdEncoding.DecodeString("UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func TestPrepareFotoForPDF_TranscodificaWEBPAPNG(t *testing.T) {
+	// Arrange
+	foto := &models.Foto{ContentType: "image/webp", Data: makeTestWEBP(t)}
+
+	// Act
+	out, imgType, err := prepareFotoForPDF(foto)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("unexpected error transcoding WEBP: %v", err)
+	}
+	if imgType != "PNG" {
+		t.Errorf("expected imgType PNG, got %q", imgType)
+	}
+	if !bytes.HasPrefix(out, []byte{0x89, 'P', 'N', 'G'}) {
+		t.Errorf("expected PNG signature in transcoded output")
+	}
+}
+
+func TestFichaPDF_EmbebeFotoPNGYWEBPYSoportaFallbackError(t *testing.T) {
 	// Arrange
 	hitos := []models.HitoDetalle{
 		{
@@ -295,15 +325,16 @@ func TestFichaPDF_EmbebeFotoPNGYSoportaFallbackWEBPYError(t *testing.T) {
 				ID:          "h1",
 				Fecha:       "2026-10-15",
 				Descripcion: "Avance con fotos",
-				Fotos:       []string{"f-png", "f-webp", "f-err"},
+				Fotos:       []string{"f-png", "f-webp", "f-unsupported", "f-err"},
 			},
 			ResponsableNombre: "Carlos Díaz",
 		},
 	}
 	fotos := &fakeFotosPDF{
 		respuestas: map[string]*models.Foto{
-			"f-png":  {ContentType: "image/png", Data: makeTestPNG(t)},
-			"f-webp": {ContentType: "image/webp", Data: []byte("RIFFxxxxWEBP")},
+			"f-png":         {ContentType: "image/png", Data: makeTestPNG(t)},
+			"f-webp":        {ContentType: "image/webp", Data: makeTestWEBP(t)},
+			"f-unsupported": {ContentType: "image/gif", Data: []byte("GIF89a")},
 		},
 		errores: map[string]error{
 			"f-err": errors.New("storage timeout"),
@@ -319,12 +350,15 @@ func TestFichaPDF_EmbebeFotoPNGYSoportaFallbackWEBPYError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !bytes.Contains(out, []byte("/Subtype /Image")) {
-		t.Errorf("expected embedded image XObject in PDF")
+	if count := bytes.Count(out, []byte("/Subtype /Image")); count < 2 {
+		t.Errorf("expected at least 2 embedded image XObjects (PNG + transcoded WEBP), got %d", count)
 	}
 	text := extractPDFText(t, out)
-	if !strings.Contains(text, "[Imagen adjunta en formato WEBP no compatible con PDF]") {
-		t.Errorf("expected WEBP fallback note in PDF text")
+	if strings.Contains(text, "[No se pudo procesar una imagen adjunta]") {
+		t.Errorf("unexpected processing error for valid PNG/WEBP images")
+	}
+	if !strings.Contains(text, "[Imagen adjunta en formato no compatible con PDF]") {
+		t.Errorf("expected unsupported format fallback note in PDF text")
 	}
 	if !strings.Contains(text, "[No se pudo cargar una imagen adjunta]") {
 		t.Errorf("expected error fallback note in PDF text")

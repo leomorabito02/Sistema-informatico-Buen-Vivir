@@ -348,18 +348,6 @@
       [attr.aria-invalid]="intentoGuardarHito && !hitoForm.descripcion.trim()"
     ></textarea>
 
-    <label for="hito-responsable" class="field-label">Responsable</label>
-    <p-select
-      inputId="hito-responsable"
-      name="responsable"
-      [options]="responsables"
-      optionLabel="label"
-      optionValue="value"
-      [(ngModel)]="hitoForm.responsableId"
-      appendTo="body"
-      styleClass="w-full"
-    ></p-select>
-
     <div class="checkbox-row">
       <p-checkbox
         inputId="hito-visible"

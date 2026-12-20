@@ -36,10 +36,10 @@ type Foto struct {
 	Data        []byte
 }
 
-// HitoInput es el body de alta y edición de un hito. ResponsableID es
-// opcional: si viene vacío, el responsable es el usuario logueado
-// (HU-32). VisibleParticipante en nil equivale a false al crear y a
-// "sin cambios" al editar.
+// HitoInput es el body de alta y edición de un hito. ResponsableID se
+// ignora en el backend: siempre se asigna el usuario autenticado (admin o
+// volunteer) que crea o edita el evento. VisibleParticipante en nil equivale
+// a false al crear y a "sin cambios" al editar.
 type HitoInput struct {
 	Fecha               string `json:"fecha"`
 	Descripcion         string `json:"descripcion"`

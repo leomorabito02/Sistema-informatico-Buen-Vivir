@@ -3,16 +3,18 @@ package services
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/jpeg"
-	_ "image/png"
+	"image/png"
 	"log/slog"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/go-pdf/fpdf"
+	"golang.org/x/image/webp"
 
 	"buenvivir/human-promotion/internal/models"
 )
@@ -224,6 +226,8 @@ func (s *pdfService) renderHitoFotos(ctx context.Context, pdf *fpdf.Fpdf, tr fun
 	}
 }
 
+var errUnsupportedFotoFormat = errors.New("unsupported photo format for PDF")
+
 func (s *pdfService) renderFoto(ctx context.Context, pdf *fpdf.Fpdf, tr func(string) string, fichaID, hitoID, fotoID string) {
 	foto, err := s.fotos.Ver(ctx, fichaID, hitoID, fotoID)
 	if err != nil {
@@ -231,13 +235,18 @@ func (s *pdfService) renderFoto(ctx context.Context, pdf *fpdf.Fpdf, tr func(str
 		notaSuave(pdf, tr, "[No se pudo cargar una imagen adjunta]")
 		return
 	}
-	imgType := fpdfImageType(foto.ContentType)
-	if imgType == "" {
+	imgData, imgType, err := prepareFotoForPDF(foto)
+	if errors.Is(err, errUnsupportedFotoFormat) {
 		slog.Warn("formato de foto no compatible con PDF", slog.String("hito_id", hitoID), slog.String("foto_id", fotoID), slog.String("content_type", foto.ContentType))
-		notaSuave(pdf, tr, formatoNoCompatibleNota(foto.ContentType))
+		notaSuave(pdf, tr, "[Imagen adjunta en formato no compatible con PDF]")
 		return
 	}
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(foto.Data))
+	if err != nil {
+		slog.Warn("error convirtiendo foto para el PDF", slog.String("hito_id", hitoID), slog.String("foto_id", fotoID), slog.String("error", err.Error()))
+		notaSuave(pdf, tr, "[No se pudo procesar una imagen adjunta]")
+		return
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(imgData))
 	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
 		slog.Warn("imagen adjunta inválida para el PDF", slog.String("hito_id", hitoID), slog.String("foto_id", fotoID))
 		notaSuave(pdf, tr, "[No se pudo procesar una imagen adjunta]")
@@ -247,28 +256,33 @@ func (s *pdfService) renderFoto(ctx context.Context, pdf *fpdf.Fpdf, tr func(str
 	ensureVerticalSpace(pdf, hMM+2)
 	key := "hito-" + hitoID + "-" + fotoID
 	opts := fpdf.ImageOptions{ImageType: imgType}
-	pdf.RegisterImageOptionsReader(key, opts, bytes.NewReader(foto.Data))
+	pdf.RegisterImageOptionsReader(key, opts, bytes.NewReader(imgData))
 	x, y := pdf.GetX(), pdf.GetY()
 	pdf.ImageOptions(key, x, y, wMM, hMM, false, opts, 0, "")
 	pdf.SetY(y + hMM + 2)
 }
 
-func fpdfImageType(contentType string) string {
-	switch contentType {
+// prepareFotoForPDF returns fpdf-compatible image bytes (JPG or PNG), transcoding
+// WEBP images to PNG in memory so all uploaded milestone photos embed cleanly.
+func prepareFotoForPDF(foto *models.Foto) ([]byte, string, error) {
+	switch foto.ContentType {
 	case "image/jpeg":
-		return "JPG"
+		return foto.Data, "JPG", nil
 	case "image/png":
-		return "PNG"
+		return foto.Data, "PNG", nil
+	case "image/webp":
+		img, err := webp.Decode(bytes.NewReader(foto.Data))
+		if err != nil {
+			return nil, "", fmt.Errorf("decoding webp: %w", err)
+		}
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, img); err != nil {
+			return nil, "", fmt.Errorf("encoding png: %w", err)
+		}
+		return buf.Bytes(), "PNG", nil
 	default:
-		return ""
+		return nil, "", errUnsupportedFotoFormat
 	}
-}
-
-func formatoNoCompatibleNota(contentType string) string {
-	if contentType == "image/webp" {
-		return "[Imagen adjunta en formato WEBP no compatible con PDF]"
-	}
-	return "[Imagen adjunta en formato no compatible con PDF]"
 }
 
 func scaleFotoMM(widthPx, heightPx int) (float64, float64) {
