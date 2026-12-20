@@ -7,6 +7,8 @@ import (
 
 	"cloud.google.com/go/firestore"
 	"google.golang.org/api/iterator"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"buenvivir/education/internal/audit"
 	"buenvivir/education/internal/crypto"
@@ -23,6 +25,8 @@ type GeneralAttendanceRepository interface {
 	ListByRange(ctx context.Context, desde, hasta string) ([]models.GeneralAttendance, error)
 	// ListByParticipant returns all daily center attendance records for a participant.
 	ListByParticipant(ctx context.Context, participanteID string) ([]models.GeneralAttendance, error)
+	// GetByID returns a single daily center attendance record (with decrypted observacion), or nil if not found.
+	GetByID(ctx context.Context, id string) (*models.GeneralAttendance, error)
 	RegisterBatch(ctx context.Context, fecha string, inputs []models.GeneralAttendanceInput) error
 }
 
@@ -63,6 +67,29 @@ func (r *generalAttendanceRepository) ListByRange(ctx context.Context, desde, ha
 func (r *generalAttendanceRepository) ListByParticipant(ctx context.Context, participanteID string) ([]models.GeneralAttendance, error) {
 	return r.list(ctx, r.client.Collection(generalAttendanceCollection).
 		Where("participante_id", "==", participanteID))
+}
+
+func (r *generalAttendanceRepository) GetByID(ctx context.Context, id string) (*models.GeneralAttendance, error) {
+	doc, err := r.client.Collection(generalAttendanceCollection).Doc(id).Get(ctx)
+	if status.Code(err) == codes.NotFound || (err == nil && !doc.Exists()) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("error leyendo asistencia general %s: %w", id, err)
+	}
+	var a models.GeneralAttendance
+	if err := doc.DataTo(&a); err != nil {
+		return nil, fmt.Errorf("error decodificando asistencia general %s: %w", id, err)
+	}
+	a.ID = doc.Ref.ID
+	if r.cipher != nil && a.Observacion != "" {
+		dec, decErr := r.cipher.DecryptOrPlaintext(a.Observacion, generalAttendanceObsAAD(a.ID))
+		if decErr != nil {
+			return nil, fmt.Errorf("error descifrando observación de asistencia %s: %w", a.ID, decErr)
+		}
+		a.Observacion = dec
+	}
+	return &a, nil
 }
 
 func (r *generalAttendanceRepository) list(ctx context.Context, q firestore.Query) ([]models.GeneralAttendance, error) {

@@ -125,7 +125,7 @@ func (r *submissionRepository) CreateWithAttendance(ctx context.Context, activit
 			return err
 		}
 		// Eventos (outbox): en la misma transacción que la entrega.
-		return r.events.AsistenciaRegistrada(ctx, tx, docID, activity.CursoID, attendance)
+		return r.events.AsistenciaRegistrada(ctx, tx, docID, activity.CursoID, attendance, activity.Titulo, sub.CourseTitle)
 	})
 	if err != nil {
 		if status.Code(err) == codes.AlreadyExists {

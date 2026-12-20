@@ -92,15 +92,10 @@ func main() {
 	fichaService := services.NewFichaService(fichaRepo, fieldCipher, authDirectory, repositories.NewEducationClient(eduTarget, eduIDToken))
 	hitoService := services.NewHitoService(hitoRepo, fichaRepo, fieldCipher, authDirectory)
 	// Interfaz en nil si no hay bucket: el servicio arranca igual, sin fotos.
-	var fotoStorage repositories.FotoStorage
-	if cfg.FotosBucket != "" {
-		fotoStorage, err = repositories.NewGCSFotoStorage(ctx, cfg.FotosBucket, googleCredentials, fieldCipher)
-		if err != nil {
-			fatal("no se pudo inicializar el almacenamiento de fotos", err)
-		}
-	}
+	fotoStorage := initFotoStorage(ctx, cfg.FotosBucket, googleCredentials, fieldCipher)
 	fotoService := services.NewFotoService(repositories.NewFotoRepository(firestoreClient), hitoRepo, fichaRepo, authDirectory, fotoStorage)
 	actividadService := services.NewActividadService(repositories.NewLineaTiempoRepository(firestoreClient, fieldCipher), fichaRepo)
+	services.SetActividadAuthDirectory(actividadService, authDirectory)
 	participanteService := services.NewParticipanteService(authDirectory, fichaRepo, hitoRepo, fieldCipher, actividadService)
 	pdfService := services.NewPDFService(fichaService, hitoService, actividadService)
 
@@ -192,6 +187,17 @@ func resolveServiceEndpoint(ctx context.Context, httpURL, grpcTarget string, use
 	return target, nil
 }
 
+func initFotoStorage(ctx context.Context, bucket string, googleCredentials []byte, fieldCipher crypto.Cipher) repositories.FotoStorage {
+	if bucket == "" {
+		return nil
+	}
+	store, err := repositories.NewGCSFotoStorage(ctx, bucket, googleCredentials, fieldCipher)
+	if err != nil {
+		fatal("no se pudo inicializar el almacenamiento de fotos", err)
+	}
+	return store
+}
+
 func chiRoutePattern(req *http.Request) string {
 	if rc := chi.RouteContext(req.Context()); rc != nil {
 		return rc.RoutePattern()
@@ -231,7 +237,11 @@ func asyncEndpoints(cfg *config.Config, client *firestore.Client, fichas reposit
 		fatal("configuración de Pub/Sub inválida", err)
 	}
 	store := outbox.NewFirestoreProcessedStore(client)
-	a.Educacion = consumers.NewEducacion(verifier, store, repositories.NewLineaTiempoRepository(client, cipher), slog.Default())
+	obsTarget := cfg.EducationServiceGRPCTarget
+	if obsTarget == "" {
+		obsTarget = cfg.EducationServiceURL
+	}
+	a.Educacion = consumers.NewEducacion(verifier, store, repositories.NewLineaTiempoRepository(client, cipher), slog.Default(), repositories.NewEducationObservationReader(obsTarget))
 	a.Usuarios = consumers.NewUsuarios(verifier, store, fichas, slog.Default())
 	if relay != nil {
 		a.OutboxFlush = relay.FlushHandler(verifier)

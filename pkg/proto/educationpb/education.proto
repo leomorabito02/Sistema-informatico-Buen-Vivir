@@ -10,6 +10,7 @@ service EducationService {
   rpc ListTrainingAreas(ListTrainingAreasRequest) returns (ListTrainingAreasResponse);
   rpc ListCoursesWithActivities(ListCoursesWithActivitiesRequest) returns (ListCoursesWithActivitiesResponse);
   rpc ListGrantedSkillsDetailed(ListGrantedSkillsDetailedRequest) returns (ListGrantedSkillsDetailedResponse);
+  rpc GetGeneralAttendanceObservation(GetGeneralAttendanceObservationRequest) returns (GetGeneralAttendanceObservationResponse);
 }
 
 message GrantedSkillItem {
@@ -75,4 +76,13 @@ message GrantedSkillDetailedItem {
 
 message ListGrantedSkillsDetailedResponse {
   repeated GrantedSkillDetailedItem skills = 1;
+}
+
+message GetGeneralAttendanceObservationRequest {
+  string asistencia_id = 1;
+}
+
+message GetGeneralAttendanceObservationResponse {
+  string observacion = 1;
+  bool found = 2;
 }

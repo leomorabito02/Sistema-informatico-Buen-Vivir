@@ -536,6 +536,7 @@ func (s *courseService) reopenCourse(ctx context.Context, course *models.Course)
 	if _, err := s.inscripciones.ReopenByCourse(ctx, course.ID); err != nil {
 		return err
 	}
+	s.publish(ctx, events.CursoReabierto, course.ID, func() error { return s.events.CursoReabierto(ctx, course.ID) })
 	course.Finalizado = false
 	course.EstadoCurso = models.CourseEstadoEnCurso
 	course.FechaFinalizacion = nil

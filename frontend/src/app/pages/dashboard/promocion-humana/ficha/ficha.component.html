@@ -278,10 +278,26 @@
               <time class="timeline-date" [attr.datetime]="item.fecha">{{
                 formatDMY(item.fecha)
               }}</time>
-              <span class="meta">Actividad en el centro</span>
+              <p-tag
+                *ngIf="item.actividad.confidencial"
+                value="Confidencial"
+                icon="pi pi-lock"
+                severity="secondary"
+              ></p-tag>
+              <span class="meta">{{
+                item.actividad.confidencial
+                  ? "Observación de asistencia"
+                  : "Actividad en el centro"
+              }}</span>
             </div>
             <p class="texto-libre">{{ item.actividad.descripcion }}</p>
             <p *ngIf="item.curso" class="timeline-curso">{{ item.curso }}</p>
+            <div *ngIf="item.actividad.confidencial" class="timeline-foot">
+              <span class="meta"
+                >Responsable:
+                {{ item.actividad.responsable_nombre || "Sin dato" }}</span
+              >
+            </div>
           </div>
         </li>
       </ol>

@@ -753,6 +753,102 @@ func (x *ListGrantedSkillsDetailedResponse) GetSkills() []*GrantedSkillDetailedI
 	return nil
 }
 
+type GetGeneralAttendanceObservationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AsistenciaId  string                 `protobuf:"bytes,1,opt,name=asistencia_id,json=asistenciaId,proto3" json:"asistencia_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetGeneralAttendanceObservationRequest) Reset() {
+	*x = GetGeneralAttendanceObservationRequest{}
+	mi := &file_education_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGeneralAttendanceObservationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGeneralAttendanceObservationRequest) ProtoMessage() {}
+
+func (x *GetGeneralAttendanceObservationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_education_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGeneralAttendanceObservationRequest.ProtoReflect.Descriptor instead.
+func (*GetGeneralAttendanceObservationRequest) Descriptor() ([]byte, []int) {
+	return file_education_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *GetGeneralAttendanceObservationRequest) GetAsistenciaId() string {
+	if x != nil {
+		return x.AsistenciaId
+	}
+	return ""
+}
+
+type GetGeneralAttendanceObservationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Observacion   string                 `protobuf:"bytes,1,opt,name=observacion,proto3" json:"observacion,omitempty"`
+	Found         bool                   `protobuf:"varint,2,opt,name=found,proto3" json:"found,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetGeneralAttendanceObservationResponse) Reset() {
+	*x = GetGeneralAttendanceObservationResponse{}
+	mi := &file_education_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGeneralAttendanceObservationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGeneralAttendanceObservationResponse) ProtoMessage() {}
+
+func (x *GetGeneralAttendanceObservationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_education_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGeneralAttendanceObservationResponse.ProtoReflect.Descriptor instead.
+func (*GetGeneralAttendanceObservationResponse) Descriptor() ([]byte, []int) {
+	return file_education_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetGeneralAttendanceObservationResponse) GetObservacion() string {
+	if x != nil {
+		return x.Observacion
+	}
+	return ""
+}
+
+func (x *GetGeneralAttendanceObservationResponse) GetFound() bool {
+	if x != nil {
+		return x.Found
+	}
+	return false
+}
+
 var File_education_proto protoreflect.FileDescriptor
 
 const file_education_proto_rawDesc = "" +
@@ -797,13 +893,19 @@ const file_education_proto_rawDesc = "" +
 	"\x06origen\x18\x05 \x01(\tR\x06origen\x12\x14\n" +
 	"\x05fecha\x18\x06 \x01(\tR\x05fecha\"`\n" +
 	"!ListGrantedSkillsDetailedResponse\x12;\n" +
-	"\x06skills\x18\x01 \x03(\v2#.education.GrantedSkillDetailedItemR\x06skills2\xa8\x04\n" +
+	"\x06skills\x18\x01 \x03(\v2#.education.GrantedSkillDetailedItemR\x06skills\"M\n" +
+	"&GetGeneralAttendanceObservationRequest\x12#\n" +
+	"\rasistencia_id\x18\x01 \x01(\tR\fasistenciaId\"a\n" +
+	"'GetGeneralAttendanceObservationResponse\x12 \n" +
+	"\vobservacion\x18\x01 \x01(\tR\vobservacion\x12\x14\n" +
+	"\x05found\x18\x02 \x01(\bR\x05found2\xb3\x05\n" +
 	"\x10EducationService\x12[\n" +
 	"\x10GetGrantedSkills\x12\".education.GetGrantedSkillsRequest\x1a#.education.GetGrantedSkillsResponse\x12g\n" +
 	"\x14GetParticipantSkills\x12&.education.GetParticipantSkillsRequest\x1a'.education.GetParticipantSkillsResponse\x12^\n" +
 	"\x11ListTrainingAreas\x12#.education.ListTrainingAreasRequest\x1a$.education.ListTrainingAreasResponse\x12v\n" +
 	"\x19ListCoursesWithActivities\x12+.education.ListCoursesWithActivitiesRequest\x1a,.education.ListCoursesWithActivitiesResponse\x12v\n" +
-	"\x19ListGrantedSkillsDetailed\x12+.education.ListGrantedSkillsDetailedRequest\x1a,.education.ListGrantedSkillsDetailedResponseB+Z)buenvivir/education/api/proto/educationpbb\x06proto3"
+	"\x19ListGrantedSkillsDetailed\x12+.education.ListGrantedSkillsDetailedRequest\x1a,.education.ListGrantedSkillsDetailedResponse\x12\x88\x01\n" +
+	"\x1fGetGeneralAttendanceObservation\x121.education.GetGeneralAttendanceObservationRequest\x1a2.education.GetGeneralAttendanceObservationResponseB+Z)buenvivir/education/api/proto/educationpbb\x06proto3"
 
 var (
 	file_education_proto_rawDescOnce sync.Once
@@ -817,23 +919,25 @@ func file_education_proto_rawDescGZIP() []byte {
 	return file_education_proto_rawDescData
 }
 
-var file_education_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_education_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_education_proto_goTypes = []any{
-	(*GrantedSkillItem)(nil),                  // 0: education.GrantedSkillItem
-	(*GetGrantedSkillsRequest)(nil),           // 1: education.GetGrantedSkillsRequest
-	(*GetGrantedSkillsResponse)(nil),          // 2: education.GetGrantedSkillsResponse
-	(*GetParticipantSkillsRequest)(nil),       // 3: education.GetParticipantSkillsRequest
-	(*GetParticipantSkillsResponse)(nil),      // 4: education.GetParticipantSkillsResponse
-	(*ListTrainingAreasRequest)(nil),          // 5: education.ListTrainingAreasRequest
-	(*TrainingAreaItem)(nil),                  // 6: education.TrainingAreaItem
-	(*ListTrainingAreasResponse)(nil),         // 7: education.ListTrainingAreasResponse
-	(*ListCoursesWithActivitiesRequest)(nil),  // 8: education.ListCoursesWithActivitiesRequest
-	(*ActivitySummaryItem)(nil),               // 9: education.ActivitySummaryItem
-	(*CourseSummaryItem)(nil),                 // 10: education.CourseSummaryItem
-	(*ListCoursesWithActivitiesResponse)(nil), // 11: education.ListCoursesWithActivitiesResponse
-	(*ListGrantedSkillsDetailedRequest)(nil),  // 12: education.ListGrantedSkillsDetailedRequest
-	(*GrantedSkillDetailedItem)(nil),          // 13: education.GrantedSkillDetailedItem
-	(*ListGrantedSkillsDetailedResponse)(nil), // 14: education.ListGrantedSkillsDetailedResponse
+	(*GrantedSkillItem)(nil),                        // 0: education.GrantedSkillItem
+	(*GetGrantedSkillsRequest)(nil),                 // 1: education.GetGrantedSkillsRequest
+	(*GetGrantedSkillsResponse)(nil),                // 2: education.GetGrantedSkillsResponse
+	(*GetParticipantSkillsRequest)(nil),             // 3: education.GetParticipantSkillsRequest
+	(*GetParticipantSkillsResponse)(nil),            // 4: education.GetParticipantSkillsResponse
+	(*ListTrainingAreasRequest)(nil),                // 5: education.ListTrainingAreasRequest
+	(*TrainingAreaItem)(nil),                        // 6: education.TrainingAreaItem
+	(*ListTrainingAreasResponse)(nil),               // 7: education.ListTrainingAreasResponse
+	(*ListCoursesWithActivitiesRequest)(nil),        // 8: education.ListCoursesWithActivitiesRequest
+	(*ActivitySummaryItem)(nil),                     // 9: education.ActivitySummaryItem
+	(*CourseSummaryItem)(nil),                       // 10: education.CourseSummaryItem
+	(*ListCoursesWithActivitiesResponse)(nil),       // 11: education.ListCoursesWithActivitiesResponse
+	(*ListGrantedSkillsDetailedRequest)(nil),        // 12: education.ListGrantedSkillsDetailedRequest
+	(*GrantedSkillDetailedItem)(nil),                // 13: education.GrantedSkillDetailedItem
+	(*ListGrantedSkillsDetailedResponse)(nil),       // 14: education.ListGrantedSkillsDetailedResponse
+	(*GetGeneralAttendanceObservationRequest)(nil),  // 15: education.GetGeneralAttendanceObservationRequest
+	(*GetGeneralAttendanceObservationResponse)(nil), // 16: education.GetGeneralAttendanceObservationResponse
 }
 var file_education_proto_depIdxs = []int32{
 	0,  // 0: education.GetGrantedSkillsResponse.skills:type_name -> education.GrantedSkillItem
@@ -846,13 +950,15 @@ var file_education_proto_depIdxs = []int32{
 	5,  // 7: education.EducationService.ListTrainingAreas:input_type -> education.ListTrainingAreasRequest
 	8,  // 8: education.EducationService.ListCoursesWithActivities:input_type -> education.ListCoursesWithActivitiesRequest
 	12, // 9: education.EducationService.ListGrantedSkillsDetailed:input_type -> education.ListGrantedSkillsDetailedRequest
-	2,  // 10: education.EducationService.GetGrantedSkills:output_type -> education.GetGrantedSkillsResponse
-	4,  // 11: education.EducationService.GetParticipantSkills:output_type -> education.GetParticipantSkillsResponse
-	7,  // 12: education.EducationService.ListTrainingAreas:output_type -> education.ListTrainingAreasResponse
-	11, // 13: education.EducationService.ListCoursesWithActivities:output_type -> education.ListCoursesWithActivitiesResponse
-	14, // 14: education.EducationService.ListGrantedSkillsDetailed:output_type -> education.ListGrantedSkillsDetailedResponse
-	10, // [10:15] is the sub-list for method output_type
-	5,  // [5:10] is the sub-list for method input_type
+	15, // 10: education.EducationService.GetGeneralAttendanceObservation:input_type -> education.GetGeneralAttendanceObservationRequest
+	2,  // 11: education.EducationService.GetGrantedSkills:output_type -> education.GetGrantedSkillsResponse
+	4,  // 12: education.EducationService.GetParticipantSkills:output_type -> education.GetParticipantSkillsResponse
+	7,  // 13: education.EducationService.ListTrainingAreas:output_type -> education.ListTrainingAreasResponse
+	11, // 14: education.EducationService.ListCoursesWithActivities:output_type -> education.ListCoursesWithActivitiesResponse
+	14, // 15: education.EducationService.ListGrantedSkillsDetailed:output_type -> education.ListGrantedSkillsDetailedResponse
+	16, // 16: education.EducationService.GetGeneralAttendanceObservation:output_type -> education.GetGeneralAttendanceObservationResponse
+	11, // [11:17] is the sub-list for method output_type
+	5,  // [5:11] is the sub-list for method input_type
 	5,  // [5:5] is the sub-list for extension type_name
 	5,  // [5:5] is the sub-list for extension extendee
 	0,  // [0:5] is the sub-list for field type_name
@@ -869,7 +975,7 @@ func file_education_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_education_proto_rawDesc), len(file_education_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

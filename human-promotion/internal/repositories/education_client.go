@@ -23,6 +23,11 @@ type SkillDirectory interface {
 	HabilidadesDe(ctx context.Context, participanteID string) ([]string, error)
 }
 
+// AttendanceObservationReader fetches confidential daily attendance observations via gRPC.
+type AttendanceObservationReader interface {
+	GetObservacionAsistencia(ctx context.Context, asistenciaID string) (string, bool, error)
+}
+
 type tokenContextKey struct{}
 
 // ContextWithToken guarda el JWT del usuario que hizo el pedido, para
@@ -75,6 +80,36 @@ func NewEducationClient(target string, idTokenFn ...func(ctx context.Context) (s
 		conn:   conn,
 		client: educationpb.NewEducationServiceClient(conn),
 	}
+}
+
+// NewEducationObservationReader returns a gRPC client for reading confidential
+// attendance observations (supports both host:port and https:// Cloud Run URLs).
+func NewEducationObservationReader(target string) AttendanceObservationReader {
+	target = strings.TrimRight(strings.TrimSpace(target), "/")
+	if target == "" {
+		return nil
+	}
+	grpcCfg := transport.GRPCClientConfigFromEnv(target, "education", "human-promotion")
+	conn, err := transport.NewGRPCClientConn(context.Background(), grpcCfg)
+	if err != nil {
+		return nil
+	}
+	return &grpcEducationClient{
+		conn:   conn,
+		client: educationpb.NewEducationServiceClient(conn),
+	}
+}
+
+func (c *grpcEducationClient) GetObservacionAsistencia(ctx context.Context, asistenciaID string) (string, bool, error) {
+	callCtx, cancel := context.WithTimeout(ctx, educationCallTimeout)
+	defer cancel()
+	resp, err := c.client.GetGeneralAttendanceObservation(callCtx, &educationpb.GetGeneralAttendanceObservationRequest{
+		AsistenciaId: asistenciaID,
+	})
+	if err != nil {
+		return "", false, fmt.Errorf("education-service (gRPC) no respondió observación: %w", err)
+	}
+	return resp.GetObservacion(), resp.GetFound(), nil
 }
 
 func (c *grpcEducationClient) HabilidadesDe(ctx context.Context, participanteID string) ([]string, error) {

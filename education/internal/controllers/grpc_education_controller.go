@@ -7,6 +7,7 @@ import (
 
 	"buenvivir/education/api/proto/educationpb"
 	"buenvivir/education/internal/models"
+	"buenvivir/education/internal/repositories"
 	"buenvivir/education/internal/services"
 
 	"google.golang.org/grpc/codes"
@@ -21,6 +22,38 @@ type GrpcEducationController struct {
 	courseService       services.CourseService
 	trainingAreaService services.TrainingAreaService
 	activityService     services.ActivityService
+	generalAttendance   repositories.GeneralAttendanceRepository
+}
+
+// WithGeneralAttendanceRepository attaches GeneralAttendanceRepository for confidential observation lookup.
+func (c *GrpcEducationController) WithGeneralAttendanceRepository(repo repositories.GeneralAttendanceRepository) *GrpcEducationController {
+	c.generalAttendance = repo
+	return c
+}
+
+// GetGeneralAttendanceObservation returns the decrypted observation for a daily attendance record.
+func (c *GrpcEducationController) GetGeneralAttendanceObservation(
+	ctx context.Context,
+	req *educationpb.GetGeneralAttendanceObservationRequest,
+) (*educationpb.GetGeneralAttendanceObservationResponse, error) {
+	if c.generalAttendance == nil {
+		return nil, status.Error(codes.Unavailable, "general attendance repository not configured")
+	}
+	asistenciaID := strings.TrimSpace(req.GetAsistenciaId())
+	if asistenciaID == "" {
+		return nil, status.Error(codes.InvalidArgument, "asistencia_id is required")
+	}
+	rec, err := c.generalAttendance.GetByID(ctx, asistenciaID)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	if rec == nil || strings.TrimSpace(rec.Observacion) == "" {
+		return &educationpb.GetGeneralAttendanceObservationResponse{Found: false}, nil
+	}
+	return &educationpb.GetGeneralAttendanceObservationResponse{
+		Observacion: rec.Observacion,
+		Found:       true,
+	}, nil
 }
 
 func NewGrpcEducationController(skillService services.SkillService) *GrpcEducationController {

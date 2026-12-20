@@ -127,7 +127,7 @@ func TestSubmission_PublicaAsistenciaHabilidadYCursoCompletado(t *testing.T) {
 	assert.NotContains(t, evs[events.AsistenciaRegistrada][0].Data, "texto privado", "el texto de la entrega no viaja")
 	asis := decode[events.AsistenciaRegistradaPayload](t, evs[events.AsistenciaRegistrada][0])
 	assert.Equal(t, events.AsistenciaRegistradaPayload{
-		AsistenciaID: a1.ID + "_p1", ActividadID: a1.ID, CursoID: "curso-1", ParticipanteID: "p1", Fecha: a1.Fecha, Presente: true,
+		AsistenciaID: a1.ID + "_p1", ActividadID: a1.ID, CursoID: "curso-1", ParticipanteID: "p1", Fecha: a1.Fecha, Presente: true, ActividadTitulo: "A1",
 	}, asis)
 	hab := decode[events.HabilidadOtorgadaPayload](t, evs[events.HabilidadOtorgada][0])
 	assert.Equal(t, "compost", hab.HabilidadID)

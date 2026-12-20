@@ -52,6 +52,7 @@ const (
 	CursoCreado                  = "educacion.curso.creado"
 	CursoActualizado             = "educacion.curso.actualizado"
 	CursoEliminado               = "educacion.curso.eliminado"
+	CursoReabierto               = "educacion.curso.reabierto"
 	InscripcionCreada            = "educacion.inscripcion.creada"
 	AsistenciaRegistrada         = "educacion.asistencia.registrada"
 	CursoCompletadoParticipante  = "educacion.curso.completado_por_participante"
@@ -200,6 +201,11 @@ type CursoEliminadoPayload struct {
 	CursoID string `json:"curso_id"`
 }
 
+// CursoReabiertoPayload is emitted when a finalized course returns to in-progress.
+type CursoReabiertoPayload struct {
+	CursoID string `json:"curso_id"`
+}
+
 // InscripcionCreadaPayload: lo consumen Notificaciones (email de
 // confirmación, HU-26/HU-60) y Promoción Humana (línea de tiempo).
 type InscripcionCreadaPayload struct {
@@ -234,12 +240,14 @@ type EntregaComentadaPayload struct {
 // AsistenciaRegistradaPayload: asistencia a una actividad, generada al
 // entregarla (HU-19/HU-20).
 type AsistenciaRegistradaPayload struct {
-	AsistenciaID   string    `json:"asistencia_id"`
-	ActividadID    string    `json:"actividad_id"`
-	CursoID        string    `json:"curso_id"`
-	ParticipanteID string    `json:"participante_id"`
-	Fecha          time.Time `json:"fecha"`
-	Presente       bool      `json:"presente"`
+	AsistenciaID    string    `json:"asistencia_id"`
+	ActividadID     string    `json:"actividad_id"`
+	CursoID         string    `json:"curso_id"`
+	ParticipanteID  string    `json:"participante_id"`
+	Fecha           time.Time `json:"fecha"`
+	Presente        bool      `json:"presente"`
+	ActividadTitulo string    `json:"actividad_titulo,omitempty"`
+	CursoTitulo     string    `json:"curso_titulo,omitempty"`
 }
 
 // CursoCompletadoPayload: el participante completó un curso finalizado.
@@ -265,12 +273,13 @@ type HabilidadOtorgadaPayload struct {
 }
 
 // AsistenciaGeneralPayload: asistencia diaria al centro (HU-19bis). La
-// observación es texto libre y NO viaja.
+// observación es texto libre y NO viaja (ADR-0007).
 type AsistenciaGeneralPayload struct {
-	AsistenciaID   string `json:"asistencia_id"`
-	ParticipanteID string `json:"participante_id"`
-	Fecha          string `json:"fecha"` // AAAA-MM-DD
-	Presente       bool   `json:"presente"`
+	AsistenciaID     string `json:"asistencia_id"`
+	ParticipanteID   string `json:"participante_id"`
+	Fecha            string `json:"fecha"` // AAAA-MM-DD
+	Presente         bool   `json:"presente"`
+	TieneObservacion bool   `json:"tiene_observacion,omitempty"`
 }
 
 // Tipos de contenido docente.

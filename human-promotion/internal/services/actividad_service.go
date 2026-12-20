@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sort"
 	"time"
 
@@ -19,20 +20,30 @@ var meses = [...]string{
 // partir de la colección linea_tiempo, que llenan los eventos de
 // Educación (docs/eventos/README.md, punto 8).
 type ActividadService interface {
-	// DeParticipante devuelve la actividad en orden cronológico. La
-	// asistencia al centro queda en una entrada por mes.
+	// DeParticipante devuelve la actividad visible en orden cronológico.
+	// Nunca incluye entradas confidenciales.
 	DeParticipante(ctx context.Context, participanteID string) ([]models.EntradaActividad, error)
-	// DeFicha es lo mismo a partir del id de la ficha (vista profesional).
+	// DeFicha es la vista profesional: incluye entradas confidenciales con el
+	// nombre de su responsable.
 	DeFicha(ctx context.Context, fichaID string) ([]models.EntradaActividad, error)
 }
 
 type actividadService struct {
 	linea  repositories.LineaTiempoRepository
 	fichas repositories.FichaRepository
+	auth   repositories.AuthDirectory
 }
 
 func NewActividadService(linea repositories.LineaTiempoRepository, fichas repositories.FichaRepository) ActividadService {
 	return &actividadService{linea: linea, fichas: fichas}
+}
+
+// SetActividadAuthDirectory attaches AuthDirectory so professional timeline views
+// resolve responsable_nombre on confidential attendance observations.
+func SetActividadAuthDirectory(svc ActividadService, auth repositories.AuthDirectory) {
+	if s, ok := svc.(*actividadService); ok {
+		s.auth = auth
+	}
 }
 
 func (s *actividadService) DeFicha(ctx context.Context, fichaID string) ([]models.EntradaActividad, error) {
@@ -43,7 +54,13 @@ func (s *actividadService) DeFicha(ctx context.Context, fichaID string) ([]model
 	if err != nil {
 		return nil, err
 	}
-	return s.DeParticipante(ctx, ficha.ParticipanteID)
+	entradas, err := s.linea.ListByParticipante(ctx, ficha.ParticipanteID)
+	if err != nil {
+		return nil, err
+	}
+	out := agruparActividadConOpciones(entradas, true)
+	s.fillResponsableNombres(ctx, out)
+	return out, nil
 }
 
 func (s *actividadService) DeParticipante(ctx context.Context, participanteID string) ([]models.EntradaActividad, error) {
@@ -51,23 +68,61 @@ func (s *actividadService) DeParticipante(ctx context.Context, participanteID st
 	if err != nil {
 		return nil, err
 	}
-	return agruparActividad(entradas), nil
+	return agruparActividadConOpciones(entradas, false), nil
 }
 
-// agruparActividad deja una entrada por inscripción o curso completado y
-// junta las asistencias del mismo mes en una sola, fechada el primer día
-// que asistió. Las entradas con fecha mal formada se descartan.
+func (s *actividadService) fillResponsableNombres(ctx context.Context, out []models.EntradaActividad) {
+	if s.auth == nil || len(out) == 0 {
+		return
+	}
+	seen := make(map[string]bool)
+	ids := make([]string, 0)
+	for _, e := range out {
+		if e.ResponsableID != "" && !seen[e.ResponsableID] {
+			seen[e.ResponsableID] = true
+			ids = append(ids, e.ResponsableID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	nombres, err := s.auth.GetNombresUsuarios(ctx, ids)
+	if err != nil {
+		slog.Warn("no se pudieron resolver los responsables de observaciones de asistencia", slog.String("error", err.Error()))
+		return
+	}
+	for i := range out {
+		if out[i].ResponsableID != "" {
+			out[i].ResponsableNombre = nombres[out[i].ResponsableID]
+		}
+	}
+}
+
 func agruparActividad(entradas []repositories.EntradaLineaTiempo) []models.EntradaActividad {
+	return agruparActividadConOpciones(entradas, false)
+}
+
+func agruparActividadConOpciones(entradas []repositories.EntradaLineaTiempo, incluirConfidenciales bool) []models.EntradaActividad {
 	out := []models.EntradaActividad{}
 	asistenciaPorMes := map[string]int{} // "AAAA-MM" -> índice en out
 	for _, e := range entradas {
+		if e.Confidencial && !incluirConfidenciales {
+			continue
+		}
 		fecha, err := time.Parse(models.FechaLayout, e.Fecha)
 		if err != nil {
 			continue
 		}
 		if e.Tipo != repositories.LineaTiempoAsistenciaGeneral {
 			out = append(out, models.EntradaActividad{
-				ID: e.ID, Tipo: e.Tipo, Fecha: e.Fecha, Descripcion: e.Descripcion, CursoID: e.CursoID,
+				ID:            e.ID,
+				Tipo:          e.Tipo,
+				Fecha:         e.Fecha,
+				Descripcion:   e.Descripcion,
+				CursoID:       e.CursoID,
+				CursoTitulo:   e.CursoTitulo,
+				Confidencial:  e.Confidencial,
+				ResponsableID: e.ResponsableID,
 			})
 			continue
 		}
