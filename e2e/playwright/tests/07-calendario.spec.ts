@@ -51,8 +51,8 @@ const evento = (page: Page, titulo: string) =>
 
 async function avisos(page: Page, titulo: string) {
   await page.goto("/dashboard/notificaciones");
-  await expect(page.locator(".notification-title").first()).toBeVisible();
-  return page.locator(".notification-title").getByText(titulo, { exact: true });
+  await expect(page.locator(".notification-title-btn").first()).toBeVisible();
+  return page.locator(".notification-title-btn").getByText(titulo, { exact: true });
 }
 
 async function invitar(page: Page, buscar: string, nombre: string): Promise<void> {
@@ -202,7 +202,7 @@ test.describe("Calendario: de la invitación a la cancelación", () => {
   test("HU-65: la empresa desactiva los avisos del calendario en su configuración", async ({ comoRol }) => {
     const page = await comoRol("empresa");
     await page.goto("/dashboard/notificaciones");
-    await page.getByRole("button", { name: "Configuración de preferencias" }).click();
+    await page.getByRole("tab", { name: "Configuración de preferencias" }).click();
     await expect(page.locator(".pref-category-title", { hasText: "Calendario" })).toBeVisible();
     const tarjeta = page.locator(".preference-card", { hasText: "Calendario" });
     for (const interruptor of await tarjeta.getByRole("switch").all()) {
@@ -212,7 +212,7 @@ test.describe("Calendario: de la invitación a la cancelación", () => {
     await page.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page.getByText("Configuración de notificaciones guardada con éxito.")).toBeVisible();
     await page.reload();
-    await page.getByRole("button", { name: "Configuración de preferencias" }).click();
+    await page.getByRole("tab", { name: "Configuración de preferencias" }).click();
     await expect(tarjeta.getByText("Ninguna", { exact: true })).toBeVisible();
   });
 
