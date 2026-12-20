@@ -139,6 +139,7 @@ describe("AsistenciaComponent", () => {
     educationServiceSpy.listEnrollments.and.callFake((id: string) =>
       id === "c1" ? enrA$ : enrB$,
     );
+    educationServiceSpy.listAttendance.and.returnValue(of([]));
     fixture.detectChanges();
 
     component.selectCourse("c1", false);

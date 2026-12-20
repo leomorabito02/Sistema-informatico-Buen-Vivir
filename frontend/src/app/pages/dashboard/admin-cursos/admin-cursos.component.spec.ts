@@ -123,9 +123,9 @@ describe("AdminCursosComponent", () => {
   describe("Courses", () => {
     it("should filter the course table by title ignoring case and accents", () => {
       component.courses = [
-        { id: "1", title: "Huerta orgánica" },
-        { id: "2", title: "Informática básica" },
-        { id: "3", title: "Panadería" },
+        { id: "1", title: "Huerta orgánica", publicado: true },
+        { id: "2", title: "Informática básica", publicado: true },
+        { id: "3", title: "Panadería", publicado: true },
       ] as any;
 
       component.busquedaCursos = "";

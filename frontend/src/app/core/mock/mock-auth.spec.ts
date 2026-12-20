@@ -21,7 +21,7 @@ describe("Mock Auth safeguards", () => {
     expect(isMockAuthEnabled("buenvivir.org", true, true)).toBeFalse();
     expect(isMockAuthEnabled("localhost", false, true)).toBeFalse();
     expect(isMockAuthEnabled("localhost", true, false)).toBeFalse();
-    expect(isMockAuthEnabled(undefined, true, true)).toBeFalse();
+    expect(isMockAuthEnabled("", true, true)).toBeFalse();
   });
 
   it("passes HTTP requests through when mock auth is disabled", () => {

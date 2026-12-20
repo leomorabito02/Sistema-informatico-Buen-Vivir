@@ -150,6 +150,7 @@ describe("AsistenciaCursosComponent", () => {
     education.listCourseEnrollments.and.callFake((id: string) =>
       id === "c1" ? enrollmentsA$ : enrollmentsB$,
     );
+    education.listActivityAttendance.and.returnValue(of([]));
 
     component.selectCourse("c1", false);
     component.selectCourse("c3", false);
@@ -189,7 +190,12 @@ describe("AsistenciaCursosComponent", () => {
   });
 
   it("builds the attendance matrix of the selected course", () => {
-    create();
+    create({
+      courses: [
+        { id: "c1", title: "Huerta", estadoCurso: "en_curso" },
+        { id: "c3", title: "Panadería", estadoCurso: "en_curso" },
+      ] as Course[],
+    });
     component.selectedCourseId = "c1";
     component.onCourseChange();
     fixture.detectChanges();
@@ -204,7 +210,12 @@ describe("AsistenciaCursosComponent", () => {
   });
 
   it("handles a course without activities", () => {
-    create();
+    create({
+      courses: [
+        { id: "c1", title: "Huerta", estadoCurso: "en_curso" },
+        { id: "c3", title: "Panadería", estadoCurso: "en_curso" },
+      ] as Course[],
+    });
     education.listCourseActivities.and.returnValue(of([]));
     component.selectedCourseId = "c1";
     component.onCourseChange();
@@ -226,7 +237,12 @@ describe("AsistenciaCursosComponent", () => {
   });
 
   it("clears the matrix when the course is deselected", () => {
-    create();
+    create({
+      courses: [
+        { id: "c1", title: "Huerta", estadoCurso: "en_curso" },
+        { id: "c3", title: "Panadería", estadoCurso: "en_curso" },
+      ] as Course[],
+    });
     component.selectedCourseId = null;
     component.onCourseChange();
     expect(component.rows).toEqual([]);
