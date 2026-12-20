@@ -15,6 +15,7 @@ import (
 
 type mockRepo struct {
 	resumes map[string]*models.Resume
+	txErr   error
 }
 
 func (m *mockRepo) FindByUserID(ctx context.Context, userID string) (*models.Resume, error) {
@@ -40,6 +41,9 @@ func (m *mockRepo) Delete(ctx context.Context, userID string) error {
 }
 
 func (m *mockRepo) Transaction(ctx context.Context, fn func(txRepo repositories.ResumeRepository) error) error {
+	if m.txErr != nil {
+		return m.txErr
+	}
 	return fn(m)
 }
 
@@ -289,5 +293,144 @@ func TestResumeService_PublicoNoCreaCV(t *testing.T) {
 	r, err := service.GetPublicResume(ctx, "usr-9")
 	if err != nil || r.PublicURL != "/cv-public/usr-9" {
 		t.Fatalf("CV existente: %+v, %v", r, err)
+	}
+}
+
+func TestResumeService_UploadPicture_RollbackOnDBErrorAndReplacesAfterSuccess(t *testing.T) {
+	// Arrange
+	ctx := context.Background()
+	oldKey := "pictures/usr-10/old.png"
+	storage := &mockStorage{files: map[string][]byte{oldKey: []byte("old")}}
+	repo := &mockRepo{
+		resumes: map[string]*models.Resume{
+			"usr-10": {
+				ID:     "rsm-10",
+				UserID: "usr-10",
+				Data: models.ResumeData{
+					Basics: models.Basics{Picture: "/api/v1/rxresume/public/media?path=" + oldKey},
+				},
+			},
+		},
+		txErr: errors.New("db down"),
+	}
+	service := NewResumeService(repo, storage, nil)
+
+	// Act (DB failure)
+	_, err := service.UploadPicture(ctx, "usr-10", "new.png", bytes.NewReader([]byte("new")))
+
+	// Assert: old kept, new rolled back
+	if err == nil {
+		t.Fatal("expected error when DB transaction fails")
+	}
+	if _, ok := storage.files[oldKey]; !ok {
+		t.Errorf("old picture must be preserved when DB fails")
+	}
+	if len(storage.files) != 1 {
+		t.Errorf("new picture must be rolled back on DB failure, got %d files", len(storage.files))
+	}
+
+	// Act (DB success)
+	repo.txErr = nil
+	res, err := service.UploadPicture(ctx, "usr-10", "new.png", bytes.NewReader([]byte("new")))
+
+	// Assert: old deleted, new present
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, ok := storage.files[oldKey]; ok {
+		t.Errorf("old picture must be deleted after DB update succeeds")
+	}
+	if len(storage.files) != 1 || res.Data.Basics.Picture == "" {
+		t.Errorf("expected only the new picture in storage, got %d files", len(storage.files))
+	}
+}
+
+func TestResumeService_UpdateResume_DeletesRemovedPictureAndProtectsOtherUsers(t *testing.T) {
+	// Arrange
+	ctx := context.Background()
+	ownKey := "pictures/usr-11/own.png"
+	otherKey := "pictures/usr-other/secret.png"
+	storage := &mockStorage{files: map[string][]byte{
+		ownKey:   []byte("own"),
+		otherKey: []byte("other"),
+	}}
+	repo := &mockRepo{
+		resumes: map[string]*models.Resume{
+			"usr-11": {
+				ID:     "rsm-11",
+				UserID: "usr-11",
+				Data: models.ResumeData{
+					Basics: models.Basics{Picture: "/api/v1/rxresume/public/media?path=" + ownKey},
+				},
+			},
+		},
+	}
+	service := NewResumeService(repo, storage, nil)
+
+	// Act: remove picture
+	_, err := service.UpdateResume(ctx, "usr-11", &models.ResumeData{Basics: models.Basics{Picture: ""}})
+
+	// Assert: own picture removed
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, ok := storage.files[ownKey]; ok {
+		t.Errorf("expected removed picture %s to be deleted", ownKey)
+	}
+
+	// Act: attempt cross-user delete by setting another user's path and clearing it
+	repo.resumes["usr-11"].Data.Basics.Picture = "/api/v1/rxresume/public/media?path=" + otherKey
+	_, err = service.UpdateResume(ctx, "usr-11", &models.ResumeData{Basics: models.Basics{Picture: ""}})
+
+	// Assert: other user's file untouched
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, ok := storage.files[otherKey]; !ok {
+		t.Errorf("other user picture %s must never be deleted", otherKey)
+	}
+}
+
+func TestResumeService_ParseAndUploadPDF_RollbackAndReplace(t *testing.T) {
+	// Arrange
+	ctx := context.Background()
+	oldKey := "resumes/usr-12/100_old.pdf"
+	storage := &mockStorage{files: map[string][]byte{oldKey: []byte("%PDF-old")}}
+	repo := &mockRepo{
+		resumes: map[string]*models.Resume{
+			"usr-12": {
+				ID:     "rsm-12",
+				UserID: "usr-12",
+				PDFURL: "https://storage.googleapis.com/bucket/" + oldKey,
+			},
+		},
+		txErr: errors.New("db failure"),
+	}
+	service := NewResumeService(repo, storage, nil)
+
+	// Act (DB failure)
+	_, err := service.ParseAndUploadPDF(ctx, "usr-12", "new.pdf", bytes.NewReader([]byte("%PDF-new")))
+
+	// Assert: rollback new PDF, keep old
+	if err == nil {
+		t.Fatal("expected error when DB fails")
+	}
+	if len(storage.files) != 1 || string(storage.files[oldKey]) != "%PDF-old" {
+		t.Errorf("expected only old PDF to remain after rollback")
+	}
+
+	// Act (DB success)
+	repo.txErr = nil
+	_, err = service.ParseAndUploadPDF(ctx, "usr-12", "new.pdf", bytes.NewReader([]byte("%PDF-new")))
+
+	// Assert: old PDF removed, new PDF kept
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, ok := storage.files[oldKey]; ok {
+		t.Errorf("expected old uploaded PDF %s to be deleted", oldKey)
+	}
+	if len(storage.files) != 1 {
+		t.Errorf("expected only new PDF in storage, got %d files", len(storage.files))
 	}
 }

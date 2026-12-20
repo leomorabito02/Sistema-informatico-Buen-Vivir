@@ -55,8 +55,6 @@ func TestCrearHito_Validaciones(t *testing.T) {
 		"fecha mal escrita":       {fichaID, models.HitoInput{Fecha: "10/09/2026", Descripcion: "x"}, "AAAA-MM-DD"},
 		"fecha fuera de rango":    {fichaID, models.HitoInput{Fecha: "1850-01-01", Descripcion: "x"}, "AAAA-MM-DD"},
 		"descripción larga":       {fichaID, models.HitoInput{Fecha: "2026-09-10", Descripcion: strings.Repeat("a", maxDescripcionHito+1)}, "hasta"},
-		"responsable inexistente": {fichaID, models.HitoInput{Fecha: "2026-09-10", Descripcion: "x", ResponsableID: "u9"}, "no existe"},
-		"responsable inválido":    {fichaID, models.HitoInput{Fecha: "2026-09-10", Descripcion: "x", ResponsableID: "u/9"}, "inválido"},
 	}
 	for nombre, c := range casos {
 		_, err := svc.Create(ctx, "u1", c.ficha, c.input)
@@ -70,23 +68,31 @@ func TestCrearHito_Validaciones(t *testing.T) {
 	}
 }
 
-func TestCrearHito_OtroResponsableVisible(t *testing.T) {
+func TestCrearHito_IgnoraResponsableDelBodyYUsaActor(t *testing.T) {
+	// Arrange
 	svc, _, fichaID := nuevoHitoService(t, equipo)
+
+	// Act
 	hito, err := svc.Create(context.Background(), "u1", fichaID, models.HitoInput{
 		Fecha: "2026-09-10", Descripcion: "x", ResponsableID: "u2", VisibleParticipante: ptr(true),
 	})
-	if err != nil || hito.ResponsableID != "u2" || !hito.VisibleParticipante {
-		t.Fatalf("esperaba responsable u2 y visible: %+v, %v", hito, err)
+
+	// Assert
+	if err != nil || hito.ResponsableID != "u1" || !hito.VisibleParticipante {
+		t.Fatalf("esperaba responsable u1 (actor) y visible: %+v, %v", hito, err)
 	}
 }
 
 func TestEditarHito(t *testing.T) {
+	// Arrange
 	svc, repo, fichaID := nuevoHitoService(t, equipo)
 	ctx := context.Background()
 	creado, _ := svc.Create(ctx, "u1", fichaID, models.HitoInput{Fecha: "2026-09-10", Descripcion: "x", VisibleParticipante: ptr(true)})
 
-	// Sin responsable ni visibilidad en el body: se conservan.
-	editado, err := svc.Update(ctx, fichaID, creado.ID, models.HitoInput{Fecha: "2026-09-11", Descripcion: "y"})
+	// Act: edits as u1 without visibility -> preserves visibility and assigns u1.
+	editado, err := svc.Update(ctx, "u1", fichaID, creado.ID, models.HitoInput{Fecha: "2026-09-11", Descripcion: "y"})
+
+	// Assert
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,9 +103,12 @@ func TestEditarHito(t *testing.T) {
 		t.Errorf("la edición se guarda cifrada: %q", repo.docs[creado.ID].Descripcion)
 	}
 
-	editado, err = svc.Update(ctx, fichaID, creado.ID, models.HitoInput{Fecha: "2026-09-11", Descripcion: "y", ResponsableID: "u2", VisibleParticipante: ptr(false)})
+	// Act: edits as u2 passing a different responsable_id in body -> records u2 (actor) and updates visibility.
+	editado, err = svc.Update(ctx, "u2", fichaID, creado.ID, models.HitoInput{Fecha: "2026-09-11", Descripcion: "y", ResponsableID: "u9", VisibleParticipante: ptr(false)})
+
+	// Assert
 	if err != nil || editado.ResponsableID != "u2" || editado.VisibleParticipante {
-		t.Errorf("cambio de responsable y visibilidad: %+v, %v", editado, err)
+		t.Errorf("edición debe asignar actor u2 y actualizar visibilidad: %+v, %v", editado, err)
 	}
 }
 
@@ -109,29 +118,32 @@ func TestEditarHito_SoloDesdeSuFicha(t *testing.T) {
 	creado, _ := svc.Create(ctx, "u1", fichaID, models.HitoInput{Fecha: "2026-09-10", Descripcion: "x"})
 
 	input := models.HitoInput{Fecha: "2026-09-10", Descripcion: "y"}
-	if _, err := svc.Update(ctx, "otra-ficha", creado.ID, input); !errors.Is(err, repositories.ErrNotFound) {
+	if _, err := svc.Update(ctx, "u1", "otra-ficha", creado.ID, input); !errors.Is(err, repositories.ErrNotFound) {
 		t.Errorf("hito de otra ficha: esperaba ErrNotFound, obtuve %v", err)
 	}
-	if _, err := svc.Update(ctx, fichaID, "../h1", input); !errors.Is(err, repositories.ErrNotFound) {
+	if _, err := svc.Update(ctx, "u1", fichaID, "../h1", input); !errors.Is(err, repositories.ErrNotFound) {
 		t.Errorf("id inválido: esperaba ErrNotFound, obtuve %v", err)
 	}
-	if _, err := svc.Update(ctx, fichaID, creado.ID, models.HitoInput{Fecha: "2026-09-10"}); !IsValidationError(err) {
+	if _, err := svc.Update(ctx, "u1", fichaID, creado.ID, models.HitoInput{Fecha: "2026-09-10"}); !IsValidationError(err) {
 		t.Errorf("sin descripción: esperaba error de validación, obtuve %v", err)
 	}
-	if _, err := svc.Update(ctx, fichaID, creado.ID, models.HitoInput{Fecha: "2026-09-10", Descripcion: "y", ResponsableID: "u9"}); !IsValidationError(err) {
-		t.Errorf("responsable inexistente: esperaba error de validación, obtuve %v", err)
+	if _, err := svc.Update(ctx, "u/9", fichaID, creado.ID, input); !IsValidationError(err) {
+		t.Errorf("actor inválido: esperaba error de validación, obtuve %v", err)
 	}
 }
 
 func TestListarHitos_OrdenYNombres(t *testing.T) {
 	svc, _, fichaID := nuevoHitoService(t, equipo)
 	ctx := context.Background()
-	for _, h := range []models.HitoInput{
-		{Fecha: "2026-09-20", Descripcion: "tercero", ResponsableID: "u2"},
-		{Fecha: "2026-09-01", Descripcion: "primero"},
-		{Fecha: "2026-09-10", Descripcion: "segundo"},
+	for _, h := range []struct {
+		actor string
+		input models.HitoInput
+	}{
+		{"u2", models.HitoInput{Fecha: "2026-09-20", Descripcion: "tercero"}},
+		{"u1", models.HitoInput{Fecha: "2026-09-01", Descripcion: "primero"}},
+		{"u1", models.HitoInput{Fecha: "2026-09-10", Descripcion: "segundo"}},
 	} {
-		if _, err := svc.Create(ctx, "u1", fichaID, h); err != nil {
+		if _, err := svc.Create(ctx, h.actor, fichaID, h.input); err != nil {
 			t.Fatal(err)
 		}
 	}

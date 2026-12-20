@@ -79,6 +79,7 @@ func (r *materialRepository) Update(ctx context.Context, id string, input models
 	}
 
 	locale := r.client.Locale()
+	oldAssetID := cmaLinkID(current, locale, "file")
 	fields := map[string]any{
 		"title": wrapLocale(locale, input.Title),
 		"type":  wrapLocale(locale, input.Type),
@@ -99,12 +100,26 @@ func (r *materialRepository) Update(ctx context.Context, id string, input models
 		return nil, err
 	}
 
+	if oldAssetID != "" && oldAssetID != input.FileAssetID {
+		_ = r.client.DeleteAssetCascade(ctx, oldAssetID)
+	}
+
 	material := materialFromInput(id, input)
 	return &material, nil
 }
 
 func (r *materialRepository) Delete(ctx context.Context, id string) error {
-	return r.client.DeleteEntryCascade(ctx, id)
+	oldAssetID := ""
+	if current, err := r.client.GetManagementEntry(ctx, id); err == nil {
+		oldAssetID = cmaLinkID(current, r.client.Locale(), "file")
+	}
+	if err := r.client.DeleteEntryCascade(ctx, id); err != nil {
+		return err
+	}
+	if oldAssetID != "" {
+		_ = r.client.DeleteAssetCascade(ctx, oldAssetID)
+	}
+	return nil
 }
 
 func (r *materialRepository) UploadAndCreate(ctx context.Context, title, materialType, fileName, contentType string, data []byte) (*models.Material, error) {
@@ -124,9 +139,12 @@ func (r *materialRepository) UploadAndCreate(ctx context.Context, title, materia
 
 	created, err := r.client.CreateEntry(ctx, materialContentType, fields)
 	if err != nil {
+		_ = r.client.DeleteAssetCascade(ctx, assetID)
 		return nil, err
 	}
 	if _, err := r.client.PublishEntry(ctx, created.Sys.ID, created.Sys.Version); err != nil {
+		_ = r.client.DeleteEntryCascade(ctx, created.Sys.ID)
+		_ = r.client.DeleteAssetCascade(ctx, assetID)
 		return nil, err
 	}
 
@@ -137,6 +155,14 @@ func (r *materialRepository) UploadAndCreate(ctx context.Context, title, materia
 		File:  &models.AssetRef{ID: assetID},
 	}
 	return &m, nil
+}
+
+func cmaLinkID(entry *models.ContentfulEntry, locale, field string) string {
+	if entry == nil || entry.Fields == nil {
+		return ""
+	}
+	id, _ := rawLink(flattenCMAFields(entry.Fields, locale), field)
+	return id
 }
 
 func materialFromCDAEntry(entry models.ContentfulEntry, idx *models.IncludesIndex) models.Material {

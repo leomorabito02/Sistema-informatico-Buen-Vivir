@@ -98,6 +98,7 @@ func main() {
 	services.SetActividadAuthDirectory(actividadService, authDirectory)
 	participanteService := services.NewParticipanteService(authDirectory, fichaRepo, hitoRepo, fieldCipher, actividadService)
 	pdfService := services.NewPDFService(fichaService, hitoService, actividadService)
+	services.SetPDFServiceFotos(pdfService, fotoService)
 
 	r := chi.NewRouter()
 	r.Use(observability.HTTPMiddleware(metrics, chiRoutePattern))

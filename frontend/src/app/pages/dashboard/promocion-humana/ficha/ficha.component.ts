@@ -8,7 +8,6 @@ import { CheckboxModule } from "primeng/checkbox";
 import { DatePickerModule } from "primeng/datepicker";
 import { DialogModule } from "primeng/dialog";
 import { MessageModule } from "primeng/message";
-import { SelectModule } from "primeng/select";
 import { TagModule } from "primeng/tag";
 import { TextareaModule } from "primeng/textarea";
 import { ToastModule } from "primeng/toast";
@@ -20,9 +19,7 @@ import {
   HumanPromotionError,
   HumanPromotionService,
 } from "../../../../services/human-promotion.service";
-import { AuthService } from "../../../../services/auth.service";
 import { EducationService } from "../../../../services/education.service";
-import { UsersService } from "../../../../services/users.service";
 import {
   EntradaActividad,
   FichaDetalle,
@@ -50,15 +47,9 @@ import {
   nombresDeCursos,
 } from "../../../../shared/utils/linea-tiempo";
 
-interface Opcion {
-  label: string;
-  value: string;
-}
-
 interface HitoForm {
   fecha: Date | null;
   descripcion: string;
-  responsableId: string;
   visibleParticipante: boolean;
 }
 
@@ -85,7 +76,6 @@ interface HitoForm {
     DatePickerModule,
     DialogModule,
     MessageModule,
-    SelectModule,
     TagModule,
     TextareaModule,
     ToastModule,
@@ -101,8 +91,6 @@ export class FichaComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(HumanPromotionService);
-  private readonly auth = inject(AuthService);
-  private readonly users = inject(UsersService);
   private readonly education = inject(EducationService);
   private readonly toast = inject(MessageService);
 
@@ -140,7 +128,6 @@ export class FichaComponent implements OnInit {
   fotosNuevas: File[] = [];
   /** Fotos que el avance tiene guardadas en el servidor. */
   private fotosGuardadas: string[] = [];
-  responsables: Opcion[] = [];
 
   // ---- actividad en el centro (solo lectura) ----
   actividad: EntradaActividad[] = [];
@@ -150,10 +137,8 @@ export class FichaComponent implements OnInit {
 
   descargandoPdf = false;
 
-  private usuarioActualId = "";
-
   constructor() {
-    const state = this.router.getCurrentNavigation()?.extras.state as
+    const state = this.router.currentNavigation()?.extras.state as
       { nombre?: string } | undefined;
     this.nombreDesdeBusqueda = state?.nombre ?? "";
   }
@@ -161,7 +146,6 @@ export class FichaComponent implements OnInit {
   ngOnInit() {
     this.participanteId =
       this.route.snapshot.paramMap.get("participanteId") ?? "";
-    this.cargarUsuarioYResponsables();
     this.cargarFicha();
   }
 
@@ -370,11 +354,9 @@ export class FichaComponent implements OnInit {
 
   editarHito(h: HitoDetalle) {
     this.hitoEditandoId = h.id;
-    this.asegurarResponsable(h.responsable_id, h.responsable_nombre);
     this.hitoForm = {
       fecha: parseYMD(h.fecha),
       descripcion: h.descripcion,
-      responsableId: h.responsable_id,
       visibleParticipante: h.visible_participante,
     };
     this.cargarFotos(h.fotos ?? []);
@@ -393,7 +375,6 @@ export class FichaComponent implements OnInit {
     const input: HitoInput = {
       fecha: formatYMD(this.hitoForm.fecha!),
       descripcion: this.hitoForm.descripcion.trim(),
-      responsable_id: this.hitoForm.responsableId || undefined,
       visible_participante: this.hitoForm.visibleParticipante,
     };
     this.guardandoHito = true;
@@ -477,55 +458,7 @@ export class FichaComponent implements OnInit {
     return {
       fecha: parseYMD(todayYMD()),
       descripcion: "",
-      responsableId: this.usuarioActualId,
       visibleParticipante: false,
     };
-  }
-
-  /**
-   * Responsable por defecto = usuario logueado (HU-32). Si el usuario puede listar
-   * usuarios, se ofrecen como responsables los administradores y voluntarios.
-   */
-  private cargarUsuarioYResponsables() {
-    forkJoin({
-      me: this.auth.isAuthenticated(),
-      usuarios: this.users.listUsers().pipe(catchError(() => of([]))),
-    }).subscribe(({ me, usuarios }) => {
-      const yo = me.user;
-      this.usuarioActualId = yo?.user_id ?? "";
-      const opciones = new Map<string, string>();
-      if (yo) {
-        opciones.set(
-          yo.user_id,
-          `${yo.first_name} ${yo.last_name} (yo)`.trim(),
-        );
-      }
-      usuarios
-        .filter(
-          (u) => u.role_id === "role_admin" || u.role_id === "role_volunteer",
-        )
-        .forEach((u) => {
-          if (!opciones.has(u.user_id)) {
-            opciones.set(u.user_id, `${u.first_name} ${u.last_name}`.trim());
-          }
-        });
-      this.responsables = [...opciones].map(([value, label]) => ({
-        value,
-        label,
-      }));
-      if (!this.hitoForm.responsableId) {
-        this.hitoForm.responsableId = this.usuarioActualId;
-      }
-    });
-  }
-
-  /** Al editar, el responsable actual del hito tiene que estar entre las opciones. */
-  private asegurarResponsable(id: string, nombre?: string) {
-    if (!this.responsables.some((r) => r.value === id)) {
-      this.responsables = [
-        ...this.responsables,
-        { value: id, label: nombre || "Responsable actual" },
-      ];
-    }
   }
 }

@@ -1024,9 +1024,14 @@ export class UsuariosComponent implements OnInit {
     const userId = user.originalUser?.user_id;
     if (!userId) return;
 
+    const isParticipant = user.originalUser?.role_id === "role_participant";
+    const docWarning = isParticipant
+      ? " Se eliminarán también los documentos adjuntos de este participante."
+      : "";
+
     this.confirmation.confirm({
       header: "Eliminar usuario",
-      message: `¿Seguro que querés eliminar a ${user.name}? Esta acción no se puede deshacer.`,
+      message: `¿Seguro que querés eliminar a ${user.name}? Esta acción no se puede deshacer.${docWarning}`,
       icon: "pi pi-exclamation-triangle",
       acceptLabel: "Eliminar",
       rejectLabel: "Cancelar",

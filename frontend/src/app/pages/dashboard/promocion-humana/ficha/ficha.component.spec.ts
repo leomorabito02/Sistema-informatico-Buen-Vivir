@@ -11,8 +11,6 @@ import {
   HumanPromotionError,
   HumanPromotionService,
 } from "../../../../services/human-promotion.service";
-import { AuthService } from "../../../../services/auth.service";
-import { UsersService } from "../../../../services/users.service";
 import { EducationService } from "../../../../services/education.service";
 import {
   EntradaActividad,
@@ -20,7 +18,6 @@ import {
   HitoDetalle,
 } from "../../../../core/models/human-promotion.model";
 import { Course } from "../../../../core/models/education.model";
-import { MeResponse, User } from "../../../../core/models/auth.model";
 
 const ficha: FichaDetalle = {
   id: "f1",
@@ -51,13 +48,6 @@ const inscripcion: EntradaActividad = {
   curso_id: "c1",
 };
 
-const yo = {
-  user_id: "u1",
-  first_name: "Laura",
-  last_name: "Díaz",
-  role_id: "role_volunteer",
-} as User;
-
 describe("FichaComponent", () => {
   let fixture: ComponentFixture<FichaComponent>;
   let component: FichaComponent;
@@ -84,14 +74,6 @@ describe("FichaComponent", () => {
     service.listarHitos.and.returnValue(of([hito]));
     service.listarActividad.and.returnValue(of([inscripcion]));
 
-    const auth = jasmine.createSpyObj<AuthService>("AuthService", [
-      "isAuthenticated",
-    ]);
-    auth.isAuthenticated.and.returnValue(of({ user: yo } as MeResponse));
-    const users = jasmine.createSpyObj<UsersService>("UsersService", [
-      "listUsers",
-    ]);
-    users.listUsers.and.returnValue(of([]));
     const education = jasmine.createSpyObj<EducationService>(
       "EducationService",
       ["listCourses"],
@@ -111,8 +93,6 @@ describe("FichaComponent", () => {
           },
         },
         { provide: HumanPromotionService, useValue: service },
-        { provide: AuthService, useValue: auth },
-        { provide: UsersService, useValue: users },
         { provide: EducationService, useValue: education },
       ],
     }).compileComponents();
@@ -136,7 +116,7 @@ describe("FichaComponent", () => {
   it("mezcla por fecha los hitos con la actividad en el centro (HU-33)", () => {
     const el = crear();
     const items = el.querySelectorAll(".timeline-item");
-    expect(items.length).toBe(2);
+    expect(items).toHaveSize(2);
     // Primero lo más nuevo: el hito (20/09), después la inscripción (02/09).
     expect(items[0].textContent).toContain("Empezó el taller de cocina");
     expect(items[0].textContent).toContain("Confidencial");
@@ -151,7 +131,7 @@ describe("FichaComponent", () => {
       throwError(() => new Error("caído")),
     );
     const el = crear();
-    expect(el.querySelectorAll(".timeline-item").length).toBe(1);
+    expect(el.querySelectorAll(".timeline-item")).toHaveSize(1);
     expect(el.textContent).not.toContain("No se pudo");
   });
 
@@ -227,16 +207,18 @@ describe("FichaComponent", () => {
     expect(el.textContent).not.toContain("Avances (registro anterior)");
   });
 
-  it("registra un hito con el usuario logueado como responsable (HU-32)", () => {
+  it("registra un hito sin enviar responsable manual (el backend asigna al usuario autenticado)", () => {
     service.crearHito.and.returnValue(of(hito));
-    crear();
+    const el = crear();
     component.nuevoHito();
+    fixture.detectChanges();
+    expect(el.querySelector("#hito-responsable")).toBeNull();
     component.hitoForm.descripcion = "  Primera entrevista ";
     component.guardarHito();
     const [fichaId, input] = service.crearHito.calls.mostRecent().args;
     expect(fichaId).toBe("f1");
     expect(input.descripcion).toBe("Primera entrevista");
-    expect(input.responsable_id).toBe("u1");
+    expect(input.responsable_id).toBeUndefined();
     expect(input.visible_participante).toBeFalse();
     // Recarga la línea de tiempo.
     expect(service.listarHitos).toHaveBeenCalledTimes(2);

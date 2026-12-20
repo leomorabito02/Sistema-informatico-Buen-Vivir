@@ -186,7 +186,7 @@ func TestEditarHito_ConservaLasFotos(t *testing.T) {
 	doc.Fotos = []string{"a1"}
 	repo.docs[creado.ID] = doc
 
-	editado, err := svc.Update(ctx, fichaID, creado.ID, models.HitoInput{Fecha: "2026-09-10", Descripcion: "y"})
+	editado, err := svc.Update(ctx, "u1", fichaID, creado.ID, models.HitoInput{Fecha: "2026-09-10", Descripcion: "y"})
 	if err != nil || !slices.Equal(editado.Fotos, []string{"a1"}) {
 		t.Fatalf("editar el texto no tiene que borrar las fotos: %+v, %v", editado, err)
 	}

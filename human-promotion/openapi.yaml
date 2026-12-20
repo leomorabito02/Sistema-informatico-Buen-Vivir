@@ -190,7 +190,7 @@ paths:
         schema: { type: string }
     put:
       summary: Editar hito (HU-32)
-      description: responsable_id y visible_participante son opcionales; si no vienen, se mantienen.
+      description: El responsable se asigna automáticamente con el usuario autenticado que edita. visible_participante es opcional; si no viene, se mantiene.
       requestBody:
         required: true
         content:
@@ -422,7 +422,7 @@ components:
         descripcion: { type: string, maxLength: 2000 }
         responsable_id:
           type: string
-          description: Por defecto, el usuario logueado.
+          description: Ignorado por el backend; se asigna siempre el usuario autenticado.
         visible_participante:
           type: boolean
           description: Si el participante lo ve en su línea de tiempo. Por defecto false.
