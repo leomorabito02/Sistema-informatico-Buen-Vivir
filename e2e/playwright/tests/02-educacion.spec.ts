@@ -67,10 +67,13 @@ test.describe("Educación: del curso nuevo a la asistencia", () => {
     const page = await comoRol("admin");
     await page.goto("/dashboard/gestion-cursos");
     await page.getByLabel("Buscar curso por título").fill(id);
+    await page.getByTestId("tab-cursos-despublicados").click();
     const fila = page.locator("tbody tr", { hasText: CURSO });
     await expect(fila).toContainText("Pendiente de publicación");
-    await fila.getByRole("button", { name: "Publicar curso" }).click();
+    await fila.getByRole("button", { name: "Más acciones del curso" }).click();
+    await page.getByRole("menuitem", { name: "Publicar curso" }).click();
     await expect(page.getByText("Curso publicado", { exact: true })).toBeVisible();
+    await page.getByTestId("tab-cursos-disponibles").click();
     await expect(fila).toContainText("Publicado");
   });
 
@@ -93,17 +96,14 @@ test.describe("Educación: del curso nuevo a la asistencia", () => {
   test("HU-18: el administrador inscribe a la participante", async ({ comoRol }) => {
     const page = await comoRol("admin");
     await page.goto("/dashboard/inscripciones");
-    await page.locator(".course-picker p-select").click();
-    await page.getByPlaceholder("Buscar curso").fill(id);
-    await page.getByRole("option", { name: CURSO }).click();
+    await page.locator("button.course-card", { hasText: CURSO }).click();
 
-    await page.locator("#participant-picker").fill("Paula");
-    // El selector muestra "Apellido, Nombre".
-    await page.getByRole("option", { name: "Participante, Paula" }).click();
-    await page.locator(".new-enrollment").getByRole("button", { name: "Inscribir" }).click();
+    await page.locator("#buscar-participante-inscripcion").fill("Paula");
+    const filaParticipante = page.locator("tr", { hasText: PARTICIPANTE });
+    await filaParticipante.getByRole("button", { name: "Inscribir" }).click();
 
     await expect(page.getByText("Inscripción registrada", { exact: true })).toBeVisible();
-    await expect(page.locator("tr", { hasText: PARTICIPANTE })).toBeVisible();
+    await expect(filaParticipante).toContainText("Inscripto");
   });
 
   test("HU-19: el docente crea una actividad en el curso", async ({ comoRol }) => {
@@ -149,7 +149,7 @@ test.describe("Educación: del curso nuevo a la asistencia", () => {
     const page = await comoRol("docente");
 
     await page.goto("/dashboard/asistencia");
-    await elegir(page, page.locator(".page-container p-select").first(), CURSO);
+    await page.locator("button.course-card", { hasText: CURSO }).click();
     const filaAsistencia = page.locator("tr", { hasText: PARTICIPANTE });
     await expect(filaAsistencia.getByLabel(`Entregó ${ACTIVIDAD}`)).toBeVisible();
     await expect(filaAsistencia).toContainText("100%");
