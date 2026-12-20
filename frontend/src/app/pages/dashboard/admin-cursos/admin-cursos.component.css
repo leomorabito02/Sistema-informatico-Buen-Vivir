@@ -27,6 +27,10 @@
   margin-bottom: 0.75rem;
 }
 
+.status-tabs-bar {
+  margin-bottom: 0.75rem;
+}
+
 .buscador-cursos {
   flex: 1 1 16rem;
   max-width: 24rem;

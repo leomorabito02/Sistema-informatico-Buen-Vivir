@@ -129,7 +129,7 @@ describe("AdminCursosComponent", () => {
       ] as any;
 
       component.busquedaCursos = "";
-      expect(component.cursosFiltrados.length).toBe(3);
+      expect(component.cursosFiltrados).toHaveSize(3);
 
       component.busquedaCursos = "ORGANICA";
       expect(component.cursosFiltrados.map((c) => c.id)).toEqual(["1"]);
@@ -139,6 +139,26 @@ describe("AdminCursosComponent", () => {
 
       component.busquedaCursos = "carpintería";
       expect(component.cursosFiltrados).toEqual([]);
+    });
+
+    it("should filter courses by status tab keeping search-aware counts", () => {
+      // Arrange
+      component.courses = [
+        { id: "1", title: "Huerta activa", finalizado: false },
+        { id: "2", title: "Huerta cerrada", finalizado: true },
+        { id: "3", title: "Panadería", finalizado: false },
+      ] as any;
+      component.busquedaCursos = "huerta";
+
+      // Act & Assert: disponibles
+      component.courseStatusTab = "disponibles";
+      expect(component.cursosDisponiblesCount).toBe(1);
+      expect(component.cursosFinalizadosCount).toBe(1);
+      expect(component.cursosFiltrados.map((c) => c.id)).toEqual(["1"]);
+
+      // Act & Assert: finalizados
+      component.courseStatusTab = "finalizados";
+      expect(component.cursosFiltrados.map((c) => c.id)).toEqual(["2"]);
     });
 
     it("should open new course dialog", () => {

@@ -37,6 +37,10 @@ import {
   ParticipantPickerComponent,
   etiquetaParticipante,
 } from "../../../shared/components/participant-picker.component";
+import {
+  CourseStatusTab,
+  CourseStatusTabsComponent,
+} from "../../../shared/components/course-status-tabs.component";
 
 interface Option {
   label: string;
@@ -77,6 +81,7 @@ interface CursoVM {
     ToastModule,
     RichTextComponent,
     ParticipantPickerComponent,
+    CourseStatusTabsComponent,
   ],
   providers: [MessageService],
   templateUrl: "./cursos.component.html",
@@ -95,10 +100,37 @@ export class CursosComponent implements OnInit {
   /** Filtro por área formativa (HU-28), combinable con el buscador. */
   areaOptions: Option[] = [];
   selectedArea = "";
+  statusTab: CourseStatusTab = "disponibles";
   loading = true;
   error = "";
   cursos: CursoVM[] = [];
   filteredCursos: CursoVM[] = [];
+
+  get disponiblesCount(): number {
+    return this.cursos.filter((c) => !c.raw.finalizado).length;
+  }
+
+  get finalizadosCount(): number {
+    return this.cursos.filter((c) => !!c.raw.finalizado).length;
+  }
+
+  get emptyMessage(): string {
+    if (this.selectedArea) {
+      return "No hay cursos de esa área con esa búsqueda.";
+    }
+    const q = this.searchTerm.trim();
+    if (q) {
+      return `No se encontraron cursos con «${q}».`;
+    }
+    if (this.statusTab === "finalizados") {
+      return this.esParticipante
+        ? "Todavía no tenés cursos finalizados."
+        : "Todavía no hay cursos finalizados.";
+    }
+    return this.esParticipante
+      ? "Todavía no estás inscripto en ningún curso disponible. Pedile a un voluntario o administrador que te inscriba."
+      : "No hay cursos disponibles por ahora.";
+  }
 
   detailVisible = false;
   detail: CursoVM | null = null;
@@ -196,7 +228,18 @@ export class CursosComponent implements OnInit {
 
   private mostrar(courses: Course[]) {
     this.cursos = courses.map((c) => this.toVM(c));
-    this.filteredCursos = this.cursos;
+    this.applyStatusTab();
+  }
+
+  onStatusTabChange(tab: CourseStatusTab) {
+    this.statusTab = tab;
+    this.applyStatusTab();
+  }
+
+  private applyStatusTab() {
+    this.filteredCursos = this.cursos.filter((c) =>
+      this.statusTab === "finalizados" ? !!c.raw.finalizado : !c.raw.finalizado,
+    );
   }
 
   openEnrollDialog(curso: CursoVM) {

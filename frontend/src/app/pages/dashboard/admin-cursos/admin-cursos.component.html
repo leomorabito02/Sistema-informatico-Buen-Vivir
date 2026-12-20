@@ -50,6 +50,15 @@
       ></p-button>
     </div>
 
+    <div class="status-tabs-bar">
+      <app-course-status-tabs
+        [activeTab]="courseStatusTab"
+        [disponiblesCount]="cursosDisponiblesCount"
+        [finalizadosCount]="cursosFinalizadosCount"
+        (activeTabChange)="courseStatusTab = $event"
+      ></app-course-status-tabs>
+    </div>
+
     <p-message
       *ngIf="teachersError"
       severity="warn"
@@ -160,7 +169,7 @@
         </ng-template>
         <ng-template pTemplate="emptymessage">
           <tr>
-            <td colspan="7" class="muted">No hay cursos. Creá el primero.</td>
+            <td colspan="7" class="muted">{{ emptyCoursesMessage }}</td>
           </tr>
         </ng-template>
       </p-table>

@@ -27,6 +27,10 @@ import {
 import { LoadingStateComponent } from "../../../shared/components/loading-state.component";
 import { PortadaInputComponent } from "../../../shared/components/portada-input.component";
 import { ErrorStateComponent } from "../../../shared/components/error-state.component";
+import {
+  CourseStatusTab,
+  CourseStatusTabsComponent,
+} from "../../../shared/components/course-status-tabs.component";
 
 interface CourseVM {
   id: string;
@@ -57,6 +61,7 @@ interface CourseVM {
     InputTextModule,
     ToastModule,
     ConfirmDialogModule,
+    CourseStatusTabsComponent,
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: "./mis-cursos.component.html",
@@ -70,6 +75,31 @@ export class MisCursosComponent implements OnInit {
   loading = true;
   error = "";
   courses: CourseVM[] = [];
+  statusTab: CourseStatusTab = "disponibles";
+
+  get disponiblesCount(): number {
+    return this.courses.filter((c) => !c.raw.finalizado).length;
+  }
+
+  get finalizadosCount(): number {
+    return this.courses.filter((c) => !!c.raw.finalizado).length;
+  }
+
+  get displayedCourses(): CourseVM[] {
+    return this.courses.filter((c) =>
+      this.statusTab === "finalizados" ? !!c.raw.finalizado : !c.raw.finalizado,
+    );
+  }
+
+  get emptyMessage(): string {
+    if (this.statusTab === "finalizados") {
+      return "Todavía no tenés cursos finalizados.";
+    }
+    if (this.courses.length > 0) {
+      return "No tenés cursos disponibles o en curso en este momento.";
+    }
+    return 'Todavía no tenés cursos. Creá uno con "Nuevo curso": queda pendiente hasta que el administrador lo aprueba y publica.';
+  }
 
   matHref = materialHref;
 

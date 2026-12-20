@@ -47,6 +47,10 @@
   color: #dc2626;
 }
 
+.status-tabs-bar {
+  margin-bottom: var(--space-4, 1rem);
+}
+
 .course-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -61,6 +65,13 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
+}
+.course-card--finished {
+  background: #f8fafc;
+}
+.course-card--finished .course-card__cover {
+  filter: grayscale(25%);
+  opacity: 0.9;
 }
 .course-card__cover {
   width: 100%;

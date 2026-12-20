@@ -26,6 +26,10 @@ import { UsersService } from "../../../services/users.service";
 import { LoadingStateComponent } from "../../../shared/components/loading-state.component";
 import { PortadaInputComponent } from "../../../shared/components/portada-input.component";
 import {
+  CourseStatusTab,
+  CourseStatusTabsComponent,
+} from "../../../shared/components/course-status-tabs.component";
+import {
   AssetRef,
   Course,
   Material,
@@ -75,6 +79,7 @@ function normalizarBusqueda(texto: string | undefined): string {
     MessageModule,
     TooltipModule,
     RouterLink,
+    CourseStatusTabsComponent,
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: "./admin-cursos.component.html",
@@ -93,12 +98,38 @@ export class AdminCursosComponent implements OnInit {
   courses: CourseRow[] = [];
   /** Texto del buscador de la tabla de cursos (filtra por título). */
   busquedaCursos = "";
+  courseStatusTab: CourseStatusTab = "disponibles";
 
-  /** Cursos de la tabla, filtrados por título sin distinguir mayúsculas ni tildes. */
-  get cursosFiltrados(): CourseRow[] {
+  private get cursosPorBusqueda(): CourseRow[] {
     const q = normalizarBusqueda(this.busquedaCursos);
     if (!q) return this.courses;
     return this.courses.filter((c) => normalizarBusqueda(c.title).includes(q));
+  }
+
+  get cursosDisponiblesCount(): number {
+    return this.cursosPorBusqueda.filter((c) => !c.finalizado).length;
+  }
+
+  get cursosFinalizadosCount(): number {
+    return this.cursosPorBusqueda.filter((c) => !!c.finalizado).length;
+  }
+
+  /** Cursos de la tabla, filtrados por título y pestaña de estado. */
+  get cursosFiltrados(): CourseRow[] {
+    return this.cursosPorBusqueda.filter((c) =>
+      this.courseStatusTab === "finalizados" ? !!c.finalizado : !c.finalizado,
+    );
+  }
+
+  get emptyCoursesMessage(): string {
+    if (this.courseStatusTab === "finalizados") {
+      return this.busquedaCursos.trim()
+        ? "No hay cursos finalizados que coincidan con la búsqueda."
+        : "Todavía no hay cursos finalizados.";
+    }
+    return this.busquedaCursos.trim()
+      ? "No hay cursos disponibles que coincidan con la búsqueda."
+      : "No hay cursos disponibles. Creá el primero.";
   }
   areas: TrainingArea[] = [];
   materials: Material[] = [];

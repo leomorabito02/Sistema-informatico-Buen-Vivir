@@ -223,4 +223,42 @@ describe("CursosComponent", () => {
     expect(component.modeSeverity("Mixta")).toBe("warn");
     expect(component.modeSeverity("Unknown")).toBe("secondary");
   });
+
+  it("separates available and finalized courses into tabs with live counts", () => {
+    // Arrange
+    const mockCourses: any[] = [
+      { id: "c1", title: "Activo", mode: "Virtual", finalizado: false },
+      { id: "c2", title: "Terminado", mode: "Presencial", finalizado: true },
+    ];
+    educationServiceSpy.listCourses.and.returnValue(of(mockCourses));
+
+    // Act
+    component.ngOnInit();
+    fixture.detectChanges();
+
+    // Assert: defaults to disponibles
+    expect(component.disponiblesCount).toBe(1);
+    expect(component.finalizadosCount).toBe(1);
+    expect(component.filteredCursos.map((c) => c.id)).toEqual(["c1"]);
+
+    // Act: switch to finalizados tab
+    component.onStatusTabChange("finalizados");
+    fixture.detectChanges();
+
+    // Assert
+    expect(component.filteredCursos.map((c) => c.id)).toEqual(["c2"]);
+  });
+
+  it("shows empty finalized message when there are no finalized courses", () => {
+    // Arrange
+    component.esParticipante = true;
+    component.cursos = [];
+
+    // Act
+    component.onStatusTabChange("finalizados");
+    fixture.detectChanges();
+
+    // Assert
+    expect(component.emptyMessage).toBe("Todavía no tenés cursos finalizados.");
+  });
 });
