@@ -127,7 +127,10 @@
   overflow: hidden;
   background: #ffffff;
   cursor: pointer;
-  transition: all 0.2s ease-in-out;
+  transition:
+    transform 0.2s ease-in-out,
+    box-shadow 0.2s ease-in-out,
+    border-color 0.2s ease-in-out;
   display: flex;
   flex-direction: column;
 }
@@ -272,4 +275,39 @@
 
 .cv-lista > * + * {
   margin-top: 0.75rem;
+}
+
+/* Jerarquía visual en Habilidades e Idiomas: nombre protagonista, nivel compacto. */
+.cv-entry-name {
+  font-size: 0.95rem;
+  font-weight: 500;
+  padding: 0.55rem 0.75rem;
+}
+
+:host ::ng-deep .cv-entry-level,
+:host ::ng-deep .cv-entry-level.p-select {
+  min-height: 2rem;
+}
+
+:host ::ng-deep .cv-entry-level .p-select-label {
+  font-size: 0.8125rem;
+  padding: 0.3rem 0.65rem;
+  color: #4b5563;
+}
+
+:host ::ng-deep .cv-entry-level .p-select-dropdown {
+  width: 2rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .template-card,
+  .color-preset-btn {
+    transition: none;
+  }
+
+  .template-card:hover,
+  .color-preset-btn:hover,
+  .color-preset-btn.active {
+    transform: none;
+  }
 }

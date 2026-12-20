@@ -1,5 +1,8 @@
 <p-toast></p-toast>
-<p-confirmDialog [style]="{ width: '50vw' }"></p-confirmDialog>
+<p-confirmDialog
+  [style]="{ width: '50vw', maxWidth: '520px' }"
+  [breakpoints]="{ '960px': '75vw', '640px': '94vw' }"
+></p-confirmDialog>
 
 <div class="page-container">
   <div class="header-section">
@@ -11,8 +14,8 @@
     </div>
     <div class="header-actions">
       <div class="search-box p-input-icon-left">
-        <label for="searchJobs" style="display: none">Buscar empleos</label>
-        <i class="pi pi-search"></i>
+        <label for="searchJobs" class="sr-only">Buscar empleos</label>
+        <i class="pi pi-search" aria-hidden="true"></i>
         <input
           id="searchJobs"
           pInputText
@@ -23,14 +26,15 @@
           class="p-inputtext-sm"
         />
       </div>
-      <p-dropdown
+      <p-select
         appendTo="body"
         [options]="employmentTypes"
         [(ngModel)]="selectedEmploymentType"
         (onChange)="filterJobs()"
         placeholder="Tipo de empleo"
-        styleClass="w-full sm:w-auto p-dropdown-sm"
-      ></p-dropdown>
+        ariaLabel="Filtrar por tipo de empleo"
+        styleClass="offer-type-select"
+      ></p-select>
       <p-button
         *ngIf="isCompany || isAdminOrVolunteer"
         label="Publicar oferta"
@@ -51,7 +55,6 @@
       "
       label="Ofertas disponibles"
       (onClick)="setTab('Disponibles')"
-      class="mr-2"
     ></p-button>
     <p-button
       [styleClass]="
@@ -70,6 +73,7 @@
       class="tabs-container tabs-fieldset mb-2"
       aria-label="Filtrar ofertas por estado"
     >
+      <legend class="sr-only">Filtrar ofertas por estado</legend>
       <p-button
         *ngFor="let e of estadosFiltro"
         [styleClass]="
@@ -79,7 +83,6 @@
         "
         [label]="e.label + ' (' + countEstado(e.value) + ')'"
         (onClick)="setEstadoFiltro(e.value)"
-        class="mr-2"
       ></p-button>
     </fieldset>
     <p
@@ -680,11 +683,11 @@
           >
             <button
               type="button"
-              class="ml-2 cursor-pointer border-none bg-transparent p-0 m-0 flex align-items-center"
+              class="req-remove-btn"
               [attr.aria-label]="'Quitar requisito ' + req"
               (click)="removeRequisito(i)"
             >
-              <i class="pi pi-times"></i>
+              <i class="pi pi-times" aria-hidden="true"></i>
             </button>
           </p-tag>
         </div>
@@ -853,18 +856,16 @@
       >
         <div class="flex flex-col gap-3">
           <!-- Encabezado con avatar e info -->
-          <div class="flex justify-between items-start">
-            <div class="flex gap-3 items-center">
-              <div
-                class="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center font-bold text-xl text-gray-600"
-              >
+          <div class="candidate-header">
+            <div class="candidate-identity">
+              <div class="candidate-avatar">
                 {{ candidateName(candidate).charAt(0) || "?" }}
               </div>
-              <div>
-                <h3 class="font-bold text-lg m-0 text-gray-800">
+              <div class="candidate-meta">
+                <h3 class="candidate-name">
                   {{ candidateName(candidate) }}
                 </h3>
-                <p class="text-gray-600 text-sm m-0">
+                <p class="candidate-headline">
                   {{
                     candidate.resume?.data?.basics?.headline ||
                       "Sin información adicional"
@@ -872,9 +873,10 @@
                 </p>
                 <p
                   *ngIf="candidate.app.fecha_postulacion"
-                  class="text-gray-500 text-xs m-0 mt-1"
+                  class="candidate-date"
                 >
-                  <i class="pi pi-calendar mr-1"></i>Postulado:
+                  <i class="pi pi-calendar mr-1" aria-hidden="true"></i
+                  >Postulado:
                   {{
                     candidate.app.fecha_postulacion
                       | date: "dd/MM/yyyy HH:mm" : "-0300"
@@ -897,15 +899,12 @@
 
           <!-- Habilidades -->
           <div *ngIf="candidate.resume?.data?.skills?.length" class="mt-2">
-            <span
-              class="text-xs font-bold text-gray-500 block mb-2 tracking-wide"
-              >HABILIDADES DESTACADAS</span
-            >
+            <span class="candidate-skills-label">HABILIDADES DESTACADAS</span>
             <div class="flex flex-wrap gap-2">
               <p-tag
                 *ngFor="let skill of candidate.resume?.data?.skills"
                 [value]="skill.name"
-                [style]="{ 'background-color': '#8c594d' }"
+                [style]="{ 'background-color': '#7a4b40', color: '#ffffff' }"
               ></p-tag>
             </div>
           </div>
@@ -948,7 +947,7 @@
   <p-dialog
     [(visible)]="showApplyDialog"
     [modal]="true"
-    [style]="{ width: '400px' }"
+    [style]="{ width: '400px', maxWidth: '94vw' }"
     header="Postular participante"
   >
     <div class="mb-4">

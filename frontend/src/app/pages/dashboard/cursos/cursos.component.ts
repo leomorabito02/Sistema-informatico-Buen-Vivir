@@ -12,7 +12,7 @@ import { DialogModule } from "primeng/dialog";
 import { SelectModule } from "primeng/select";
 import { ToastModule } from "primeng/toast";
 import { MessageService } from "primeng/api";
-import { Subject, of } from "rxjs";
+import { Subject, forkJoin, of } from "rxjs";
 import {
   catchError,
   debounceTime,
@@ -37,6 +37,10 @@ import {
   ParticipantPickerComponent,
   etiquetaParticipante,
 } from "../../../shared/components/participant-picker.component";
+import {
+  CourseStatusTab,
+  CourseStatusTabsComponent,
+} from "../../../shared/components/course-status-tabs.component";
 
 interface Option {
   label: string;
@@ -55,6 +59,7 @@ interface CursoVM {
   teacherName: string;
   materialsCount: number;
   portada: string | null;
+  publicado: boolean;
   raw: Course;
 }
 
@@ -77,6 +82,7 @@ interface CursoVM {
     ToastModule,
     RichTextComponent,
     ParticipantPickerComponent,
+    CourseStatusTabsComponent,
   ],
   providers: [MessageService],
   templateUrl: "./cursos.component.html",
@@ -95,10 +101,44 @@ export class CursosComponent implements OnInit {
   /** Filtro por área formativa (HU-28), combinable con el buscador. */
   areaOptions: Option[] = [];
   selectedArea = "";
+  statusTab: CourseStatusTab = "disponibles";
   loading = true;
   error = "";
   cursos: CursoVM[] = [];
   filteredCursos: CursoVM[] = [];
+
+  get disponiblesCount(): number {
+    return this.cursos.filter((c) => c.publicado && !c.raw.finalizado).length;
+  }
+
+  get finalizadosCount(): number {
+    return this.cursos.filter((c) => c.publicado && !!c.raw.finalizado).length;
+  }
+
+  get despublicadosCount(): number {
+    return this.cursos.filter((c) => !c.publicado).length;
+  }
+
+  get emptyMessage(): string {
+    if (this.selectedArea) {
+      return "No hay cursos de esa área con esa búsqueda.";
+    }
+    const q = this.searchTerm.trim();
+    if (q) {
+      return `No se encontraron cursos con «${q}».`;
+    }
+    if (this.statusTab === "despublicados") {
+      return "No hay cursos despublicados por ahora.";
+    }
+    if (this.statusTab === "finalizados") {
+      return this.esParticipante
+        ? "Todavía no tenés cursos finalizados."
+        : "Todavía no hay cursos finalizados.";
+    }
+    return this.esParticipante
+      ? "Todavía no estás inscripto en ningún curso disponible. Pedile a un voluntario o administrador que te inscriba."
+      : "No hay cursos disponibles por ahora.";
+  }
 
   detailVisible = false;
   detail: CursoVM | null = null;
@@ -106,6 +146,8 @@ export class CursosComponent implements OnInit {
   /** true para role_admin/role_volunteer: pueden inscribir participantes
    * desde el catálogo (HU-18/RF-18). */
   canEnrollParticipants = false;
+  /** true para role_admin/role_dev: pueden ver la pestaña de despublicados. */
+  canViewDrafts = false;
   /** El participante ve solo sus cursos inscriptos ("Mis cursos"). */
   esParticipante = false;
   /** true cuando ya se sabe el rol (para no mostrar un título y cambiarlo). */
@@ -150,6 +192,8 @@ export class CursosComponent implements OnInit {
         this.rolCargado = true;
         this.canEnrollParticipants =
           this.roleId === "role_admin" || this.roleId === "role_volunteer";
+        this.canViewDrafts =
+          this.roleId === "role_admin" || this.roleId === "role_dev";
         this.loadAreas();
         this.loadCursos();
       },
@@ -161,9 +205,43 @@ export class CursosComponent implements OnInit {
   }
 
   private cursos$(q = "", area = "") {
-    return this.esParticipante
-      ? this.education.listMyEnrolledCourses(q, area)
-      : this.education.listCourses(q, area);
+    if (this.esParticipante) {
+      return this.education
+        .listMyEnrolledCourses(q, area)
+        .pipe(
+          map((courses) =>
+            courses.map((course) => ({ course, publicado: true })),
+          ),
+        );
+    }
+    if (this.canViewDrafts) {
+      const qNorm = q.toLowerCase();
+      return forkJoin({
+        published: this.education.listCourses(q, area),
+        drafts: this.education
+          .listDraftCourses()
+          .pipe(catchError(() => of([] as Course[]))),
+      }).pipe(
+        map(({ published, drafts }) => {
+          const filteredDrafts = drafts.filter((c) => {
+            if (area && c.trainingArea?.id !== area) return false;
+            if (!qNorm) return true;
+            return (c.title ?? "").toLowerCase().includes(qNorm);
+          });
+          return [
+            ...published.map((course) => ({ course, publicado: true })),
+            ...filteredDrafts.map((course) => ({ course, publicado: false })),
+          ];
+        }),
+      );
+    }
+    return this.education
+      .listCourses(q, area)
+      .pipe(
+        map((courses) =>
+          courses.map((course) => ({ course, publicado: true })),
+        ),
+      );
   }
 
   /** Opciones del filtro por área; si fallan, el filtro no se muestra. */
@@ -194,9 +272,28 @@ export class CursosComponent implements OnInit {
     });
   }
 
-  private mostrar(courses: Course[]) {
-    this.cursos = courses.map((c) => this.toVM(c));
-    this.filteredCursos = this.cursos;
+  private mostrar(courses: { course: Course; publicado: boolean }[]) {
+    this.cursos = courses.map(({ course, publicado }) =>
+      this.toVM(course, publicado),
+    );
+    this.applyStatusTab();
+  }
+
+  onStatusTabChange(tab: CourseStatusTab) {
+    this.statusTab = tab;
+    this.applyStatusTab();
+  }
+
+  private applyStatusTab() {
+    if (this.statusTab === "despublicados") {
+      this.filteredCursos = this.cursos.filter((c) => !c.publicado);
+      return;
+    }
+    this.filteredCursos = this.cursos.filter((c) =>
+      this.statusTab === "finalizados"
+        ? c.publicado && !!c.raw.finalizado
+        : c.publicado && !c.raw.finalizado,
+    );
   }
 
   openEnrollDialog(curso: CursoVM) {
@@ -235,7 +332,7 @@ export class CursosComponent implements OnInit {
       });
   }
 
-  private toVM(c: Course): CursoVM {
+  private toVM(c: Course, publicado: boolean): CursoVM {
     return {
       id: c.id,
       title: c.title,
@@ -247,6 +344,7 @@ export class CursosComponent implements OnInit {
       teacherName: c.responsibleTeacherName?.trim() ?? "",
       materialsCount: c.material?.length ?? 0,
       portada: portadaUrl(c.coverImage, 640),
+      publicado,
       raw: c,
     };
   }

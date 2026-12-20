@@ -52,24 +52,34 @@
     [message]="error"
   ></app-error-state>
 
+  <div class="status-tabs-bar" *ngIf="!loading && !error">
+    <app-course-status-tabs
+      [activeTab]="statusTab"
+      [disponiblesCount]="disponiblesCount"
+      [finalizadosCount]="finalizadosCount"
+      [despublicadosCount]="despublicadosCount"
+      [showDespublicados]="canViewDrafts"
+      (activeTabChange)="onStatusTabChange($event)"
+    ></app-course-status-tabs>
+  </div>
+
   <app-empty-state *ngIf="!loading && !error && filteredCursos.length === 0">
-    {{
-      selectedArea
-        ? "No hay cursos de esa área con esa búsqueda."
-        : searchTerm.trim()
-          ? "No se encontraron cursos con «" + searchTerm.trim() + "»."
-          : esParticipante
-            ? "Todavía no estás inscripto en ningún curso. Pedile a un voluntario o administrador que te inscriba."
-            : "No hay cursos publicados por ahora."
-    }}
+    {{ emptyMessage }}
   </app-empty-state>
 
-  <div class="grid-container" *ngIf="!loading && !error">
+  <div
+    class="grid-container"
+    *ngIf="!loading && !error && filteredCursos.length > 0"
+  >
     <div *ngFor="let curso of filteredCursos" class="course-card-wrapper">
       <p-card
         [header]="curso.title"
         [subheader]="curso.area"
-        styleClass="p-card-shadow course-card"
+        [styleClass]="
+          curso.raw.finalizado
+            ? 'p-card-shadow course-card course-card--finished'
+            : 'p-card-shadow course-card'
+        "
       >
         <ng-template pTemplate="header">
           <img
@@ -102,7 +112,13 @@
               [severity]="modeSeverity(curso.mode)"
             ></p-tag>
             <p-tag
-              *ngIf="curso.raw.finalizado"
+              *ngIf="!curso.publicado"
+              value="Despublicado"
+              severity="warn"
+              icon="pi pi-eye-slash"
+            ></p-tag>
+            <p-tag
+              *ngIf="curso.publicado && curso.raw.finalizado"
               value="Finalizado"
               severity="info"
               icon="pi pi-check-circle"
@@ -119,7 +135,11 @@
               (onClick)="openDetail(curso)"
             ></p-button>
             <p-button
-              *ngIf="canEnrollParticipants && !curso.raw.finalizado"
+              *ngIf="
+                canEnrollParticipants &&
+                curso.publicado &&
+                !curso.raw.finalizado
+              "
               label="Inscribir participante"
               icon="pi pi-check-circle"
               styleClass="p-button-success"

@@ -95,7 +95,6 @@
           <th>Teléfono</th>
           <th>Rol</th>
           <th>Estado</th>
-          <th>Cursos</th>
           <th class="text-center">Acciones</th>
         </tr>
       </thead>
@@ -115,7 +114,6 @@
           <td>
             <p-skeleton width="4.5rem" height="1.6rem" borderRadius="12px" />
           </td>
-          <td><p-skeleton width="7.5rem" height="0.9rem" /></td>
           <td class="actions-cell">
             <div class="action-buttons">
               <p-skeleton shape="circle" size="1.4rem" />
@@ -144,7 +142,6 @@
           <th>Teléfono</th>
           <th>Rol</th>
           <th>Estado</th>
-          <th>Cursos</th>
           <th class="text-center">Acciones</th>
         </tr>
       </thead>
@@ -187,16 +184,16 @@
               <span
                 class="badge-status"
                 [ngClass]="{
-                  'status-active': user.status === 'active',
-                  'status-blocked': user.status === 'blocked',
+                  'status-active': user.status === 'Activo',
+                  'status-blocked': user.status === 'Bloqueado',
                 }"
               >
                 {{ user.status }}
                 <i
                   class="pi"
                   [ngClass]="{
-                    'pi-info-circle': user.status === 'active',
-                    'pi-ban': user.status === 'blocked',
+                    'pi-check-circle': user.status === 'Activo',
+                    'pi-ban': user.status === 'Bloqueado',
                   }"
                 ></i>
               </span>
@@ -208,9 +205,6 @@
                 title="Rol pendiente de validación"
               ></i>
             </div>
-          </td>
-          <td>
-            <span class="courses-text">{{ user.coursesStatus }}</span>
           </td>
           <td class="actions-cell">
             <div class="action-buttons">
@@ -257,7 +251,7 @@
           </td>
         </tr>
         <tr *ngIf="filteredUsers.length === 0">
-          <td colspan="7" class="empty-state-cell">
+          <td colspan="6" class="empty-state-cell">
             No se encontraron usuarios que coincidan con la búsqueda.
           </td>
         </tr>
@@ -270,63 +264,138 @@
     [(visible)]="showDetailModal"
     [modal]="true"
     header="Detalles del usuario"
-    [style]="{ width: '50vw' }"
-    [breakpoints]="{ '960px': '75vw', '640px': '95vw' }"
+    [style]="{ width: '50vw', maxWidth: '820px' }"
+    [breakpoints]="{ '960px': '78vw', '640px': '95vw' }"
+    [contentStyle]="{ 'padding-bottom': '0' }"
   >
-    <div class="user-details-content" *ngIf="selectedUser">
-      <!-- Profile Picture (For roles that support it, like participants) -->
-      <div
-        class="profile-header"
-        *ngIf="
-          selectedUser.image_url ||
-            selectedUser.profileData?.role_data?.['image_url'] ||
-            selectedUser.profileData?.role_data?.['profile_picture_url'];
-          else defaultAvatar
-        "
-      >
-        <div class="profile-picture-wrapper">
-          <img
-            [src]="
-              resolveImageUrl(
+    <div class="user-details-content new-user-modal-body" *ngIf="selectedUser">
+      <!-- Encabezado resumen (mismo patrón que Editar usuario) -->
+      <div class="edit-user-summary">
+        <div class="edit-summary-avatar-wrap">
+          <div class="edit-summary-avatar">
+            <img
+              *ngIf="
                 selectedUser.image_url ||
                   selectedUser.profileData?.role_data?.['image_url'] ||
-                  selectedUser.profileData?.role_data?.['profile_picture_url']
+                  selectedUser.profileData?.role_data?.['profile_picture_url'];
+                else defaultDetailAvatar
+              "
+              [src]="
+                resolveImageUrl(
+                  selectedUser.image_url ||
+                    selectedUser.profileData?.role_data?.['image_url'] ||
+                    selectedUser.profileData?.role_data?.['profile_picture_url']
+                )
+              "
+              alt="Foto de perfil"
+            />
+            <ng-template #defaultDetailAvatar>
+              <i class="pi pi-user" aria-hidden="true"></i>
+            </ng-template>
+          </div>
+          <button
+            *ngIf="canEditPicture()"
+            type="button"
+            class="btn-change-picture btn-change-picture--sm"
+            (click)="detailPhotoInput.click()"
+            [disabled]="uploadingPicture"
+            title="Subir foto de perfil"
+            aria-label="Subir foto de perfil"
+          >
+            <i class="pi pi-camera" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="edit-summary-meta">
+          <div class="edit-summary-title-row">
+            <strong>
+              {{
+                (
+                  (selectedUser.profileData?.user?.first_name ||
+                    selectedUser.originalUser?.first_name ||
+                    "") +
+                  " " +
+                  (selectedUser.profileData?.user?.last_name ||
+                    selectedUser.originalUser?.last_name ||
+                    "")
+                ).trim() || selectedUser.name
+              }}
+            </strong>
+            <span class="badge-role">{{ selectedUser.role }}</span>
+          </div>
+          <span class="edit-summary-email">
+            {{
+              selectedUser.profileData?.user?.email ||
+                selectedUser.originalUser?.email ||
+                selectedUser.email
+            }}
+          </span>
+        </div>
+
+        <div class="edit-summary-badges">
+          <span
+            class="badge-status"
+            [ngClass]="{
+              'status-active':
+                formatUserStatus(
+                  selectedUser.profileData?.user?.status || selectedUser.status
+                ) === 'Activo',
+              'status-blocked':
+                formatUserStatus(
+                  selectedUser.profileData?.user?.status || selectedUser.status
+                ) !== 'Activo',
+            }"
+          >
+            {{
+              formatUserStatus(
+                selectedUser.profileData?.user?.status || selectedUser.status
+              )
+            }}
+            <i
+              class="pi"
+              [ngClass]="{
+                'pi-check-circle':
+                  formatUserStatus(
+                    selectedUser.profileData?.user?.status ||
+                      selectedUser.status
+                  ) === 'Activo',
+                'pi-ban':
+                  formatUserStatus(
+                    selectedUser.profileData?.user?.status ||
+                      selectedUser.status
+                  ) !== 'Activo',
+              }"
+              aria-hidden="true"
+            ></i>
+          </span>
+          <span
+            *ngIf="
+              isRolePending(
+                selectedUser.profileData?.role_data?.['approval_status'] ??
+                  selectedUser.roleApprovalStatus
               )
             "
-            alt="Foto de perfil"
-            class="profile-picture"
-          />
+            class="edit-pending-pill"
+          >
+            <i class="pi pi-clock" aria-hidden="true"></i>
+            {{
+              formatApprovalStatus(
+                selectedUser.profileData?.role_data?.["approval_status"] ??
+                  selectedUser.roleApprovalStatus
+              )
+            }}
+          </span>
         </div>
       </div>
-      <ng-template #defaultAvatar>
-        <div class="profile-header">
-          <div class="profile-picture-wrapper">
-            <div class="avatar-circle large">
-              <i class="pi pi-user"></i>
-            </div>
-            <button
-              *ngIf="canEditPicture()"
-              type="button"
-              class="btn-change-picture"
-              (click)="detailPhotoInput.click()"
-              [disabled]="uploadingPicture"
-              title="Subir foto de perfil"
-            >
-              <i class="pi pi-camera"></i>
-            </button>
-          </div>
-        </div>
-      </ng-template>
-      <label for="detailPhotoInput" class="sr-only" style="display: none"
-        >Foto de perfil</label
-      >
+
+      <label for="detailPhotoInput" class="sr-only">Foto de perfil</label>
       <input
         id="detailPhotoInput"
         #detailPhotoInput
         type="file"
         accept=".jpg,.jpeg,.png,.webp,.gif"
         (change)="onDetailPictureSelected($event)"
-        style="display: none"
+        hidden
       />
       <div *ngIf="uploadingPicture" class="picture-uploading-indicator">
         <p-progressSpinner
@@ -336,126 +405,185 @@
         <span>Subiendo foto...</span>
       </div>
 
-      <!-- General User Info -->
-      <div class="detail-grid">
-        <p>
-          <strong>Nombre:</strong>
-          {{
-            selectedUser.profileData?.user?.first_name ||
-              selectedUser.originalUser?.first_name
-          }}
-          {{
-            selectedUser.profileData?.user?.last_name ||
-              selectedUser.originalUser?.last_name
-          }}
-        </p>
-        <p>
-          <strong>Email:</strong>
-          {{
-            selectedUser.profileData?.user?.email ||
-              selectedUser.originalUser?.email ||
-              selectedUser.email
-          }}
-        </p>
-        <p>
-          <strong>Teléfono:</strong>
-          {{
-            selectedUser.profileData?.user?.phone ||
-              selectedUser.originalUser?.phone ||
-              selectedUser.phone
-          }}
-        </p>
-        <p><strong>Rol:</strong> {{ selectedUser.role }}</p>
-        <p>
-          <strong>Estado del usuario:</strong>
-          {{ selectedUser.profileData?.user?.status || selectedUser.status }}
-        </p>
+      <!-- Información general -->
+      <h4 class="detail-subtitle edit-section-heading">
+        <i class="pi pi-id-card" aria-hidden="true"></i>
+        <span>Información general</span>
+      </h4>
+      <div class="detail-field-grid">
+        <div class="detail-field">
+          <span class="detail-field-label">Nombre completo</span>
+          <span class="detail-field-value">
+            {{
+              (
+                (selectedUser.profileData?.user?.first_name ||
+                  selectedUser.originalUser?.first_name ||
+                  "") +
+                " " +
+                (selectedUser.profileData?.user?.last_name ||
+                  selectedUser.originalUser?.last_name ||
+                  "")
+              ).trim() || selectedUser.name
+            }}
+          </span>
+        </div>
+        <div class="detail-field">
+          <span class="detail-field-label">Email</span>
+          <span class="detail-field-value">
+            {{
+              selectedUser.profileData?.user?.email ||
+                selectedUser.originalUser?.email ||
+                selectedUser.email
+            }}
+          </span>
+        </div>
+        <div class="detail-field">
+          <span class="detail-field-label">Teléfono</span>
+          <span class="detail-field-value">
+            {{
+              selectedUser.profileData?.user?.phone ||
+                selectedUser.originalUser?.phone ||
+                selectedUser.phone
+            }}
+          </span>
+        </div>
+        <div class="detail-field">
+          <span class="detail-field-label">Rol</span>
+          <span class="detail-field-value">{{ selectedUser.role }}</span>
+        </div>
+        <div class="detail-field">
+          <span class="detail-field-label">Estado del usuario</span>
+          <span class="detail-field-value">
+            {{
+              formatUserStatus(
+                selectedUser.profileData?.user?.status || selectedUser.status
+              )
+            }}
+          </span>
+        </div>
       </div>
 
-      <hr class="detail-divider" />
-      <h4 class="detail-subtitle">Información del Rol</h4>
-      <div
-        class="detail-grid"
+      <!-- Información del rol -->
+      <hr class="detail-divider detail-divider--compact" />
+      <h4 class="detail-subtitle edit-section-heading">
+        <i class="pi pi-briefcase" aria-hidden="true"></i>
+        <span>Información del rol ({{ selectedUser.role }})</span>
+      </h4>
+      <ng-container
         *ngIf="selectedUser.profileData?.role_data as roleData; else noRoleData"
       >
-        <!-- Common Role Fields (Solo visible cuando está pendiente) -->
-        <p *ngIf="isRolePending(roleData['approval_status'])">
-          <strong>Estado de aprobación:</strong>
-          {{ roleData["approval_status"] }}
-        </p>
+        <div class="detail-field-grid">
+          <div
+            class="detail-field"
+            *ngIf="isRolePending(roleData['approval_status'])"
+          >
+            <span class="detail-field-label">Estado de aprobación</span>
+            <span class="detail-field-value">
+              {{ formatApprovalStatus(roleData["approval_status"]) }}
+            </span>
+          </div>
 
-        <!-- Participant Fields -->
-        <p *ngIf="roleData['dni']">
-          <strong>DNI:</strong> {{ roleData["dni"] }}
-        </p>
-        <p *ngIf="roleData['address']">
-          <strong>Dirección:</strong> {{ roleData["address"] }}
-        </p>
-        <p *ngIf="roleData['gender']">
-          <strong>Género:</strong> {{ roleData["gender"] }}
-        </p>
-        <p *ngIf="roleData['birthdate']">
-          <strong>Fecha de nacimiento:</strong>
-          {{ roleData["birthdate"] | date: "dd/MM/yyyy" }}
-        </p>
-        <p *ngIf="roleData['emergency_contact_name']">
-          <strong>Contacto de emergencia:</strong>
-          {{ roleData["emergency_contact_name"] }}
-        </p>
-        <p *ngIf="roleData['emergency_contact_phone']">
-          <strong>Tel. de emergencia:</strong>
-          {{ roleData["emergency_contact_phone"] }}
-        </p>
-        <div *ngIf="roleData['participant_id']" class="mt-3">
-          <strong>Documentación:</strong>
+          <!-- Campos Participante -->
+          <div class="detail-field" *ngIf="roleData['dni']">
+            <span class="detail-field-label">DNI</span>
+            <span class="detail-field-value">{{ roleData["dni"] }}</span>
+          </div>
+          <div class="detail-field" *ngIf="roleData['birthdate']">
+            <span class="detail-field-label">Fecha de nacimiento</span>
+            <span class="detail-field-value">
+              {{ roleData["birthdate"] | date: "dd/MM/yyyy" }}
+            </span>
+          </div>
+          <div class="detail-field" *ngIf="roleData['gender']">
+            <span class="detail-field-label">Género</span>
+            <span class="detail-field-value">
+              {{ formatGender(roleData["gender"]) }}
+            </span>
+          </div>
+          <div class="detail-field" *ngIf="roleData['address']">
+            <span class="detail-field-label">Dirección</span>
+            <span class="detail-field-value">{{ roleData["address"] }}</span>
+          </div>
+          <div class="detail-field" *ngIf="roleData['emergency_contact_name']">
+            <span class="detail-field-label">Contacto de emergencia</span>
+            <span class="detail-field-value">
+              {{ roleData["emergency_contact_name"] }}
+            </span>
+          </div>
+          <div class="detail-field" *ngIf="roleData['emergency_contact_phone']">
+            <span class="detail-field-label">Tel. de emergencia</span>
+            <span class="detail-field-value">
+              {{ roleData["emergency_contact_phone"] }}
+            </span>
+          </div>
+
+          <!-- Campos Docente -->
+          <div class="detail-field" *ngIf="roleData['specialization']">
+            <span class="detail-field-label">Especialización</span>
+            <span class="detail-field-value">
+              {{ roleData["specialization"] }}
+            </span>
+          </div>
+          <div
+            class="detail-field"
+            *ngIf="roleData['is_external'] !== undefined"
+          >
+            <span class="detail-field-label">Docente externo</span>
+            <span class="detail-field-value">
+              {{ roleData["is_external"] ? "Sí" : "No" }}
+            </span>
+          </div>
+
+          <!-- Campos Empresa -->
+          <div class="detail-field" *ngIf="roleData['business_name']">
+            <span class="detail-field-label">Empresa</span>
+            <span class="detail-field-value">
+              {{ roleData["business_name"] }}
+            </span>
+          </div>
+          <div class="detail-field" *ngIf="roleData['cuit']">
+            <span class="detail-field-label">CUIT</span>
+            <span class="detail-field-value">{{ roleData["cuit"] }}</span>
+          </div>
+        </div>
+
+        <div *ngIf="roleData['participant_id']" class="edit-docs-section">
+          <h5 class="edit-docs-title">
+            <i class="pi pi-folder-open" aria-hidden="true"></i>
+            <span>Documentación subida</span>
+          </h5>
           <ul
-            class="document-list"
+            class="edit-document-list"
             *ngIf="
               participantDocuments && participantDocuments.length > 0;
               else noDocs
             "
-            style="list-style: none; padding: 0; margin: 0.5rem 0"
           >
             <li
               *ngFor="let doc of participantDocuments"
-              style="padding: 0.5rem 0"
+              class="edit-document-item"
             >
               <a
                 href="#"
                 (click)="downloadDocument(doc.id, doc.name, $event)"
-                class="doc-link"
-                style="text-decoration: none; color: #2196f3"
+                class="edit-document-link"
               >
-                <i class="pi pi-file mr-2"></i> {{ doc.name }}
+                <i class="pi pi-file" aria-hidden="true"></i>
+                <span>{{ doc.name }}</span>
               </a>
             </li>
           </ul>
           <ng-template #noDocs>
-            <p class="text-muted text-sm mt-1 mb-0">
+            <p class="edit-document-empty detail-no-margin">
               No hay documentos subidos.
             </p>
           </ng-template>
         </div>
-
-        <!-- Teacher Fields -->
-        <p *ngIf="roleData['specialization']">
-          <strong>Especialización:</strong> {{ roleData["specialization"] }}
-        </p>
-        <p *ngIf="roleData['is_external'] !== undefined">
-          <strong>Docente externo:</strong>
-          {{ roleData["is_external"] ? "Sí" : "No" }}
-        </p>
-
-        <!-- Company Fields -->
-        <p *ngIf="roleData['business_name']">
-          <strong>Empresa:</strong> {{ roleData["business_name"] }}
-        </p>
-        <p *ngIf="roleData['cuit']">
-          <strong>CUIT:</strong> {{ roleData["cuit"] }}
-        </p>
-      </div>
+      </ng-container>
       <ng-template #noRoleData>
-        <p class="text-muted">No hay información adicional para este rol.</p>
+        <p class="text-muted detail-no-margin">
+          No hay información adicional para este rol.
+        </p>
       </ng-template>
 
       <div
@@ -471,22 +599,18 @@
           <a
             [href]="'/cv-public/' + selectedUser.originalUser?.user_id"
             target="_blank"
-            class="p-button p-button-sm p-button-outlined"
-            style="text-decoration: none"
+            class="p-button p-button-sm p-button-outlined detail-action-link"
           >
-            <i
-              class="pi pi-external-link mr-2"
-              style="margin-right: 0.5rem"
-            ></i>
-            Ver CV público
+            <i class="pi pi-external-link" aria-hidden="true"></i>
+            <span>Ver CV público</span>
           </a>
           <button
             type="button"
             class="p-button p-button-sm p-button-secondary"
             (click)="goToEditCV(selectedUser)"
           >
-            <i class="pi pi-pencil mr-2" style="margin-right: 0.5rem"></i>
-            Editar CV
+            <i class="pi pi-pencil" aria-hidden="true"></i>
+            <span>Editar CV</span>
           </button>
         </ng-container>
         <button
@@ -498,17 +622,17 @@
         >
           <i
             [class]="
-              isExportingUserData
-                ? 'pi pi-spin pi-spinner mr-2'
-                : 'pi pi-download mr-2'
+              isExportingUserData ? 'pi pi-spin pi-spinner' : 'pi pi-download'
             "
-            style="margin-right: 0.5rem"
+            aria-hidden="true"
           ></i>
-          {{
-            isExportingUserData
-              ? "Generando PDF..."
-              : "Descargar informe en PDF"
-          }}
+          <span>
+            {{
+              isExportingUserData
+                ? "Generando PDF..."
+                : "Descargar informe en PDF"
+            }}
+          </span>
         </button>
         <button
           *ngIf="
@@ -519,42 +643,48 @@
           class="p-button p-button-sm p-button-outlined"
           (click)="openPersonalAttendance(selectedUser)"
         >
-          <i class="pi pi-calendar-clock mr-2" style="margin-right: 0.5rem"></i>
-          Asistencias personales
+          <i class="pi pi-calendar-clock" aria-hidden="true"></i>
+          <span>Asistencias personales</span>
         </button>
       </div>
 
-      <div>
-        <hr class="detail-divider" />
-        <h4 class="detail-subtitle">Cursos asociados</h4>
-        <ul
-          class="courses-list"
-          *ngIf="
-            selectedUser.coursesList && selectedUser.coursesList.length > 0;
-            else noCourses
-          "
-        >
-          <li *ngFor="let item of selectedUser.coursesList">
-            <!-- Si es inscripción (tiene cursoId), mostramos info de la inscripción -->
-            <span *ngIf="item.cursoId || item.curso_id; else isCourse">
-              <strong>{{
-                item.courseTitle ||
-                  item.titulo_curso ||
-                  "Curso " + (item.cursoId || item.curso_id)
-              }}</strong>
-              <span class="course-role badge-participant">Participante</span>
-            </span>
-            <!-- Si es curso (docente), mostramos info del curso -->
-            <ng-template #isCourse>
+      <hr class="detail-divider detail-divider--compact" />
+      <h4 class="detail-subtitle edit-section-heading">
+        <i class="pi pi-book" aria-hidden="true"></i>
+        <span>Cursos asociados</span>
+      </h4>
+      <ul
+        class="courses-list"
+        *ngIf="
+          selectedUser.coursesList && selectedUser.coursesList.length > 0;
+          else noCourses
+        "
+      >
+        <li *ngFor="let item of selectedUser.coursesList">
+          <div
+            class="course-row-content"
+            *ngIf="item.cursoId || item.curso_id; else isCourse"
+          >
+            <strong>{{
+              item.courseTitle ||
+                item.titulo_curso ||
+                "Curso " + (item.cursoId || item.curso_id)
+            }}</strong>
+            <span class="course-role badge-participant">Participante</span>
+          </div>
+          <ng-template #isCourse>
+            <div class="course-row-content">
               <strong>{{ item.title }}</strong>
               <span class="course-role badge-teacher">Docente</span>
-            </ng-template>
-          </li>
-        </ul>
-        <ng-template #noCourses>
-          <p class="text-muted">No está asociado a ningún curso.</p>
-        </ng-template>
-      </div>
+            </div>
+          </ng-template>
+        </li>
+      </ul>
+      <ng-template #noCourses>
+        <p class="text-muted detail-no-margin">
+          No está asociado a ningún curso.
+        </p>
+      </ng-template>
     </div>
     <ng-template pTemplate="footer">
       <div class="modal-footer-actions" *ngIf="selectedUser">
@@ -571,12 +701,8 @@
           [attr.aria-label]="'Editar a ' + selectedUser.name"
           (click)="openEditUser(selectedUser, $event)"
         >
-          <i
-            class="pi pi-pencil"
-            aria-hidden="true"
-            style="margin-right: 0.4rem"
-          ></i>
-          Editar
+          <i class="pi pi-pencil" aria-hidden="true"></i>
+          <span>Editar</span>
         </button>
       </div>
     </ng-template>
@@ -629,74 +755,214 @@
     [(visible)]="showEditModal"
     [modal]="true"
     header="Editar usuario"
-    [style]="{ width: '50vw', maxWidth: '800px' }"
-    [breakpoints]="{ '960px': '75vw', '640px': '95vw' }"
+    [style]="{ width: '50vw', maxWidth: '820px' }"
+    [breakpoints]="{ '960px': '78vw', '640px': '95vw' }"
     [contentStyle]="{ 'padding-bottom': '0' }"
   >
-    <div class="edit-user-content" *ngIf="selectedUser">
-      <form #editUserForm="ngForm" class="edit-form">
-        <!-- Información general (Users) -->
-        <h4 class="detail-subtitle">Información general</h4>
-        <div class="form-grid">
-          <div class="form-group">
-            <label for="editFirstName">Nombre *</label>
-            <input
-              type="text"
-              id="editFirstName"
-              class="form-control"
-              name="first_name"
-              [(ngModel)]="editForm.first_name"
-              required
-              minlength="2"
-            />
+    <div class="edit-user-content new-user-modal-body" *ngIf="selectedUser">
+      <!-- Encabezado resumen del usuario -->
+      <div class="edit-user-summary">
+        <div class="edit-summary-avatar">
+          <img
+            *ngIf="
+              editForm.image_url || selectedUser.image_url;
+              else editAvatarIcon
+            "
+            [src]="
+              resolveImageUrl(editForm.image_url || selectedUser.image_url)
+            "
+            alt="Foto de perfil"
+          />
+          <ng-template #editAvatarIcon>
+            <i class="pi pi-user" aria-hidden="true"></i>
+          </ng-template>
+        </div>
+        <div class="edit-summary-meta">
+          <div class="edit-summary-title-row">
+            <strong>
+              {{
+                (
+                  (editForm.first_name || "") +
+                  " " +
+                  (editForm.last_name || "")
+                ).trim() || selectedUser.name
+              }}
+            </strong>
+            <span class="badge-role">{{ selectedUser.role }}</span>
           </div>
+          <span class="edit-summary-email">{{ selectedUser.email }}</span>
+        </div>
+        <div class="edit-summary-badges">
+          <span
+            class="badge-status"
+            [ngClass]="{
+              'status-active': editForm.status === 'active',
+              'status-blocked': editForm.status !== 'active',
+            }"
+          >
+            {{ formatUserStatus(editForm.status) }}
+            <i
+              class="pi"
+              [ngClass]="{
+                'pi-check-circle': editForm.status === 'active',
+                'pi-ban': editForm.status !== 'active',
+              }"
+            ></i>
+          </span>
+          <span
+            *ngIf="isRolePending(editForm.approval_status)"
+            class="edit-pending-pill"
+          >
+            <i class="pi pi-clock" aria-hidden="true"></i>
+            {{ formatApprovalStatus(editForm.approval_status) }}
+          </span>
+        </div>
+      </div>
+
+      <form
+        #editUserForm="ngForm"
+        class="edit-form new-user-modal-body"
+        novalidate
+      >
+        <!-- Información general -->
+        <h4 class="detail-subtitle edit-section-heading">
+          <i class="pi pi-id-card" aria-hidden="true"></i>
+          <span>Información general</span>
+        </h4>
+
+        <div class="new-user-row">
           <div class="form-group">
-            <label for="editLastName">Apellido *</label>
-            <input
-              type="text"
-              id="editLastName"
-              class="form-control"
-              name="last_name"
-              [(ngModel)]="editForm.last_name"
-              required
-              minlength="2"
-            />
+            <div class="field-label-row">
+              <label for="editFirstName">Nombre *</label>
+              <span class="field-counter"
+                >{{ (editForm.first_name || "").length }}/{{
+                  limits.firstNameMax
+                }}</span
+              >
+            </div>
+            <div class="p-input-icon-left w-full" style="width: 100%">
+              <i class="pi pi-user"></i>
+              <input
+                type="text"
+                id="editFirstName"
+                pInputText
+                class="w-full"
+                name="first_name"
+                [(ngModel)]="editForm.first_name"
+                (blur)="markEditUserTouched('first_name')"
+                [attr.maxlength]="limits.firstNameMax"
+                [ngClass]="{ invalid: showEditUserFieldError('first_name') }"
+                placeholder="Ej: Juan"
+                style="width: 100%"
+              />
+            </div>
+            <p *ngIf="showEditUserFieldError('first_name')" class="input-error">
+              {{ editUserErrors.first_name }}
+            </p>
           </div>
+
+          <div class="form-group">
+            <div class="field-label-row">
+              <label for="editLastName">Apellido *</label>
+              <span class="field-counter"
+                >{{ (editForm.last_name || "").length }}/{{
+                  limits.lastNameMax
+                }}</span
+              >
+            </div>
+            <div class="p-input-icon-left w-full" style="width: 100%">
+              <i class="pi pi-user"></i>
+              <input
+                type="text"
+                id="editLastName"
+                pInputText
+                class="w-full"
+                name="last_name"
+                [(ngModel)]="editForm.last_name"
+                (blur)="markEditUserTouched('last_name')"
+                [attr.maxlength]="limits.lastNameMax"
+                [ngClass]="{ invalid: showEditUserFieldError('last_name') }"
+                placeholder="Ej: Pérez"
+                style="width: 100%"
+              />
+            </div>
+            <p *ngIf="showEditUserFieldError('last_name')" class="input-error">
+              {{ editUserErrors.last_name }}
+            </p>
+          </div>
+        </div>
+
+        <div class="new-user-row">
           <div class="form-group">
             <label for="editEmail">Email</label>
-            <input
-              type="email"
-              id="editEmail"
-              class="form-control"
-              name="email"
-              [value]="selectedUser.email"
-              readonly
-              disabled
-              title="El email no se puede modificar por razones de seguridad"
-            />
+            <div class="p-input-icon-left w-full" style="width: 100%">
+              <i class="pi pi-envelope"></i>
+              <input
+                type="email"
+                id="editEmail"
+                pInputText
+                class="w-full input-readonly"
+                name="email"
+                [value]="selectedUser.email"
+                readonly
+                disabled
+                title="El email no se puede modificar por razones de seguridad"
+                style="width: 100%"
+              />
+            </div>
+            <p class="input-hint">
+              No editable por motivos de seguridad de la cuenta.
+            </p>
           </div>
+
           <div class="form-group">
-            <label for="editPhone">Teléfono *</label>
-            <input
-              type="text"
-              id="editPhone"
-              class="form-control"
-              name="phone"
-              [(ngModel)]="editForm.phone"
-              required
-            />
+            <div class="field-label-row">
+              <label for="editPhone">Teléfono *</label>
+              <span class="field-counter"
+                >{{ (editForm.phone || "").length }}/{{ limits.phoneMax }}</span
+              >
+            </div>
+            <div class="p-input-icon-left w-full" style="width: 100%">
+              <i class="pi pi-phone"></i>
+              <input
+                type="tel"
+                inputmode="tel"
+                id="editPhone"
+                pInputText
+                class="w-full"
+                name="phone"
+                [(ngModel)]="editForm.phone"
+                (blur)="markEditUserTouched('phone')"
+                [attr.maxlength]="limits.phoneMax"
+                [ngClass]="{ invalid: showEditUserFieldError('phone') }"
+                placeholder="Ej: +54 9 351 555-0100"
+                style="width: 100%"
+              />
+            </div>
+            <p *ngIf="showEditUserFieldError('phone')" class="input-error">
+              {{ editUserErrors.phone }}
+            </p>
           </div>
+        </div>
+
+        <div class="new-user-row">
           <div class="form-group">
             <label for="editStatus">Estado general</label>
-            <select
-              id="editStatus"
-              class="form-control"
-              name="status"
-              [(ngModel)]="editForm.status"
-            >
-              <option value="active">Activo</option>
-              <option value="suspended">Bloqueado</option>
-            </select>
+            <div class="select-wrapper w-full">
+              <select
+                id="editStatus"
+                class="form-control edit-select"
+                name="status"
+                [(ngModel)]="editForm.status"
+              >
+                <option value="active">Activo</option>
+                <option value="blocked">Bloqueado</option>
+              </select>
+              <i class="pi pi-chevron-down select-icon" aria-hidden="true"></i>
+            </div>
+            <p class="input-hint">
+              Las cuentas bloqueadas no pueden iniciar sesión.
+            </p>
           </div>
 
           <div
@@ -707,21 +973,24 @@
               isRolePending(originalApprovalStatus)
             "
           >
-            <label for="editRoleStatus">Estado de Rol</label>
-            <select
-              id="editRoleStatus"
-              class="form-control"
-              name="approval_status"
-              [(ngModel)]="editForm.approval_status"
-            >
-              <option value="approved">Aprobado</option>
-              <option value="pending">Pendiente</option>
-              <option value="rejected">Rechazado</option>
-            </select>
-            <small class="input-hint"
-              >Al aprobar, el usuario recibe un email. Al rechazar, la cuenta se
-              elimina y recibe un email de aviso.</small
-            >
+            <label for="editRoleStatus">Estado de aprobación</label>
+            <div class="select-wrapper w-full">
+              <select
+                id="editRoleStatus"
+                class="form-control edit-select"
+                name="approval_status"
+                [(ngModel)]="editForm.approval_status"
+              >
+                <option value="approved">Aprobado</option>
+                <option value="pending">Pendiente</option>
+                <option value="rejected">Rechazado</option>
+              </select>
+              <i class="pi pi-chevron-down select-icon" aria-hidden="true"></i>
+            </div>
+            <p class="input-hint">
+              Al aprobar, el usuario recibe un email. Al rechazar, la cuenta se
+              elimina y recibe un aviso por email.
+            </p>
           </div>
         </div>
 
@@ -733,24 +1002,40 @@
           "
         >
           <hr class="detail-divider" />
-          <h4 class="detail-subtitle">
-            Información del Rol ({{ selectedUser.role }})
+          <h4 class="detail-subtitle edit-section-heading">
+            <i class="pi pi-briefcase" aria-hidden="true"></i>
+            <span>Información del rol ({{ selectedUser.role }})</span>
           </h4>
 
-          <div class="form-grid">
-            <!-- Campos Participante -->
-            <ng-container
-              *ngIf="selectedUser.originalUser?.role_id === 'role_participant'"
-            >
+          <!-- Campos Participante -->
+          <ng-container
+            *ngIf="selectedUser.originalUser?.role_id === 'role_participant'"
+          >
+            <div class="new-user-row">
               <div class="form-group">
-                <label for="editDNI">DNI</label>
+                <div class="field-label-row">
+                  <label for="editDNI">DNI</label>
+                  <span class="field-counter"
+                    >{{ (editForm.dni || "").length }}/{{ dniMaxLength }}</span
+                  >
+                </div>
                 <input
                   type="text"
+                  inputmode="numeric"
                   id="editDNI"
-                  class="form-control"
+                  pInputText
+                  class="w-full"
                   name="dni"
                   [(ngModel)]="editForm.dni"
+                  (blur)="markEditUserTouched('dni')"
+                  [attr.maxlength]="dniMaxLength"
+                  [ngClass]="{ invalid: showEditUserFieldError('dni') }"
+                  placeholder="Sin puntos, ej: 30111222"
+                  style="width: 100%"
                 />
+                <p *ngIf="showEditUserFieldError('dni')" class="input-error">
+                  {{ editUserErrors.dni }}
+                </p>
               </div>
               <div class="form-group">
                 <label for="editBirthdate">Fecha de nacimiento *</label>
@@ -760,35 +1045,75 @@
                   class="form-control"
                   name="birthdate"
                   [(ngModel)]="editForm.birthdate"
-                  required
+                  (blur)="markEditUserTouched('birthdate')"
+                  [max]="todayIsoDate"
+                  [ngClass]="{ invalid: showEditUserFieldError('birthdate') }"
                 />
+                <p
+                  *ngIf="showEditUserFieldError('birthdate')"
+                  class="input-error"
+                >
+                  {{ editUserErrors.birthdate }}
+                </p>
               </div>
+            </div>
+
+            <div class="new-user-row">
               <div class="form-group">
                 <label for="editGender">Género</label>
-                <select
-                  id="editGender"
-                  class="form-control"
-                  name="gender"
-                  [(ngModel)]="editForm.gender"
-                >
-                  <option value="Masculino">Masculino</option>
-                  <option value="Femenino">Femenino</option>
-                  <option value="Otro">Otro</option>
-                  <option value="Prefiero no decirlo">
-                    Prefiero no decirlo
-                  </option>
-                </select>
+                <div class="select-wrapper w-full">
+                  <select
+                    id="editGender"
+                    class="form-control edit-select"
+                    name="gender"
+                    [(ngModel)]="editForm.gender"
+                  >
+                    <option value="">Sin especificar</option>
+                    <option value="Masculino">Masculino</option>
+                    <option value="Femenino">Femenino</option>
+                    <option value="Otro">Otro</option>
+                    <option value="Prefiero no decirlo">
+                      Prefiero no decirlo
+                    </option>
+                  </select>
+                  <i
+                    class="pi pi-chevron-down select-icon"
+                    aria-hidden="true"
+                  ></i>
+                </div>
               </div>
               <div class="form-group">
-                <label for="editAddress">Dirección</label>
+                <div class="field-label-row">
+                  <label for="editAddress">Dirección</label>
+                  <span class="field-counter"
+                    >{{ (editForm.address || "").length }}/{{
+                      addressMaxLength
+                    }}</span
+                  >
+                </div>
                 <input
                   type="text"
                   id="editAddress"
-                  class="form-control"
+                  pInputText
+                  class="w-full"
                   name="address"
                   [(ngModel)]="editForm.address"
+                  (blur)="markEditUserTouched('address')"
+                  [attr.maxlength]="addressMaxLength"
+                  [ngClass]="{ invalid: showEditUserFieldError('address') }"
+                  placeholder="Calle, número y barrio"
+                  style="width: 100%"
                 />
+                <p
+                  *ngIf="showEditUserFieldError('address')"
+                  class="input-error"
+                >
+                  {{ editUserErrors.address }}
+                </p>
               </div>
+            </div>
+
+            <div class="new-user-row">
               <div class="form-group">
                 <label for="editEmergencyName"
                   >Nombre del contacto de emergencia</label
@@ -796,204 +1121,196 @@
                 <input
                   type="text"
                   id="editEmergencyName"
-                  class="form-control"
+                  pInputText
+                  class="w-full"
                   name="emergency_contact_name"
                   [(ngModel)]="editForm.emergency_contact_name"
+                  (blur)="markEditUserTouched('emergency_contact_name')"
+                  [ngClass]="{
+                    invalid: showEditUserFieldError('emergency_contact_name'),
+                  }"
+                  placeholder="Ej: Marta Ríos"
+                  style="width: 100%"
                 />
+                <p
+                  *ngIf="showEditUserFieldError('emergency_contact_name')"
+                  class="input-error"
+                >
+                  {{ editUserErrors.emergency_contact_name }}
+                </p>
               </div>
               <div class="form-group">
-                <label for="editEmergencyPhone"
-                  >Tel. del contacto de emergencia</label
-                >
-                <input
-                  type="text"
-                  id="editEmergencyPhone"
-                  class="form-control"
-                  name="emergency_contact_phone"
-                  [(ngModel)]="editForm.emergency_contact_phone"
-                />
-              </div>
-              <div class="form-group">
-                <label for="editImageUrl"
-                  >Foto de perfil (sincronizada con el CV)</label
-                >
-                <div
-                  style="
-                    display: flex;
-                    align-items: center;
-                    gap: 1rem;
-                    margin-top: 0.5rem;
-                  "
-                >
-                  <img
-                    *ngIf="editForm.image_url"
-                    [src]="resolveImageUrl(editForm.image_url)"
-                    alt="Preview"
-                    style="
-                      width: 50px;
-                      height: 50px;
-                      object-fit: cover;
-                      border-radius: 50%;
-                      border: 1px solid #dee2e6;
-                    "
-                  />
+                <div class="field-label-row">
+                  <label for="editEmergencyPhone"
+                    >Tel. del contacto de emergencia</label
+                  >
+                  <span class="field-counter"
+                    >{{ (editForm.emergency_contact_phone || "").length }}/{{
+                      limits.phoneMax
+                    }}</span
+                  >
+                </div>
+                <div class="p-input-icon-left w-full" style="width: 100%">
+                  <i class="pi pi-phone"></i>
                   <input
-                    type="file"
-                    id="editImageUrl"
-                    class="form-control"
-                    accept=".jpg,.jpeg,.png,.webp,.gif"
-                    (change)="onPictureSelected($event)"
-                    [disabled]="uploadingPicture"
+                    type="tel"
+                    inputmode="tel"
+                    id="editEmergencyPhone"
+                    pInputText
+                    class="w-full"
+                    name="emergency_contact_phone"
+                    [(ngModel)]="editForm.emergency_contact_phone"
+                    (blur)="markEditUserTouched('emergency_contact_phone')"
+                    [attr.maxlength]="limits.phoneMax"
+                    [ngClass]="{
+                      invalid: showEditUserFieldError(
+                        'emergency_contact_phone'
+                      ),
+                    }"
+                    placeholder="Ej: +54 9 351 555-0199"
+                    style="width: 100%"
                   />
                 </div>
-                <small *ngIf="uploadingPicture">Subiendo foto...</small>
-              </div>
-              <div class="form-group">
-                <h6 class="mt-3" id="docSubidaLabel">Documentación subida</h6>
-                <ul
-                  class="document-list"
-                  style="list-style: none; padding: 0; margin: 0.5rem 0"
-                  aria-labelledby="docSubidaLabel"
+                <p
+                  *ngIf="showEditUserFieldError('emergency_contact_phone')"
+                  class="input-error"
                 >
-                  <li
-                    *ngFor="let doc of participantDocuments"
-                    style="
-                      display: flex;
-                      justify-content: space-between;
-                      align-items: center;
-                      padding: 0.5rem;
-                      border: 1px solid #eee;
-                      border-radius: 4px;
-                      margin-bottom: 0.5rem;
-                    "
-                  >
-                    <ng-container
-                      *ngIf="editingDocId !== doc.id; else editDocTpl"
-                    >
-                      <a
-                        href="#"
-                        (click)="downloadDocument(doc.id, doc.name, $event)"
-                        style="
-                          text-decoration: none;
-                          color: #2196f3;
-                          cursor: pointer;
-                          flex: 1;
-                          overflow: hidden;
-                          text-overflow: ellipsis;
-                          white-space: nowrap;
-                        "
-                      >
-                        <i class="pi pi-file mr-2"></i> {{ doc.name }}
-                      </a>
-                      <div
-                        style="display: flex; gap: 0.5rem; align-items: center"
-                      >
-                        <button
-                          type="button"
-                          class="btn-action btn-edit"
-                          (click)="startEditDocument(doc)"
-                          [disabled]="uploadingDocument"
-                          title="Editar documento"
-                        >
-                          <i class="pi pi-pencil"></i>
-                        </button>
-                        <button
-                          type="button"
-                          class="btn-action btn-delete"
-                          (click)="deleteDocument(doc.id)"
-                          [disabled]="uploadingDocument"
-                          title="Eliminar documento"
-                        >
-                          <i class="pi pi-trash"></i>
-                        </button>
-                      </div>
-                    </ng-container>
-
-                    <ng-template #editDocTpl>
-                      <div
-                        style="
-                          display: flex;
-                          flex-direction: column;
-                          gap: 0.5rem;
-                          width: 100%;
-                        "
-                      >
-                        <div
-                          style="
-                            display: flex;
-                            gap: 0.5rem;
-                            align-items: center;
-                          "
-                        >
-                          <label
-                            [for]="'editDocName_' + doc.id"
-                            class="sr-only"
-                            style="display: none"
-                            >Nombre del documento</label
-                          >
-                          <input
-                            type="text"
-                            [id]="'editDocName_' + doc.id"
-                            class="form-control"
-                            [(ngModel)]="editingDocName"
-                            name="editDocNameInput_{{ doc.id }}"
-                            placeholder="Nombre del documento"
-                            style="flex: 1"
-                          />
-                          <button
-                            type="button"
-                            class="btn-action"
-                            style="color: #2e7d32"
-                            (click)="saveEditDocument(doc.id)"
-                            [disabled]="uploadingDocument"
-                            title="Guardar cambios"
-                          >
-                            <i class="pi pi-check"></i>
-                          </button>
-                          <button
-                            type="button"
-                            class="btn-action"
-                            style="color: #666"
-                            (click)="cancelEditDocument()"
-                            [disabled]="uploadingDocument"
-                            title="Cancelar"
-                          >
-                            <i class="pi pi-times"></i>
-                          </button>
-                        </div>
-                        <div>
-                          <label
-                            [for]="'replaceDocFile_' + doc.id"
-                            style="
-                              font-size: 0.8rem;
-                              color: #666;
-                              margin-bottom: 0.2rem;
-                              display: block;
-                            "
-                            >Reemplazar archivo en GCP (opcional):</label
-                          >
-                          <input
-                            type="file"
-                            [id]="'replaceDocFile_' + doc.id"
-                            class="form-control"
-                            (change)="onEditDocFileSelected($event)"
-                            [disabled]="uploadingDocument"
-                          />
-                        </div>
-                      </div>
-                    </ng-template>
-                  </li>
-                  <li
-                    *ngIf="participantDocuments.length === 0"
-                    style="color: #666; font-size: 0.9rem"
-                  >
-                    No hay documentos subidos.
-                  </li>
-                </ul>
+                  {{ editUserErrors.emergency_contact_phone }}
+                </p>
               </div>
+            </div>
+
+            <div class="form-group">
+              <label for="editImageUrl"
+                >Foto de perfil (sincronizada con el CV)</label
+              >
+              <div class="edit-avatar-upload">
+                <img
+                  *ngIf="editForm.image_url"
+                  [src]="resolveImageUrl(editForm.image_url)"
+                  alt="Vista previa de la foto de perfil"
+                  class="edit-avatar-preview"
+                />
+                <input
+                  type="file"
+                  id="editImageUrl"
+                  class="form-control"
+                  accept=".jpg,.jpeg,.png,.webp,.gif"
+                  (change)="onPictureSelected($event)"
+                  [disabled]="uploadingPicture"
+                />
+              </div>
+              <small *ngIf="uploadingPicture" class="input-hint"
+                >Subiendo foto...</small
+              >
+            </div>
+
+            <div class="edit-docs-section">
+              <h5 class="edit-docs-title" id="docSubidaLabel">
+                <i class="pi pi-folder-open" aria-hidden="true"></i>
+                <span>Documentación subida</span>
+              </h5>
+              <ul class="edit-document-list" aria-labelledby="docSubidaLabel">
+                <li
+                  *ngFor="let doc of participantDocuments"
+                  class="edit-document-item"
+                >
+                  <ng-container
+                    *ngIf="editingDocId !== doc.id; else editDocTpl"
+                  >
+                    <a
+                      href="#"
+                      (click)="downloadDocument(doc.id, doc.name, $event)"
+                      class="edit-document-link"
+                    >
+                      <i class="pi pi-file" aria-hidden="true"></i>
+                      <span>{{ doc.name }}</span>
+                    </a>
+                    <div class="edit-document-actions">
+                      <button
+                        type="button"
+                        class="btn-action btn-edit"
+                        (click)="startEditDocument(doc)"
+                        [disabled]="uploadingDocument"
+                        title="Editar documento"
+                      >
+                        <i class="pi pi-pencil"></i>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-action btn-delete"
+                        (click)="deleteDocument(doc.id)"
+                        [disabled]="uploadingDocument"
+                        title="Eliminar documento"
+                      >
+                        <i class="pi pi-trash"></i>
+                      </button>
+                    </div>
+                  </ng-container>
+
+                  <ng-template #editDocTpl>
+                    <div class="edit-doc-inline">
+                      <div class="edit-doc-inline-row">
+                        <label [for]="'editDocName_' + doc.id" class="sr-only"
+                          >Nombre del documento</label
+                        >
+                        <input
+                          type="text"
+                          [id]="'editDocName_' + doc.id"
+                          pInputText
+                          class="w-full"
+                          [(ngModel)]="editingDocName"
+                          name="editDocNameInput_{{ doc.id }}"
+                          placeholder="Nombre del documento"
+                        />
+                        <button
+                          type="button"
+                          class="btn-action btn-approve"
+                          (click)="saveEditDocument(doc.id)"
+                          [disabled]="uploadingDocument"
+                          title="Guardar cambios"
+                        >
+                          <i class="pi pi-check"></i>
+                        </button>
+                        <button
+                          type="button"
+                          class="btn-action"
+                          (click)="cancelEditDocument()"
+                          [disabled]="uploadingDocument"
+                          title="Cancelar"
+                        >
+                          <i class="pi pi-times"></i>
+                        </button>
+                      </div>
+                      <div>
+                        <label
+                          [for]="'replaceDocFile_' + doc.id"
+                          class="input-hint"
+                          >Reemplazar archivo (opcional):</label
+                        >
+                        <input
+                          type="file"
+                          [id]="'replaceDocFile_' + doc.id"
+                          class="form-control"
+                          (change)="onEditDocFileSelected($event)"
+                          [disabled]="uploadingDocument"
+                        />
+                      </div>
+                    </div>
+                  </ng-template>
+                </li>
+                <li
+                  *ngIf="participantDocuments.length === 0"
+                  class="edit-document-empty"
+                >
+                  No hay documentos subidos.
+                </li>
+              </ul>
 
               <div class="form-group">
-                <label for="newDocFile">Subir nuevo documento</label>
+                <label for="newDocFile"
+                  >Subir nuevo documento (máx. 5 MB)</label
+                >
                 <input
                   type="file"
                   id="newDocFile"
@@ -1001,69 +1318,123 @@
                   (change)="onDocumentSelected($event)"
                   [disabled]="uploadingDocument"
                 />
-                <small *ngIf="uploadingDocument" style="color: #2196f3"
+                <small *ngIf="uploadingDocument" class="input-hint"
                   >Subiendo documento...</small
                 >
               </div>
-            </ng-container>
+            </div>
+          </ng-container>
 
-            <!-- Campos Empresa -->
-            <ng-container
-              *ngIf="selectedUser.originalUser?.role_id === 'role_company'"
-            >
+          <!-- Campos Empresa -->
+          <ng-container
+            *ngIf="selectedUser.originalUser?.role_id === 'role_company'"
+          >
+            <div class="new-user-row">
               <div class="form-group">
-                <label for="editBusinessName">Razón social *</label>
-                <input
-                  type="text"
-                  id="editBusinessName"
-                  class="form-control"
-                  name="business_name"
-                  [(ngModel)]="editForm.business_name"
-                  required
-                />
+                <div class="field-label-row">
+                  <label for="editBusinessName">Razón social *</label>
+                  <span class="field-counter"
+                    >{{ (editForm.business_name || "").length }}/{{
+                      businessNameMaxLength
+                    }}</span
+                  >
+                </div>
+                <div class="p-input-icon-left w-full" style="width: 100%">
+                  <i class="pi pi-building"></i>
+                  <input
+                    type="text"
+                    id="editBusinessName"
+                    pInputText
+                    class="w-full"
+                    name="business_name"
+                    [(ngModel)]="editForm.business_name"
+                    (blur)="markEditUserTouched('business_name')"
+                    [attr.maxlength]="businessNameMaxLength"
+                    [ngClass]="{
+                      invalid: showEditUserFieldError('business_name'),
+                    }"
+                    placeholder="Ej: Solares SA"
+                    style="width: 100%"
+                  />
+                </div>
+                <p
+                  *ngIf="showEditUserFieldError('business_name')"
+                  class="input-error"
+                >
+                  {{ editUserErrors.business_name }}
+                </p>
               </div>
               <div class="form-group">
                 <label for="editCuit">CUIT *</label>
                 <input
                   type="text"
+                  inputmode="numeric"
                   id="editCuit"
-                  class="form-control"
+                  pInputText
+                  class="w-full"
                   name="cuit"
                   [(ngModel)]="editForm.cuit"
-                  required
+                  (blur)="markEditUserTouched('cuit')"
+                  [attr.maxlength]="13"
+                  [ngClass]="{ invalid: showEditUserFieldError('cuit') }"
+                  placeholder="Ej: 30-71234567-8"
+                  style="width: 100%"
                 />
+                <p *ngIf="showEditUserFieldError('cuit')" class="input-error">
+                  {{ editUserErrors.cuit }}
+                </p>
               </div>
-            </ng-container>
+            </div>
+          </ng-container>
 
-            <!-- Campos Docente -->
-            <ng-container
-              *ngIf="selectedUser.originalUser?.role_id === 'role_teacher'"
-            >
+          <!-- Campos Docente -->
+          <ng-container
+            *ngIf="selectedUser.originalUser?.role_id === 'role_teacher'"
+          >
+            <div class="new-user-row">
               <div class="form-group">
-                <label for="editSpecialization">Especialización</label>
+                <div class="field-label-row">
+                  <label for="editSpecialization">Especialización</label>
+                  <span class="field-counter"
+                    >{{ (editForm.specialization || "").length }}/{{
+                      specializationMaxLength
+                    }}</span
+                  >
+                </div>
                 <input
                   type="text"
                   id="editSpecialization"
-                  class="form-control"
+                  pInputText
+                  class="w-full"
                   name="specialization"
                   [(ngModel)]="editForm.specialization"
+                  (blur)="markEditUserTouched('specialization')"
+                  [attr.maxlength]="specializationMaxLength"
+                  [ngClass]="{
+                    invalid: showEditUserFieldError('specialization'),
+                  }"
+                  placeholder="Ej: Desarrollo web"
+                  style="width: 100%"
                 />
+                <p
+                  *ngIf="showEditUserFieldError('specialization')"
+                  class="input-error"
+                >
+                  {{ editUserErrors.specialization }}
+                </p>
               </div>
-              <div
-                class="form-group checkbox-group"
-                style="align-self: center; margin-top: 1.5rem"
-              >
+              <div class="form-group checkbox-group edit-teacher-flag">
                 <label class="checkbox-label">
                   <input
                     type="checkbox"
                     name="is_external"
                     [(ngModel)]="editForm.is_external"
                   />
-                  Docente externo
+                  <span>Docente externo (biblioteca pública)</span>
                 </label>
               </div>
-            </ng-container>
-          </div>
+            </div>
+          </ng-container>
         </ng-container>
       </form>
     </div>
@@ -1076,8 +1447,12 @@
         >
           Cancelar
         </button>
-        <!-- Usamos ViewChild o ngForm en el html, pero por simplicidad solo llamamos saveEdit. Validamos en TS si es necesario -->
-        <button type="button" class="btn-save" (click)="saveEdit()">
+        <button
+          type="button"
+          class="btn-save"
+          (click)="submitEdit()"
+          [disabled]="!isEditUserFormValid"
+        >
           Guardar cambios
         </button>
       </div>

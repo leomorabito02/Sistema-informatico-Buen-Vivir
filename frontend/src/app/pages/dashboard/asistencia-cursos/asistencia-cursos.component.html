@@ -3,83 +3,190 @@
     <div>
       <h1 class="page-title">Asistencia por curso</h1>
       <p class="page-subtitle">
-        La asistencia se registra cuando el participante entrega la actividad.
+        Elegí un curso activo para ver la asistencia. Se registra cuando el
+        participante entrega cada actividad.
       </p>
     </div>
   </div>
 
-  <app-error-state *ngIf="error" [message]="error"></app-error-state>
+  <app-error-state
+    *ngIf="error"
+    [message]="error"
+    (retry)="retry()"
+  ></app-error-state>
 
   <app-loading-state
     *ngIf="loadingCourses"
     variant="list"
-    [rows]="1"
-    label="Cargando cursos…"
+    [rows]="3"
+    label="Cargando cursos activos…"
   ></app-loading-state>
 
   <ng-container *ngIf="!loadingCourses">
     <app-empty-state
-      *ngIf="courseOptions.length === 0 && !error"
+      *ngIf="activeCourses.length === 0 && !error"
       [compact]="true"
     >
-      No hay cursos publicados todavía.
+      No hay cursos activos todavía.
     </app-empty-state>
 
-    <div *ngIf="courseOptions.length > 0" class="toolbar">
-      <div class="course-picker">
-        <label for="curso-asistencia">Curso</label>
-        <p-select
-          inputId="curso-asistencia"
-          [options]="courseOptions"
-          optionLabel="label"
-          optionValue="value"
-          [(ngModel)]="selectedCourseId"
-          (onChange)="onCourseChange()"
-          placeholder="Elegí un curso"
-          [filter]="true"
-          filterPlaceholder="Buscar curso"
-          appendTo="body"
-        ></p-select>
+    <ng-container *ngIf="activeCourses.length > 0">
+      <div class="courses-filter" *ngIf="activeCourses.length > 1">
+        <label for="buscar-curso-asistencia" class="sr-only"
+          >Buscar curso activo</label
+        >
+        <i class="pi pi-search courses-search-icon" aria-hidden="true"></i>
+        <input
+          id="buscar-curso-asistencia"
+          type="search"
+          class="courses-search-input"
+          [(ngModel)]="searchTerm"
+          placeholder="Buscar curso activo..."
+        />
       </div>
-      <p-button
+
+      <app-empty-state *ngIf="filteredCourses.length === 0" [compact]="true">
+        No se encontraron cursos activos que coincidan con la búsqueda.
+      </app-empty-state>
+
+      <div class="courses-grid" *ngIf="filteredCourses.length > 0">
+        <button
+          *ngFor="let course of filteredCourses"
+          type="button"
+          class="course-card"
+          [class.course-card--selected]="selectedCourseId === course.id"
+          [attr.aria-pressed]="selectedCourseId === course.id"
+          (click)="selectCourse(course.id)"
+        >
+          <span class="course-card__title">{{
+            course.title || course.id
+          }}</span>
+          <span
+            class="course-card__meta"
+            *ngIf="course.mode || course.duration || course.trainingArea?.name"
+          >
+            <span *ngIf="course.trainingArea?.name">{{
+              course.trainingArea?.name
+            }}</span>
+            <span *ngIf="course.mode">{{ course.mode }}</span>
+            <span *ngIf="course.duration">{{ course.duration }}</span>
+          </span>
+          <span
+            class="course-card__teacher"
+            *ngIf="course.responsibleTeacherName"
+          >
+            <i class="pi pi-user" aria-hidden="true"></i>
+            <span>{{ course.responsibleTeacherName }}</span>
+          </span>
+        </button>
+      </div>
+
+      <section
+        #matrixSection
+        class="matrix-section"
         *ngIf="selectedCourseId"
-        label="Gestionar actividades"
-        icon="pi pi-list-check"
-        [outlined]="true"
-        [routerLink]="['/dashboard/cursos', selectedCourseId]"
-      ></p-button>
-      <div class="descargas" *ngIf="puedeDescargar">
-        <p-button
-          label="Excel"
-          icon="pi pi-file-excel"
-          [outlined]="true"
-          [loading]="generandoReporte === 'excel'"
-          [disabled]="generandoReporte !== null"
-          ariaLabel="Descargar reporte de asistencia en Excel"
-          (onClick)="descargar('excel')"
-        ></p-button>
-        <p-button
-          label="PDF"
-          icon="pi pi-file-pdf"
-          [outlined]="true"
-          [loading]="generandoReporte === 'pdf'"
-          [disabled]="generandoReporte !== null"
-          ariaLabel="Descargar reporte de asistencia en PDF"
-          (onClick)="descargar('pdf')"
-        ></p-button>
-      </div>
-    </div>
+        aria-label="Asistencia del curso seleccionado"
+      >
+        <div class="toolbar">
+          <div class="toolbar-title-group">
+            <button
+              *ngIf="activeCourses.length > 1"
+              type="button"
+              class="btn-back-courses"
+              (click)="clearSelection()"
+            >
+              <i class="pi pi-arrow-left" aria-hidden="true"></i>
+              <span>Cambiar curso</span>
+            </button>
+            <h2 class="selected-course-title" *ngIf="selectedCourse">
+              {{ selectedCourse.title || selectedCourse.id }}
+            </h2>
+          </div>
+          <div class="toolbar-actions">
+            <p-button
+              label="Gestionar actividades"
+              icon="pi pi-list-check"
+              [outlined]="true"
+              [routerLink]="['/dashboard/cursos', selectedCourseId]"
+            ></p-button>
+            <div class="descargas" *ngIf="puedeDescargar">
+              <p-button
+                label="Excel"
+                icon="pi pi-file-excel"
+                [outlined]="true"
+                [loading]="generandoReporte === 'excel'"
+                [disabled]="generandoReporte !== null"
+                ariaLabel="Descargar reporte de asistencia en Excel"
+                (onClick)="descargar('excel')"
+              ></p-button>
+              <p-button
+                label="PDF"
+                icon="pi pi-file-pdf"
+                [outlined]="true"
+                [loading]="generandoReporte === 'pdf'"
+                [disabled]="generandoReporte !== null"
+                ariaLabel="Descargar reporte de asistencia en PDF"
+                (onClick)="descargar('pdf')"
+              ></p-button>
+            </div>
+          </div>
+        </div>
 
-    <app-loading-state
-      *ngIf="loadingMatrix"
-      variant="table"
-      label="Cargando asistencia…"
-    ></app-loading-state>
+        <div class="matrix-summary-bar" *ngIf="showSummary">
+          <div class="kpi-strip">
+            <div class="kpi-chip">
+              <span class="kpi-chip__label">Participantes</span>
+              <strong class="kpi-chip__value">{{ rows.length }}</strong>
+            </div>
+            <div class="kpi-chip">
+              <span class="kpi-chip__label">Actividades</span>
+              <strong class="kpi-chip__value">{{ activities.length }}</strong>
+            </div>
+            <div class="kpi-chip kpi-chip--accent">
+              <span class="kpi-chip__label">Asistencia promedio</span>
+              <strong class="kpi-chip__value"
+                >{{ averageAttendancePercent }}%</strong
+              >
+            </div>
+          </div>
 
-    <app-attendance-matrix
-      *ngIf="selectedCourseId && !loadingMatrix"
-      [activities]="activities"
-      [rows]="rows"
-    ></app-attendance-matrix>
+          <div class="courses-filter matrix-participant-filter">
+            <label for="buscar-participante-asistencia" class="sr-only"
+              >Buscar participante</label
+            >
+            <i class="pi pi-search courses-search-icon" aria-hidden="true"></i>
+            <input
+              id="buscar-participante-asistencia"
+              type="search"
+              class="courses-search-input"
+              [(ngModel)]="participantSearch"
+              placeholder="Filtrar participante..."
+            />
+          </div>
+        </div>
+
+        <app-loading-state
+          *ngIf="loadingMatrix"
+          variant="table"
+          label="Cargando asistencia…"
+        ></app-loading-state>
+
+        <app-empty-state
+          *ngIf="showSummary && filteredRows.length === 0"
+          [compact]="true"
+        >
+          No se encontraron participantes que coincidan con la búsqueda.
+        </app-empty-state>
+
+        <app-attendance-matrix
+          *ngIf="
+            !loadingMatrix &&
+            (filteredRows.length > 0 || rows.length === 0 || !activities.length)
+          "
+          [activities]="activities"
+          [rows]="filteredRows"
+        ></app-attendance-matrix>
+      </section>
+    </ng-container>
   </ng-container>
 </div>

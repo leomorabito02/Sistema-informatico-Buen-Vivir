@@ -11,7 +11,7 @@
         icon="pi pi-refresh"
         (onClick)="loadNotifications()"
         [loading]="loading"
-        styleClass="p-button-outlined p-button-secondary p-button-sm mr-2"
+        styleClass="p-button-outlined p-button-secondary p-button-sm"
       ></p-button>
       <p-button
         label="Marcar todas como leídas"
@@ -99,35 +99,40 @@
     <span>{{ pushFeedbackError }}</span>
   </div>
 
-  <output
-    *ngIf="pushFeedbackSuccess"
-    class="feedback-banner success mb-3 p-3 border-round"
-  >
-    <i class="pi pi-check-circle mr-2" aria-hidden="true"></i>
+  <output *ngIf="pushFeedbackSuccess" class="feedback-banner success mb-3">
+    <i class="pi pi-check-circle" aria-hidden="true"></i>
     <span>{{ pushFeedbackSuccess }}</span>
   </output>
 
   <!-- Navigation Tabs: Inbox vs Preferences -->
-  <div class="view-tabs mb-4">
+  <div
+    class="view-tabs mb-4"
+    role="tablist"
+    aria-label="Secciones de notificaciones"
+  >
     <button
       type="button"
       class="view-tab"
+      role="tab"
+      [attr.aria-selected]="activeTab === 'inbox'"
       [class.active]="activeTab === 'inbox'"
       (click)="setActiveTab('inbox')"
     >
-      <i class="pi pi-bell mr-1"></i>
+      <i class="pi pi-bell" aria-hidden="true"></i>
       Mis notificaciones
-      <span *ngIf="unreadCount > 0" class="pill-badge unread-badge ml-1">{{
+      <span *ngIf="unreadCount > 0" class="pill-badge unread-badge">{{
         unreadCount
       }}</span>
     </button>
     <button
       type="button"
       class="view-tab"
+      role="tab"
+      [attr.aria-selected]="activeTab === 'preferences'"
       [class.active]="activeTab === 'preferences'"
       (click)="setActiveTab('preferences')"
     >
-      <i class="pi pi-sliders-h mr-1"></i>
+      <i class="pi pi-sliders-h" aria-hidden="true"></i>
       Configuración de preferencias
     </button>
   </div>
@@ -135,10 +140,12 @@
   <!-- Inbox View -->
   <ng-container *ngIf="activeTab === 'inbox'">
     <!-- Filter Pills -->
-    <div class="filters-bar my-3">
+    <fieldset class="filters-bar my-3">
+      <legend class="sr-only">Filtrar avisos</legend>
       <button
         type="button"
         class="filter-pill"
+        [attr.aria-pressed]="currentFilter === 'all'"
         [class.active]="currentFilter === 'all'"
         (click)="setFilter('all')"
       >
@@ -148,13 +155,14 @@
       <button
         type="button"
         class="filter-pill"
+        [attr.aria-pressed]="currentFilter === 'unread'"
         [class.active]="currentFilter === 'unread'"
         (click)="setFilter('unread')"
       >
         No leídas
         <span class="pill-badge unread-badge">{{ unreadCount }}</span>
       </button>
-    </div>
+    </fieldset>
 
     <!-- Error State -->
     <div *ngIf="error" class="error-banner mb-3">
@@ -197,76 +205,82 @@
       *ngIf="!loading && displayedNotifications.length > 0"
       class="notifications-list"
     >
-      <div
+      <article
         *ngFor="let notif of displayedNotifications"
-        class="notification-item-wrapper mb-3"
+        class="notification-card"
+        [class.unread]="!notif.is_read"
       >
-        <p-card
-          styleClass="p-card-shadow notification-card"
-          [class.unread]="!notif.is_read"
-          tabindex="0"
-          role="article"
-          (click)="viewDetails(notif)"
-          (keydown.enter)="viewDetails(notif)"
-          (keydown.space)="viewDetails(notif)"
+        <div
+          class="category-icon-chip"
+          [ngClass]="notif.category"
+          aria-hidden="true"
         >
-          <div class="notification-content">
-            <div class="notification-header">
-              <div class="title-row">
-                <span
-                  *ngIf="!notif.is_read"
-                  class="unread-dot"
-                  title="No leída"
-                ></span>
-                <strong class="notification-title">{{ notif.title }}</strong>
-                <p-tag
-                  [value]="getCategoryLabel(notif.category)"
-                  [severity]="getCategorySeverity(notif.category)"
-                  styleClass="category-tag text-xs"
-                ></p-tag>
-                <p-tag
-                  *ngIf="notif.is_critical"
-                  value="Importante"
-                  severity="danger"
-                  styleClass="text-xs"
-                ></p-tag>
-              </div>
-              <span class="text-xs text-muted date-text">
-                {{ formatDate(notif.created_at) }}
-              </span>
+          <i [class]="getCategoryIcon(notif.category)"></i>
+        </div>
+
+        <div class="notification-main">
+          <div class="notification-header">
+            <div class="title-row">
+              <span
+                *ngIf="!notif.is_read"
+                class="unread-dot"
+                title="No leída"
+                aria-label="No leída"
+              ></span>
+              <button
+                type="button"
+                class="notification-title-btn"
+                (click)="viewDetails(notif)"
+              >
+                {{ notif.title }}
+              </button>
+              <p-tag
+                [value]="getCategoryLabel(notif.category)"
+                [severity]="getCategorySeverity(notif.category)"
+                styleClass="category-tag text-xs"
+              ></p-tag>
+              <p-tag
+                *ngIf="notif.is_critical"
+                value="Importante"
+                severity="danger"
+                styleClass="text-xs"
+              ></p-tag>
             </div>
+            <time class="date-text">
+              {{ formatDate(notif.created_at) }}
+            </time>
+          </div>
 
-            <p class="notification-message">
-              {{ notif.message }}
-            </p>
+          <p class="notification-message">
+            {{ notif.message }}
+          </p>
 
-            <div class="notification-footer">
-              <div class="action-buttons">
-                <p-button
-                  label="Ver detalle"
-                  icon="pi pi-eye"
-                  (onClick)="viewDetails(notif)"
-                  styleClass="p-button-text p-button-sm p-button-secondary mr-1"
-                ></p-button>
-                <p-button
-                  *ngIf="!notif.is_read"
-                  label="Marcar leída"
-                  icon="pi pi-check"
-                  (onClick)="markAsRead(notif, $event)"
-                  styleClass="p-button-text p-button-sm p-button-success mr-1"
-                ></p-button>
-                <p-button
-                  label="Eliminar"
-                  icon="pi pi-trash"
-                  (onClick)="deleteNotification(notif, $event)"
-                  styleClass="p-button-text p-button-sm p-button-danger"
-                  title="Eliminar definitivamente"
-                ></p-button>
-              </div>
+          <div class="notification-footer">
+            <div class="action-buttons">
+              <p-button
+                label="Ver detalle"
+                icon="pi pi-eye"
+                (onClick)="viewDetails(notif)"
+                styleClass="p-button-text p-button-sm p-button-secondary"
+              ></p-button>
+              <p-button
+                *ngIf="!notif.is_read"
+                label="Marcar leída"
+                icon="pi pi-check"
+                (onClick)="markAsRead(notif, $event)"
+                styleClass="p-button-text p-button-sm p-button-success"
+              ></p-button>
+              <p-button
+                label="Eliminar"
+                icon="pi pi-trash"
+                (onClick)="deleteNotification(notif, $event)"
+                styleClass="p-button-text p-button-sm p-button-danger"
+                title="Eliminar definitivamente"
+              ></p-button>
             </div>
           </div>
-        </p-card>
-      </div>
+        </div>
+      </article>
     </div>
   </ng-container>
 
@@ -300,10 +314,11 @@
         ></p-button>
       </div>
 
-      <div
-        class="security-notice mt-3 p-2 border-round surface-100 flex align-items-center gap-2 text-xs text-700"
-      >
-        <i class="pi pi-info-circle text-primary"></i>
+      <div class="security-notice mt-3">
+        <i
+          class="pi pi-info-circle security-notice-icon"
+          aria-hidden="true"
+        ></i>
         <span>
           <strong>Importante:</strong> Los avisos críticos de seguridad (como
           cambios de contraseña o restablecimientos de cuenta) siempre serán
@@ -313,19 +328,20 @@
     </div>
 
     <!-- Alert / Feedback Banners -->
-    <div
+    <output
       *ngIf="preferencesSuccessMessage"
-      class="feedback-banner success mb-3 p-3 border-round"
+      class="feedback-banner success mb-3"
     >
-      <i class="pi pi-check-circle mr-2"></i>
+      <i class="pi pi-check-circle" aria-hidden="true"></i>
       <span>{{ preferencesSuccessMessage }}</span>
-    </div>
+    </output>
 
     <div
       *ngIf="preferencesErrorMessage"
-      class="feedback-banner error mb-3 p-3 border-round"
+      class="feedback-banner error mb-3"
+      role="alert"
     >
-      <i class="pi pi-exclamation-triangle mr-2"></i>
+      <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>{{ preferencesErrorMessage }}</span>
     </div>
 
@@ -341,28 +357,23 @@
     <div *ngIf="!preferencesLoading" class="preferences-grid">
       <div
         *ngFor="let pref of preferences"
-        class="preference-card mb-3 p-3 border-round surface-card border-1"
+        class="preference-card"
         [class.has-changes]="isCategoryChanged(pref)"
       >
-        <div
-          class="flex flex-column md:flex-row md:align-items-center justify-content-between gap-3"
-        >
-          <div class="flex align-items-start gap-3">
-            <div class="pref-icon-wrapper" [ngClass]="pref.category">
+        <div class="preference-card-layout">
+          <div class="preference-info">
+            <div
+              class="category-icon-chip pref-icon-wrapper"
+              [ngClass]="pref.category"
+              aria-hidden="true"
+            >
               <i [class]="getCategoryIcon(pref.category)"></i>
             </div>
-            <div>
-              <div class="flex align-items-center gap-2 mb-1">
-                <h3
-                  class="pref-category-title text-base font-semibold m-0 text-900"
-                >
+            <div class="preference-text">
+              <div class="preference-title-row">
+                <h3 class="pref-category-title">
                   {{ getCategoryLabel(pref.category) }}
                 </h3>
-                <p-tag
-                  [value]="getCategoryLabel(pref.category)"
-                  [severity]="getCategorySeverity(pref.category)"
-                  styleClass="text-xs"
-                ></p-tag>
                 <p-tag
                   [value]="getChannelModeLabel(pref)"
                   [severity]="getChannelModeSeverity(pref)"
@@ -375,20 +386,18 @@
                   Modificado
                 </span>
               </div>
-              <p class="pref-description text-sm text-600 m-0">
+              <p class="pref-description">
                 {{ getCategoryDescription(pref.category) }}
               </p>
             </div>
           </div>
 
           <!-- Channel Toggles -->
-          <div class="channel-toggles flex align-items-center gap-4 flex-wrap">
-            <div class="toggle-group flex align-items-center gap-2">
-              <span
-                class="channel-label text-sm font-medium text-700 flex align-items-center gap-1"
-              >
-                <i class="pi pi-bell text-xs"></i>
-                Push:
+          <div class="channel-toggles">
+            <div class="toggle-group">
+              <span class="channel-label">
+                <i class="pi pi-bell" aria-hidden="true"></i>
+                Push
               </span>
               <p-toggleswitch
                 [(ngModel)]="pref.push_enabled"
@@ -399,12 +408,10 @@
               ></p-toggleswitch>
             </div>
 
-            <div class="toggle-group flex align-items-center gap-2">
-              <span
-                class="channel-label text-sm font-medium text-700 flex align-items-center gap-1"
-              >
-                <i class="pi pi-envelope text-xs"></i>
-                Email:
+            <div class="toggle-group">
+              <span class="channel-label">
+                <i class="pi pi-envelope" aria-hidden="true"></i>
+                Email
               </span>
               <p-toggleswitch
                 [(ngModel)]="pref.email_enabled"
@@ -423,28 +430,29 @@
     <!-- Preferences Bottom Action Bar (Save All Changes) -->
     <div
       *ngIf="!preferencesLoading && preferences.length > 0"
-      class="preferences-action-bar mt-4 p-3 border-round flex flex-column sm:flex-row align-items-center justify-content-between gap-3"
+      class="preferences-action-bar mt-4"
       [class.has-pending-changes]="hasUnsavedChanges"
     >
-      <div class="action-bar-status flex align-items-center gap-2 text-sm">
+      <div class="action-bar-status">
         <i
           [class]="
             hasUnsavedChanges
-              ? 'pi pi-exclamation-circle text-orange-600 font-bold'
-              : 'pi pi-check-circle text-green-700'
+              ? 'pi pi-exclamation-circle status-icon-pending'
+              : 'pi pi-check-circle status-icon-synced'
           "
+          aria-hidden="true"
         ></i>
-        <div>
-          <span *ngIf="hasUnsavedChanges" class="font-semibold text-900">
+        <span>
+          <strong *ngIf="hasUnsavedChanges">
             Tenés cambios pendientes de guardar.
-          </span>
-          <span *ngIf="!hasUnsavedChanges" class="text-700 font-medium">
+          </strong>
+          <ng-container *ngIf="!hasUnsavedChanges">
             Tus canales de notificación están actualizados y sincronizados.
-          </span>
-        </div>
+          </ng-container>
+        </span>
       </div>
 
-      <div class="action-bar-buttons flex align-items-center gap-2">
+      <div class="action-bar-buttons">
         <p-button
           *ngIf="hasUnsavedChanges"
           label="Descartar"

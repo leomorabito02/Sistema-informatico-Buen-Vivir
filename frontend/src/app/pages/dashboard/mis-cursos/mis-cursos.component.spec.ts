@@ -61,7 +61,10 @@ describe("MisCursosComponent", () => {
   });
 
   it("should load my courses on init", () => {
-    const published: any[] = [{ id: "1", title: "Course 1" }];
+    const published: any[] = [
+      { id: "1", title: "Course 1", finalizado: false },
+      { id: "3", title: "Course Finished", finalizado: true },
+    ];
     const drafts: any[] = [{ id: "2", title: "Draft 1" }];
     educationServiceSpy.listMyCourses.and.returnValue(of(published));
     educationServiceSpy.listMyDraftCourses.and.returnValue(of(drafts));
@@ -70,9 +73,15 @@ describe("MisCursosComponent", () => {
 
     expect(educationServiceSpy.listMyCourses).toHaveBeenCalled();
     expect(educationServiceSpy.listMyDraftCourses).toHaveBeenCalled();
-    expect(component.courses).toHaveSize(2);
+    expect(component.courses).toHaveSize(3);
     expect(component.courses[0].publicado).toBeTrue();
-    expect(component.courses[1].publicado).toBeFalse();
+    expect(component.courses[2].publicado).toBeFalse();
+    expect(component.disponiblesCount).toBe(2);
+    expect(component.finalizadosCount).toBe(1);
+    expect(component.displayedCourses.map((c) => c.id)).toEqual(["1", "2"]);
+
+    component.statusTab = "finalizados";
+    expect(component.displayedCourses.map((c) => c.id)).toEqual(["3"]);
     expect(component.loading).toBeFalse();
   });
 
@@ -201,7 +210,7 @@ describe("MisCursosComponent", () => {
       component.confirmDelete();
 
       expect(educationServiceSpy.deleteMyCourse).toHaveBeenCalledWith("c1");
-      expect(component.courses.length).toBe(0);
+      expect(component.courses).toHaveSize(0);
     });
   });
 

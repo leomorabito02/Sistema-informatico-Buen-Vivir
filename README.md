@@ -1,7 +1,7 @@
 # Buen Vivir App
 
-Sistema de gestión interna del **Centro de Ecología Integral** (Centro
-Barrial "La Otra Orilla", Alta Gracia, Córdoba): una aplicación web
+Sistema de gestión interna del **Centro de Ecología Integral Buen Vivir**
+(Alta Gracia, Córdoba): una aplicación web
 progresiva (PWA) con backend de microservicios en Go sobre Google Cloud.
 
 ## Objetivo y problema que resuelve

@@ -3,37 +3,101 @@
     <div>
       <h1 class="page-title">Asistencia personal</h1>
       <p class="page-subtitle">
-        Consultá y descargá las asistencias diarias al centro y entregas de
-        trabajos por curso de cada participante.
+        Elegí un participante activo para consultar y descargar sus asistencias
+        diarias al centro y entregas de trabajos por curso.
       </p>
     </div>
   </div>
 
-  <p-card styleClass="p-card-shadow">
-    <div class="picker-row">
-      <label for="asistencia-personal-picker">Participante</label>
-      <app-participant-picker
-        inputId="asistencia-personal-picker"
-        placeholder="Buscá por nombre, apellido o DNI"
-        (seleccionado)="onParticipanteSeleccionado($event)"
-      ></app-participant-picker>
-    </div>
+  <app-error-state
+    *ngIf="error"
+    [message]="error"
+    (retry)="loadParticipants()"
+  ></app-error-state>
 
-    <div *ngIf="selectedParticipanteId; else emptySelection" class="panel-wrap">
-      <h2 class="participant-heading" *ngIf="selectedParticipanteNombre">
-        {{ selectedParticipanteNombre }}
-      </h2>
+  <app-loading-state
+    *ngIf="loadingParticipants"
+    variant="list"
+    [rows]="4"
+    label="Cargando participantes activos…"
+  ></app-loading-state>
+
+  <ng-container *ngIf="!loadingParticipants">
+    <app-empty-state
+      *ngIf="participants.length === 0 && !error && !selectedParticipanteId"
+      [compact]="true"
+    >
+      No hay participantes activos disponibles todavía.
+    </app-empty-state>
+
+    <ng-container *ngIf="participants.length > 0">
+      <div class="participants-filter" *ngIf="participants.length > 1">
+        <label for="buscar-participante-personal" class="sr-only"
+          >Buscar participante activo</label
+        >
+        <i class="pi pi-search participants-search-icon" aria-hidden="true"></i>
+        <input
+          id="buscar-participante-personal"
+          type="search"
+          class="participants-search-input"
+          [(ngModel)]="searchTerm"
+          placeholder="Filtrar participante activo..."
+        />
+      </div>
+
+      <app-empty-state
+        *ngIf="filteredParticipants.length === 0"
+        [compact]="true"
+      >
+        No se encontraron participantes activos que coincidan con la búsqueda.
+      </app-empty-state>
+
+      <div class="participants-grid" *ngIf="filteredParticipants.length > 0">
+        <button
+          *ngFor="let p of filteredParticipants"
+          type="button"
+          class="participant-card"
+          [class.participant-card--selected]="
+            selectedParticipanteId === p.participanteId
+          "
+          [attr.aria-pressed]="selectedParticipanteId === p.participanteId"
+          (click)="selectParticipant(p)"
+        >
+          <span class="participant-card__avatar" aria-hidden="true">{{
+            p.iniciales
+          }}</span>
+          <span class="participant-card__name">{{ p.nombreCompleto }}</span>
+        </button>
+      </div>
+    </ng-container>
+
+    <section
+      #panelSection
+      class="panel-wrap"
+      *ngIf="selectedParticipanteId"
+      aria-label="Asistencia personal del participante seleccionado"
+    >
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <button
+            *ngIf="participants.length > 1"
+            type="button"
+            class="btn-back-participants"
+            (click)="clearSelection()"
+          >
+            <i class="pi pi-arrow-left" aria-hidden="true"></i>
+            <span>Cambiar participante</span>
+          </button>
+          <h2 class="participant-heading" *ngIf="selectedParticipanteNombre">
+            {{ selectedParticipanteNombre }}
+          </h2>
+        </div>
+      </div>
+
       <app-asistencia-personal-panel
         [participanteId]="selectedParticipanteId"
         [participanteNombre]="selectedParticipanteNombre"
       ></app-asistencia-personal-panel>
-    </div>
-
-    <ng-template #emptySelection>
-      <app-empty-state [compact]="true">
-        Elegí un participante para ver sus asistencias diarias y entregas de
-        trabajos por curso.
-      </app-empty-state>
-    </ng-template>
-  </p-card>
+    </section>
+  </ng-container>
 </div>

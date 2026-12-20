@@ -19,12 +19,17 @@ import { ToastModule } from "primeng/toast";
 import { ConfirmDialogModule } from "primeng/confirmdialog";
 import { MessageModule } from "primeng/message";
 import { TooltipModule } from "primeng/tooltip";
-import { MessageService, ConfirmationService } from "primeng/api";
+import { Menu, MenuModule } from "primeng/menu";
+import { MenuItem, MessageService, ConfirmationService } from "primeng/api";
 
 import { EducationService } from "../../../services/education.service";
 import { UsersService } from "../../../services/users.service";
 import { LoadingStateComponent } from "../../../shared/components/loading-state.component";
 import { PortadaInputComponent } from "../../../shared/components/portada-input.component";
+import {
+  CourseStatusTab,
+  CourseStatusTabsComponent,
+} from "../../../shared/components/course-status-tabs.component";
 import {
   AssetRef,
   Course,
@@ -74,7 +79,9 @@ function normalizarBusqueda(texto: string | undefined): string {
     ConfirmDialogModule,
     MessageModule,
     TooltipModule,
+    MenuModule,
     RouterLink,
+    CourseStatusTabsComponent,
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: "./admin-cursos.component.html",
@@ -91,14 +98,58 @@ export class AdminCursosComponent implements OnInit {
   loading = true;
 
   courses: CourseRow[] = [];
+  courseMenuItems: MenuItem[] = [];
   /** Texto del buscador de la tabla de cursos (filtra por título). */
   busquedaCursos = "";
+  courseStatusTab: CourseStatusTab = "disponibles";
 
-  /** Cursos de la tabla, filtrados por título sin distinguir mayúsculas ni tildes. */
-  get cursosFiltrados(): CourseRow[] {
+  private get cursosPorBusqueda(): CourseRow[] {
     const q = normalizarBusqueda(this.busquedaCursos);
     if (!q) return this.courses;
     return this.courses.filter((c) => normalizarBusqueda(c.title).includes(q));
+  }
+
+  get cursosDisponiblesCount(): number {
+    return this.cursosPorBusqueda.filter((c) => c.publicado && !c.finalizado)
+      .length;
+  }
+
+  get cursosFinalizadosCount(): number {
+    return this.cursosPorBusqueda.filter((c) => c.publicado && !!c.finalizado)
+      .length;
+  }
+
+  get cursosDespublicadosCount(): number {
+    return this.cursosPorBusqueda.filter((c) => !c.publicado).length;
+  }
+
+  /** Cursos de la tabla, filtrados por título y pestaña de estado. */
+  get cursosFiltrados(): CourseRow[] {
+    if (this.courseStatusTab === "despublicados") {
+      return this.cursosPorBusqueda.filter((c) => !c.publicado);
+    }
+    if (this.courseStatusTab === "finalizados") {
+      return this.cursosPorBusqueda.filter(
+        (c) => c.publicado && !!c.finalizado,
+      );
+    }
+    return this.cursosPorBusqueda.filter((c) => c.publicado && !c.finalizado);
+  }
+
+  get emptyCoursesMessage(): string {
+    if (this.courseStatusTab === "despublicados") {
+      return this.busquedaCursos.trim()
+        ? "No hay cursos despublicados que coincidan con la búsqueda."
+        : "No hay cursos despublicados ni borradores.";
+    }
+    if (this.courseStatusTab === "finalizados") {
+      return this.busquedaCursos.trim()
+        ? "No hay cursos finalizados que coincidan con la búsqueda."
+        : "Todavía no hay cursos finalizados.";
+    }
+    return this.busquedaCursos.trim()
+      ? "No hay cursos disponibles que coincidan con la búsqueda."
+      : "No hay cursos disponibles. Creá el primero.";
   }
   areas: TrainingArea[] = [];
   materials: Material[] = [];
@@ -845,6 +896,51 @@ export class AdminCursosComponent implements OnInit {
         });
       },
     });
+  }
+
+  /** Builds and opens the labeled actions menu for a course row. */
+  openCourseActionsMenu(event: Event, course: CourseRow, menu: Menu): void {
+    const items: MenuItem[] = [
+      {
+        label: "Editar curso",
+        icon: "pi pi-pencil",
+        command: () => this.editCourse(course),
+      },
+    ];
+
+    if (!course.publicado) {
+      items.push({
+        label: "Publicar curso",
+        icon: "pi pi-send",
+        command: () => this.togglePublish(course, true),
+      });
+    } else {
+      items.push(
+        {
+          label: course.finalizado ? "Reabrir curso" : "Finalizar curso",
+          icon: course.finalizado ? "pi pi-replay" : "pi pi-check-circle",
+          command: () => this.toggleCourseStatus(course),
+        },
+        {
+          label: "Despublicar curso",
+          icon: "pi pi-eye-slash",
+          command: () => this.togglePublish(course, false),
+        },
+      );
+    }
+
+    items.push(
+      { separator: true },
+      {
+        label: "Eliminar curso",
+        icon: "pi pi-trash",
+        styleClass: "course-menu-danger",
+        command: () => this.deleteCourse(course),
+      },
+    );
+
+    this.courseMenuItems = items;
+    menu.toggle(event);
   }
 
   private saveError(err: Error) {

@@ -78,6 +78,10 @@ func (s *generalAttendanceService) ListByDate(ctx context.Context, fecha, bearer
 
 		view := models.GeneralAttendanceView{ParticipanteID: p.ParticipantID}
 		if u, ok := usersByID[p.UserID]; ok {
+			// Skip blocked or non-active users when status is present.
+			if u.Status != "" && !strings.EqualFold(u.Status, "active") {
+				continue
+			}
 			view.Nombre = u.FirstName
 			view.Apellido = u.LastName
 		} else if u, err := s.authClient.GetParticipantName(ctx, p.ParticipantID, bearerToken); err == nil {

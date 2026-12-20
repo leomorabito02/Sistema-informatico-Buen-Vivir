@@ -31,8 +31,21 @@
   ></app-error-state>
 
   <ng-container *ngIf="!loading && !error">
-    <div class="course-grid" *ngIf="courses.length; else sinCursos">
-      <article class="course-card" *ngFor="let course of courses">
+    <div class="status-tabs-bar">
+      <app-course-status-tabs
+        [activeTab]="statusTab"
+        [disponiblesCount]="disponiblesCount"
+        [finalizadosCount]="finalizadosCount"
+        (activeTabChange)="statusTab = $event"
+      ></app-course-status-tabs>
+    </div>
+
+    <div class="course-grid" *ngIf="displayedCourses.length; else sinCursos">
+      <article
+        class="course-card"
+        [class.course-card--finished]="course.raw.finalizado"
+        *ngFor="let course of displayedCourses"
+      >
         <img
           *ngIf="course.portada"
           [src]="course.portada"
@@ -124,10 +137,7 @@
     </div>
 
     <ng-template #sinCursos>
-      <p class="empty-state">
-        Todavía no tenés cursos. Creá uno con "Nuevo curso": queda pendiente
-        hasta que el administrador lo aprueba y publica.
-      </p>
+      <p class="empty-state">{{ emptyMessage }}</p>
     </ng-template>
   </ng-container>
 </div>

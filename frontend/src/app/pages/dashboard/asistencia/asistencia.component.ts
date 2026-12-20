@@ -1,12 +1,19 @@
-import { Component, OnInit, inject } from "@angular/core";
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  ViewChild,
+  inject,
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { RouterLink } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ButtonModule } from "primeng/button";
-import { SelectModule } from "primeng/select";
 import { MessageService } from "primeng/api";
-import { forkJoin, of } from "rxjs";
-import { map, switchMap } from "rxjs/operators";
+import { Subject, forkJoin, of } from "rxjs";
+import { catchError, map, switchMap } from "rxjs/operators";
 
 import { EducationService } from "../../../services/education.service";
 import { Activity, Course } from "../../../core/models/education.model";
@@ -24,16 +31,10 @@ import {
   reporteAsistenciaCurso,
 } from "../../../shared/utils/reporte-asistencia";
 
-interface Option {
-  label: string;
-  value: string;
-}
-
 /**
- * Historial de asistencia de los cursos del docente responsable
- * (HU-19). Solo consulta: la asistencia la generan las entregas de los
- * participantes; las actividades se gestionan desde el detalle del
- * curso (`/dashboard/cursos/:id`).
+ * Historial de asistencia de los cursos publicados y activos del docente
+ * responsable (HU-19). Lista los cursos directamente para reducir toques,
+ * persiste la selección en `?curso=` y cancela cargas previas con `switchMap`.
  */
 @Component({
   selector: "app-asistencia",
@@ -46,20 +47,28 @@ interface Option {
     FormsModule,
     RouterLink,
     ButtonModule,
-    SelectModule,
     AttendanceMatrixComponent,
   ],
   templateUrl: "./asistencia.component.html",
   styleUrls: ["./asistencia.component.css"],
 })
 export class AsistenciaComponent implements OnInit {
-  private education = inject(EducationService);
-  private toast = inject(MessageService);
+  @ViewChild("matrixSection")
+  private readonly matrixSection?: ElementRef<HTMLElement>;
+
+  private readonly education = inject(EducationService);
+  private readonly toast = inject(MessageService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly matrixLoad$ = new Subject<string | null>();
 
   loadingCourses = true;
   error = "";
 
-  courseOptions: Option[] = [];
+  activeCourses: Course[] = [];
+  searchTerm = "";
+  participantSearch = "";
   selectedCourseId: string | null = null;
 
   loadingMatrix = false;
@@ -67,80 +76,45 @@ export class AsistenciaComponent implements OnInit {
   rows: AttendanceMatrixRow[] = [];
   generandoReporte: FormatoReporte | null = null;
 
-  ngOnInit() {
-    this.education.listMyCourses().subscribe({
-      next: (courses: Course[]) => {
-        this.courseOptions = courses.map((c) => ({
-          label: c.title || c.id,
-          value: c.id,
-        }));
-        this.loadingCourses = false;
-        if (this.courseOptions.length === 1) {
-          this.selectedCourseId = this.courseOptions[0].value;
-          this.onCourseChange();
-        }
-      },
-      error: (err: Error) => {
-        this.error = err.message;
-        this.loadingCourses = false;
-      },
+  get filteredCourses(): Course[] {
+    const q = this.searchTerm.trim().toLowerCase();
+    if (!q) return this.activeCourses;
+    return this.activeCourses.filter((c) => {
+      const haystack = [c.title, c.mode, c.trainingArea?.name]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
     });
   }
 
-  onCourseChange() {
-    this.activities = [];
-    this.rows = [];
-    const cursoId = this.selectedCourseId;
-    if (!cursoId) return;
-    this.loadingMatrix = true;
-    this.error = "";
-
-    forkJoin({
-      enrollments: this.education.listEnrollments(cursoId),
-      activities: this.education.listActivities(cursoId),
-    })
-      .pipe(
-        switchMap(({ enrollments, activities }) =>
-          (activities.length
-            ? forkJoin(
-                activities.map((a) => this.education.listAttendance(a.id)),
-              )
-            : of([])
-          ).pipe(
-            map((porActividad) => ({
-              enrollments,
-              activities,
-              attendance: porActividad.flat(),
-            })),
-          ),
-        ),
-      )
-      .subscribe({
-        next: ({ enrollments, activities, attendance }) => {
-          this.activities = activities;
-          // El endpoint del docente ya trae nombre y apellido; si falta
-          // alguno, la tabla muestra el id.
-          const nombres = new Map<string, string>();
-          for (const e of enrollments) {
-            const nombre = `${e.nombre ?? ""} ${e.apellido ?? ""}`.trim();
-            if (nombre) nombres.set(e.participanteId, nombre);
-          }
-          this.rows = buildAttendanceMatrixRows(
-            enrollments,
-            attendance,
-            nombres,
-          );
-          this.loadingMatrix = false;
-        },
-        error: (err: Error) => {
-          this.error = err.message;
-          this.loadingMatrix = false;
-        },
-      });
+  get filteredRows(): AttendanceMatrixRow[] {
+    const q = this.participantSearch.trim().toLowerCase();
+    if (!q) return this.rows;
+    return this.rows.filter((r) => r.nombre.toLowerCase().includes(q));
   }
 
-  /** Hay algo para descargar: un curso con actividades y participantes. */
-  get puedeDescargar(): boolean {
+  get selectedCourse(): Course | null {
+    if (!this.selectedCourseId) return null;
+    return (
+      this.activeCourses.find((c) => c.id === this.selectedCourseId) ?? null
+    );
+  }
+
+  get averageAttendancePercent(): number {
+    const totalCells = this.rows.length * this.activities.length;
+    if (totalCells === 0) return 0;
+    const activityIds = new Set(this.activities.map((a) => a.id));
+    let presentCount = 0;
+    for (const row of this.rows) {
+      for (const actId of row.presentes) {
+        if (activityIds.has(actId)) presentCount++;
+      }
+    }
+    return Math.round((presentCount / totalCells) * 100);
+  }
+
+  get showSummary(): boolean {
     return (
       !!this.selectedCourseId &&
       !this.loadingMatrix &&
@@ -149,12 +123,157 @@ export class AsistenciaComponent implements OnInit {
     );
   }
 
+  ngOnInit() {
+    this.initMatrixStream();
+    this.loadActiveCourses();
+  }
+
+  private initMatrixStream() {
+    this.matrixLoad$
+      .pipe(
+        switchMap((cursoId) => {
+          this.activities = [];
+          this.rows = [];
+          this.participantSearch = "";
+          if (!cursoId) {
+            this.loadingMatrix = false;
+            return of(null);
+          }
+          this.loadingMatrix = true;
+          this.error = "";
+          return forkJoin({
+            enrollments: this.education.listEnrollments(cursoId),
+            activities: this.education.listActivities(cursoId),
+          }).pipe(
+            switchMap(({ enrollments, activities }) =>
+              (activities.length
+                ? forkJoin(
+                    activities.map((a) => this.education.listAttendance(a.id)),
+                  )
+                : of([])
+              ).pipe(
+                map((porActividad) => ({
+                  enrollments,
+                  activities,
+                  attendance: porActividad.flat(),
+                })),
+              ),
+            ),
+            catchError((err: Error) => {
+              this.error = err.message;
+              this.loadingMatrix = false;
+              return of(null);
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((result) => {
+        if (!result) return;
+        const { enrollments, activities, attendance } = result;
+        this.activities = activities;
+        const nombres = new Map<string, string>();
+        for (const e of enrollments) {
+          const nombre = `${e.nombre ?? ""} ${e.apellido ?? ""}`.trim();
+          if (nombre) nombres.set(e.participanteId, nombre);
+        }
+        this.rows = buildAttendanceMatrixRows(enrollments, attendance, nombres);
+        this.loadingMatrix = false;
+      });
+  }
+
+  loadActiveCourses() {
+    this.loadingCourses = true;
+    this.error = "";
+    this.education
+      .listMyCourses()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (courses: Course[]) => {
+          // listMyCourses() returns published courses assigned to the teacher.
+          this.activeCourses = courses.filter(
+            (c) => !c.finalizado && c.estadoCurso !== "finalizado",
+          );
+          this.loadingCourses = false;
+          this.applyInitialSelection();
+        },
+        error: (err: Error) => {
+          this.error = err.message;
+          this.loadingCourses = false;
+        },
+      });
+  }
+
+  private applyInitialSelection() {
+    const queryCurso = this.route.snapshot.queryParamMap.get("curso");
+    if (queryCurso && this.activeCourses.some((c) => c.id === queryCurso)) {
+      this.selectCourse(queryCurso, false);
+      return;
+    }
+    if (this.activeCourses.length === 1) {
+      this.selectCourse(this.activeCourses[0].id, false);
+    }
+  }
+
+  selectCourse(courseId: string, scrollToMatrix = true) {
+    if (this.selectedCourseId === courseId && !this.error) {
+      if (scrollToMatrix) this.scrollToMatrixSection();
+      return;
+    }
+    this.selectedCourseId = courseId;
+    this.syncCourseQueryParam(courseId);
+    this.onCourseChange();
+    if (scrollToMatrix) {
+      setTimeout(() => this.scrollToMatrixSection(), 0);
+    }
+  }
+
+  clearSelection() {
+    this.selectedCourseId = null;
+    this.error = "";
+    this.syncCourseQueryParam(null);
+    this.onCourseChange();
+  }
+
+  onCourseChange() {
+    this.matrixLoad$.next(this.selectedCourseId);
+  }
+
+  retry() {
+    if (this.activeCourses.length === 0) {
+      this.loadActiveCourses();
+      return;
+    }
+    if (this.selectedCourseId) {
+      this.onCourseChange();
+    }
+  }
+
+  private syncCourseQueryParam(courseId: string | null) {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { curso: courseId || null },
+      queryParamsHandling: "merge",
+      replaceUrl: true,
+    });
+  }
+
+  private scrollToMatrixSection() {
+    this.matrixSection?.nativeElement?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }
+
+  /** Hay algo para descargar: un curso con actividades y participantes. */
+  get puedeDescargar(): boolean {
+    return this.showSummary;
+  }
+
   /** Descarga la matriz del curso elegido como Excel o PDF. */
   async descargar(formato: FormatoReporte) {
     if (!this.puedeDescargar || this.generandoReporte) return;
-    const curso =
-      this.courseOptions.find((o) => o.value === this.selectedCourseId)
-        ?.label ?? "";
+    const curso = this.selectedCourse?.title ?? this.selectedCourseId ?? "";
     this.generandoReporte = formato;
     try {
       await descargarReporte(

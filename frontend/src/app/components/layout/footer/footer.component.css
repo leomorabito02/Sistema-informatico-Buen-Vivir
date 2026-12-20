@@ -100,7 +100,7 @@
 
 .footer-contact-list li {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.625rem;
   font-size: var(--font-size-sm);
   color: var(--text-muted);
@@ -114,7 +114,6 @@
   height: 1.5rem;
   color: var(--primary);
   flex-shrink: 0;
-  margin-top: 0.15rem;
 }
 
 i.contact-icon {

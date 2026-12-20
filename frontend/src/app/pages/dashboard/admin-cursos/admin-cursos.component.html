@@ -50,6 +50,17 @@
       ></p-button>
     </div>
 
+    <div class="status-tabs-bar">
+      <app-course-status-tabs
+        [activeTab]="courseStatusTab"
+        [disponiblesCount]="cursosDisponiblesCount"
+        [finalizadosCount]="cursosFinalizadosCount"
+        [despublicadosCount]="cursosDespublicadosCount"
+        [showDespublicados]="true"
+        (activeTabChange)="courseStatusTab = $event"
+      ></app-course-status-tabs>
+    </div>
+
     <p-message
       *ngIf="teachersError"
       severity="warn"
@@ -106,65 +117,45 @@
             </td>
             <td>{{ c.material?.length || 0 }}</td>
             <td class="actions">
-              <p-button
-                icon="pi pi-list-check"
-                [text]="true"
-                pTooltip="Ver detalle y actividades"
-                ariaLabel="Ver detalle y actividades"
-                (onClick)="openDetail(c)"
-              ></p-button>
-              <p-button
-                icon="pi pi-pencil"
-                [text]="true"
-                pTooltip="Editar"
-                ariaLabel="Editar curso"
-                (onClick)="editCourse(c)"
-              ></p-button>
-              <p-button
-                *ngIf="!c.publicado"
-                icon="pi pi-send"
-                [text]="true"
-                severity="success"
-                pTooltip="Publicar"
-                ariaLabel="Publicar curso"
-                (onClick)="togglePublish(c, true)"
-              ></p-button>
-              <p-button
-                *ngIf="c.publicado"
-                [icon]="c.finalizado ? 'pi pi-replay' : 'pi pi-check-circle'"
-                [text]="true"
-                [severity]="c.finalizado ? 'secondary' : 'warn'"
-                [pTooltip]="c.finalizado ? 'Reabrir curso' : 'Finalizar curso'"
-                [ariaLabel]="c.finalizado ? 'Reabrir curso' : 'Finalizar curso'"
-                (onClick)="toggleCourseStatus(c)"
-              ></p-button>
-              <p-button
-                *ngIf="c.publicado"
-                icon="pi pi-eye-slash"
-                [text]="true"
-                severity="secondary"
-                pTooltip="Despublicar"
-                ariaLabel="Despublicar curso"
-                (onClick)="togglePublish(c, false)"
-              ></p-button>
-              <p-button
-                icon="pi pi-trash"
-                [text]="true"
-                severity="danger"
-                pTooltip="Eliminar"
-                ariaLabel="Eliminar curso"
-                (onClick)="deleteCourse(c)"
-              ></p-button>
+              <div class="actions-cursos">
+                <p-button
+                  label="Actividades"
+                  icon="pi pi-list-check"
+                  size="small"
+                  [outlined]="true"
+                  ariaLabel="Ver detalle y actividades"
+                  (onClick)="openDetail(c)"
+                ></p-button>
+                <p-button
+                  label="Acciones"
+                  icon="pi pi-chevron-down"
+                  iconPos="right"
+                  size="small"
+                  severity="secondary"
+                  [outlined]="true"
+                  ariaLabel="Más acciones del curso"
+                  (onClick)="
+                    openCourseActionsMenu($event, c, courseActionsMenu)
+                  "
+                ></p-button>
+              </div>
             </td>
           </tr>
         </ng-template>
         <ng-template pTemplate="emptymessage">
           <tr>
-            <td colspan="7" class="muted">No hay cursos. Creá el primero.</td>
+            <td colspan="7" class="muted">{{ emptyCoursesMessage }}</td>
           </tr>
         </ng-template>
       </p-table>
     </p-card>
+    <p-menu
+      #courseActionsMenu
+      [model]="courseMenuItems"
+      [popup]="true"
+      appendTo="body"
+      styleClass="course-actions-menu"
+    ></p-menu>
     <p class="hint">
       Se listan los cursos <strong>publicados</strong> y los
       <strong>borradores</strong>

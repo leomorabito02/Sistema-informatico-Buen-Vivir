@@ -73,6 +73,18 @@
                   "with": "src/environments/environment.local.ts"
                 }
               ]
+            },
+            "mock": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "serviceWorker": false,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.mock.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -90,6 +102,10 @@
               "buildTarget": "frontend-buen-vivir:build:local",
               "port": 4300,
               "proxyConfig": "proxy.conf.json"
+            },
+            "mock": {
+              "buildTarget": "frontend-buen-vivir:build:mock",
+              "port": 4300
             }
           },
           "defaultConfiguration": "development"

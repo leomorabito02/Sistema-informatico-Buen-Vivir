@@ -501,7 +501,7 @@
                 *ngFor="let skill of cv.skills; let i = index"
                 class="p-2 border border-gray-200 rounded-md bg-gray-50 flex gap-2 items-center"
               >
-                <div class="flex-1 flex flex-col gap-1">
+                <div class="flex-1 flex flex-col gap-2">
                   <label class="sr-only" [for]="'skill-name-' + i"
                     >Nombre de la habilidad</label
                   >
@@ -511,7 +511,7 @@
                     name="skill-name--{{ i }}"
                     [(ngModel)]="skill.name"
                     placeholder="Ej: Trabajo en equipo"
-                    class="w-full p-inputtext-sm"
+                    class="w-full cv-entry-name"
                   />
 
                   <label class="sr-only" [for]="'skill-level-' + i"
@@ -525,7 +525,7 @@
                     [(ngModel)]="skill.level"
                     optionLabel="label"
                     optionValue="value"
-                    styleClass="w-full"
+                    styleClass="w-full cv-entry-level"
                   ></p-dropdown>
                 </div>
                 <p-button
@@ -595,7 +595,7 @@
                 *ngFor="let lang of cv.languages; let i = index"
                 class="p-2 border border-gray-200 rounded-md bg-gray-50 flex gap-2 items-center"
               >
-                <div class="flex-1 flex flex-col gap-1">
+                <div class="flex-1 flex flex-col gap-2">
                   <label class="sr-only" [for]="'lang-name-' + i">Idioma</label>
                   <input
                     [id]="'lang-name-' + i"
@@ -603,7 +603,7 @@
                     name="lang-name--{{ i }}"
                     [(ngModel)]="lang.name"
                     placeholder="Ej: Inglés"
-                    class="w-full p-inputtext-sm"
+                    class="w-full cv-entry-name"
                   />
 
                   <label class="sr-only" [for]="'lang-level-' + i"
@@ -617,7 +617,7 @@
                     [(ngModel)]="lang.level"
                     optionLabel="label"
                     optionValue="value"
-                    styleClass="w-full"
+                    styleClass="w-full cv-entry-level"
                   ></p-dropdown>
                 </div>
                 <p-button

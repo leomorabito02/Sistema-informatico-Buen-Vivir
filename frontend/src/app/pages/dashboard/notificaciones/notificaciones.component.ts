@@ -10,10 +10,8 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { firstValueFrom } from "rxjs";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { CardModule } from "primeng/card";
 import { ButtonModule } from "primeng/button";
 import { TagModule } from "primeng/tag";
-import { BadgeModule } from "primeng/badge";
 import { DialogModule } from "primeng/dialog";
 import { ToggleSwitchModule } from "primeng/toggleswitch";
 import {
@@ -33,10 +31,8 @@ import { resolveHttpErrorMessage } from "../../../shared/utils/error-messages.ut
   imports: [
     CommonModule,
     FormsModule,
-    CardModule,
     ButtonModule,
     TagModule,
-    BadgeModule,
     DialogModule,
     ToggleSwitchModule,
   ],

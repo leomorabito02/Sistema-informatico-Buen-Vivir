@@ -105,7 +105,7 @@ func (r *EmailSolicitadoRule) Build(_ context.Context, env events.Envelope) ([]N
 		// HU-12 y HU-38: aviso de rechazo. Sin enlace de acción, así
 		// que no se manda request_id (no hay link que pedirle a Auth).
 		title = "Tu solicitud de cuenta no fue aprobada - Buen Vivir"
-		message = "El equipo del centro revisó tu solicitud de cuenta y no fue aprobada. Si creés que es un error, comunicate con el Centro Barrial La Otra Orilla."
+		message = "El equipo del centro revisó tu solicitud de cuenta y no fue aprobada. Si creés que es un error, comunicate con el Centro de Ecología Integral Buen Vivir."
 		templateID = "general_alert"
 		category = models.CategorySystem
 		// Crítico: quien es rechazado casi nunca verificó su email

@@ -1,0 +1,58 @@
+<aside class="mock-switcher" aria-label="Selector de rol simulado">
+  @if (expanded) {
+    <section class="mock-switcher__panel">
+      <header class="mock-switcher__header">
+        <div>
+          <span class="mock-switcher__badge">MOCK · LOCALHOST</span>
+          <p class="mock-switcher__meta">
+            {{ mockAuth.getActiveOption().user.email }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="mock-switcher__close"
+          aria-label="Minimizar selector de rol"
+          (click)="toggle()"
+        >
+          ×
+        </button>
+      </header>
+
+      <div class="mock-switcher__roles">
+        @for (role of mockAuth.roles; track role.key) {
+          <button
+            type="button"
+            class="mock-switcher__role"
+            [class.mock-switcher__role--active]="
+              mockAuth.activeRoleKey() === role.key
+            "
+            (click)="selectRole(role.key)"
+          >
+            <span>{{ role.label }}</span>
+            <small>{{ role.roleId }}</small>
+          </button>
+        }
+      </div>
+
+      <footer class="mock-switcher__footer">
+        <button
+          type="button"
+          class="mock-switcher__action"
+          (click)="goToDashboard()"
+        >
+          Ir al dashboard
+        </button>
+      </footer>
+    </section>
+  }
+
+  <button
+    type="button"
+    class="mock-switcher__toggle"
+    [attr.aria-expanded]="expanded"
+    (click)="toggle()"
+  >
+    <span class="mock-switcher__dot" aria-hidden="true"></span>
+    <span>Mock: {{ mockAuth.getActiveOption().label }}</span>
+  </button>
+</aside>
