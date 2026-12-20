@@ -399,3 +399,41 @@ func TestParticipantDocument_DownloadDocument(t *testing.T) {
 	_, _ = buf.ReadFrom(reader)
 	assert.Equal(t, "pdf-bytes", buf.String())
 }
+
+func TestParticipantService_DeleteParticipant_PurgesDocumentsAndEnqueuesOnFailure(t *testing.T) {
+	// Arrange
+	mockPartRepo := new(MockParticipantRepository)
+	mockDocRepo := new(MockParticipantDocRepo)
+	mockStorage := new(MockObjectStorageService)
+	mockCleanup := new(MockStorageCleanupRepo)
+	svc := services.NewParticipantService(mockPartRepo, mockDocRepo, mockStorage, mockCleanup)
+
+	ctx := context.WithValue(context.Background(), middlewares.RoleIDKey, "role_admin")
+	participant := &models.Participant{ParticipantID: "part-1", UserID: "usr-1"}
+	docs := []models.ParticipantDocument{
+		{ID: "doc-1", ParticipantID: "part-1", DocURL: "https://storage.googleapis.com/b/documents/part-1/a.pdf"},
+		{ID: "doc-2", ParticipantID: "part-1", DocURL: "https://storage.googleapis.com/b/documents/part-1/b.pdf"},
+	}
+
+	mockPartRepo.On("FindByID", ctx, "part-1").Return(participant, nil)
+	mockPartRepo.On("Delete", ctx, "part-1").Return(nil)
+	mockDocRepo.On("GetByParticipantID", ctx, "part-1").Return(docs, nil)
+	mockDocRepo.On("Delete", ctx, "doc-1").Return(nil)
+	mockDocRepo.On("Delete", ctx, "doc-2").Return(nil)
+	mockStorage.On("DeleteFile", ctx, "documents/part-1/a.pdf").Return(nil)
+	mockStorage.On("DeleteFile", ctx, "documents/part-1/b.pdf").Return(errors.New("gcs timeout"))
+	mockCleanup.On("Enqueue", ctx, mock.MatchedBy(func(task *models.StorageCleanupTask) bool {
+		return task.ObjectName == "documents/part-1/b.pdf"
+	})).Return(nil)
+
+	// Act
+	err := svc.DeleteParticipant(ctx, "part-1")
+
+	// Assert
+	assert.NoError(t, err)
+	mockDocRepo.AssertCalled(t, "Delete", ctx, "doc-1")
+	mockDocRepo.AssertCalled(t, "Delete", ctx, "doc-2")
+	mockStorage.AssertCalled(t, "DeleteFile", ctx, "documents/part-1/a.pdf")
+	mockStorage.AssertCalled(t, "DeleteFile", ctx, "documents/part-1/b.pdf")
+	mockCleanup.AssertCalled(t, "Enqueue", ctx, mock.AnythingOfType("*models.StorageCleanupTask"))
+}

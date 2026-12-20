@@ -829,6 +829,25 @@ describe("UsuariosComponent", () => {
       expect(usersService.listUsers).toHaveBeenCalledTimes(1);
     });
 
+    it("avisa que se perderán los documentos al eliminar un participante", () => {
+      setup(admin, []);
+      const confirm = autoConfirm();
+      usersService.deleteUser.and.returnValue(of(undefined));
+      const participantRow = row({
+        name: "Ana",
+        originalUser: apiUser({ user_id: "u9", role_id: "role_participant" }),
+      });
+
+      component.deleteUser(participantRow, new Event("click"));
+
+      expect(confirm).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          header: "Eliminar usuario",
+          message: jasmine.stringMatching(/documentos adjuntos/i),
+        }),
+      );
+    });
+
     it("ignora filas sin id de usuario", () => {
       setup(admin, []);
       const confirm = autoConfirm();

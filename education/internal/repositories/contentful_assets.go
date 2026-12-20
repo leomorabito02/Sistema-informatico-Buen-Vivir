@@ -5,13 +5,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"time"
 )
 
 // defaultUploadBaseURL es el host de la Upload API de Contentful (los tests lo reemplazan).
-const defaultUploadBaseURL = "https://upload.contentful.com"
+const (
+	defaultUploadBaseURL = "https://upload.contentful.com"
+	assetsPathPrefix     = "/assets/"
+	publishedPathSuffix  = "/published"
+)
 
 // UploadAsset sube un binario a Contentful y devuelve el id del Asset
 // ya procesado y publicado, listo para usarse como material.file
@@ -64,7 +69,7 @@ func (c *ContentfulClient) UploadAsset(ctx context.Context, title, fileName, con
 	processed := false
 	for i := 0; i < 25; i++ {
 		time.Sleep(800 * time.Millisecond)
-		b, _, err := c.doCMA(ctx, http.MethodGet, "/assets/"+created.Sys.ID, nil, nil)
+		b, _, err := c.doCMA(ctx, http.MethodGet, assetsPathPrefix+created.Sys.ID, nil, nil)
 		if err != nil {
 			return "", err
 		}
@@ -91,7 +96,7 @@ func (c *ContentfulClient) UploadAsset(ctx context.Context, title, fileName, con
 		return "", fmt.Errorf("el archivo no terminó de procesarse en Contentful (reintentá)")
 	}
 
-	if _, _, err := c.doCMA(ctx, http.MethodPut, "/assets/"+created.Sys.ID+"/published",
+	if _, _, err := c.doCMA(ctx, http.MethodPut, assetsPathPrefix+created.Sys.ID+publishedPathSuffix,
 		map[string]string{"X-Contentful-Version": strconv.Itoa(version)}, nil); err != nil {
 		return "", fmt.Errorf("el asset se subió pero no se pudo publicar: %w", err)
 	}
@@ -121,4 +126,63 @@ func (c *ContentfulClient) uploadBinary(ctx context.Context, data []byte) (strin
 		return "", fmt.Errorf("contentful no devolvió un upload id: %s", string(body))
 	}
 	return up.Sys.ID, nil
+}
+
+// UnpublishAsset unpublishes a Contentful asset. Returns nil on 404 (idempotent).
+func (c *ContentfulClient) UnpublishAsset(ctx context.Context, id string) error {
+	_, status, err := c.doCMA(ctx, http.MethodDelete, assetsPathPrefix+id+publishedPathSuffix, nil, nil)
+	if err != nil && status != http.StatusNotFound {
+		return err
+	}
+	return nil
+}
+
+// DeleteAsset permanently deletes an unpublished Contentful asset. Returns nil on 404.
+func (c *ContentfulClient) DeleteAsset(ctx context.Context, id string) error {
+	_, status, err := c.doCMA(ctx, http.MethodDelete, assetsPathPrefix+id, nil, nil)
+	if err != nil && status != http.StatusNotFound {
+		return err
+	}
+	return nil
+}
+
+// DeleteAssetCascade performs best-effort unpublish and deletion of a Contentful asset.
+// If the asset is still referenced by another entry (409/422), it logs a warning instead of failing.
+func (c *ContentfulClient) DeleteAssetCascade(ctx context.Context, id string) error {
+	if id == "" {
+		return nil
+	}
+	if err := c.unpublishAssetIfNeeded(ctx, id); err != nil {
+		if isContentfulConflict(err) {
+			log.Printf("asset %s no se pudo despublicar (posiblemente en uso): %v", id, err)
+			return nil
+		}
+		return err
+	}
+	if err := c.DeleteAsset(ctx, id); err != nil {
+		if isContentfulConflict(err) {
+			log.Printf("asset %s no se pudo eliminar (posiblemente en uso): %v", id, err)
+			return nil
+		}
+		return err
+	}
+	return nil
+}
+
+func (c *ContentfulClient) unpublishAssetIfNeeded(ctx context.Context, id string) error {
+	err := c.UnpublishAsset(ctx, id)
+	if err == nil {
+		return nil
+	}
+	apiErr, ok := err.(*ContentfulAPIError)
+	if !ok || apiErr.StatusCode != http.StatusBadRequest {
+		return err
+	}
+	// Draft assets return 400 when unpublishing; proceed directly to deletion.
+	return nil
+}
+
+func isContentfulConflict(err error) bool {
+	apiErr, ok := err.(*ContentfulAPIError)
+	return ok && (apiErr.StatusCode == http.StatusConflict || apiErr.StatusCode == http.StatusUnprocessableEntity)
 }

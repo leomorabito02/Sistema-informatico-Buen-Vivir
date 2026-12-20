@@ -118,6 +118,15 @@ func main() {
 	companyService := services.NewCompanyService(companyRepo)
 	teacherService := services.NewTeacherService(teacherRepo)
 	participantService := services.NewParticipantService(participantRepo, participantDocRepo, storageSvc, userRepo, storageCleanupRepo, usuariosProducer)
+	services.SetUserDocumentPurger(
+		userService,
+		func(ctx context.Context, userID string) string {
+			return services.ResolveParticipantIDByUser(participantService, ctx, userID)
+		},
+		func(ctx context.Context, participantID string) {
+			services.PurgeParticipantDocuments(participantService, ctx, participantID)
+		},
+	)
 	permissionService := services.NewPermissionService(permissionRepo)
 	volunteerService := services.NewVolunteerService(volunteerRepo, userRepo)
 

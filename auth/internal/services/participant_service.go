@@ -244,6 +244,8 @@ func (s *participantService) DeleteParticipant(ctx context.Context, id string) e
 		return err
 	}
 
+	s.purgeParticipantDocuments(ctx, participant.ParticipantID)
+
 	if s.producer != nil {
 		_ = s.producer.ParticipanteEliminado(ctx, participant.ParticipantID, participant.UserID)
 	}

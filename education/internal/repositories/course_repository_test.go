@@ -1007,3 +1007,41 @@ func TestCourseRepository_Update_RepublicaSiEstabaPublicado(t *testing.T) {
 	assert.True(t, publicado, "debía volver a publicar el curso")
 	assert.Equal(t, "docente-nuevo", course.ResponsibleTeacher)
 }
+
+func TestCourseRepository_Update_EliminaPortadaAnteriorAlReemplazar(t *testing.T) {
+	// Arrange
+	var deleted []string
+	cma := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"sys": map[string]any{"id": "c1", "version": 2, "publishedVersion": 1},
+				"fields": map[string]any{
+					"coverImage": map[string]any{"en-US": map[string]any{"sys": map[string]any{"type": "Link", "linkType": "Asset", "id": "cover-old"}}},
+				},
+			})
+		case r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/published"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"sys": map[string]any{"id": "c1", "version": 4, "publishedVersion": 3}})
+		case r.Method == http.MethodPut:
+			_ = json.NewEncoder(w).Encode(map[string]any{"sys": map[string]any{"id": "c1", "version": 3, "publishedVersion": 1}})
+		case r.Method == http.MethodDelete:
+			deleted = append(deleted, r.URL.Path)
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	defer cma.Close()
+	repo := NewCourseRepository(newTestClient("", cma.URL))
+
+	// Act
+	_, err := repo.Update(t.Context(), "c1", models.CourseInput{
+		Title: "Curso", Description: json.RawMessage(`{}`),
+		ResponsibleTeacher: "docente-1", Mode: "Virtual", Duration: "2 semanas",
+		TrainingAreaID: "area-1", CoverImageAssetID: "cover-new",
+	})
+
+	// Assert
+	require.NoError(t, err)
+	assert.Contains(t, deleted, "/spaces/space-1/environments/testing/assets/cover-old/published")
+	assert.Contains(t, deleted, "/spaces/space-1/environments/testing/assets/cover-old")
+}

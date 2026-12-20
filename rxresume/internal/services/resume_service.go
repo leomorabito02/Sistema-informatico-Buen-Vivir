@@ -38,6 +38,7 @@ type ResumeService interface {
 
 const (
 	picturesStoragePrefix = "pictures/"
+	resumesStoragePrefix  = "resumes/"
 	contentTypeJPEG       = "image/jpeg"
 	contentTypePNG        = "image/png"
 )
@@ -105,11 +106,13 @@ func (s *resumeService) GetResumeByUserID(ctx context.Context, userID string) (*
 		}
 	}
 
-	// Always ensure standard accessible URLs
-	resume.PDFURL = fmt.Sprintf("/api/v1/rxresume/public/%s/pdf", userID)
-	resume.PublicURL = fmt.Sprintf("/cv-public/%s", userID)
+	// Always ensure standard accessible URLs on a shallow copy so callers
+	// never observe mutated repository pointers on failed transactions.
+	result := *resume
+	result.PDFURL = fmt.Sprintf("/api/v1/rxresume/public/%s/pdf", userID)
+	result.PublicURL = fmt.Sprintf("/cv-public/%s", userID)
 
-	return resume, nil
+	return &result, nil
 }
 
 // GetAllResumes returns all participants' resumes for staff.
@@ -131,6 +134,7 @@ func (s *resumeService) UpdateResume(ctx context.Context, userID string, data *m
 	if err != nil {
 		return nil, err
 	}
+	oldPicture := resume.Data.Basics.Picture
 	resume.Data = *data
 	resume.UpdatedAt = time.Now()
 
@@ -139,6 +143,10 @@ func (s *resumeService) UpdateResume(ctx context.Context, userID string, data *m
 	})
 	if err != nil {
 		return nil, err
+	}
+
+	if oldPicture != "" && oldPicture != data.Basics.Picture {
+		s.deleteUserObjectIfOwned(ctx, userID, picturesStoragePrefix, oldPicture)
 	}
 
 	// Invalidate cached PDF
@@ -153,6 +161,7 @@ func (s *resumeService) GenerateResume(ctx context.Context, userID string, profi
 	if err != nil {
 		return nil, err
 	}
+	oldPicture := resume.Data.Basics.Picture
 
 	if profileData.Name != "" {
 		resume.Data.Basics.Name = profileData.Name
@@ -182,6 +191,10 @@ func (s *resumeService) GenerateResume(ctx context.Context, userID string, profi
 		return nil, err
 	}
 
+	if profileData.Picture != "" && oldPicture != "" && oldPicture != profileData.Picture {
+		s.deleteUserObjectIfOwned(ctx, userID, picturesStoragePrefix, oldPicture)
+	}
+
 	// Invalidate cached PDF
 	_ = s.storage.DeleteFile(ctx, fmt.Sprintf("pdfs/%s.pdf", userID))
 
@@ -190,30 +203,41 @@ func (s *resumeService) GenerateResume(ctx context.Context, userID string, profi
 
 // ParseAndUploadPDF processes an uploaded PDF and uploads it to object storage.
 func (s *resumeService) ParseAndUploadPDF(ctx context.Context, userID string, filename string, reader io.Reader) (*models.Resume, error) {
+	// Read stored PDFURL before GetResumeByUserID normalizes it to the public route.
+	oldPDFURL := ""
+	if existing, err := s.repo.FindByUserID(ctx, userID); err == nil && existing != nil {
+		oldPDFURL = existing.PDFURL
+	}
 	resume, err := s.GetResumeByUserID(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 
 	cleanName := filepath.Base(filename)
-	objectName := fmt.Sprintf("resumes/%s/%d_%s", userID, time.Now().Unix(), cleanName)
+	objectName := fmt.Sprintf("%s%s/%d_%s", resumesStoragePrefix, userID, time.Now().Unix(), cleanName)
 	gcsURL, err := s.storage.UploadFile(ctx, objectName, reader, "application/pdf")
 	if err != nil {
 		return nil, fmt.Errorf("failed to upload pdf to storage: %w", err)
 	}
 
-	resume.PDFURL = gcsURL
-	resume.UpdatedAt = time.Now()
+	updated := *resume
+	updated.PDFURL = gcsURL
+	updated.UpdatedAt = time.Now()
 
 	err = s.repo.Transaction(ctx, func(txRepo repositories.ResumeRepository) error {
-		return txRepo.Save(ctx, resume)
+		return txRepo.Save(ctx, &updated)
 	})
 	if err != nil {
+		_ = s.storage.DeleteFile(ctx, objectName)
 		return nil, err
 	}
 
+	if oldPDFURL != "" && oldPDFURL != gcsURL {
+		s.deleteUserObjectIfOwned(ctx, userID, resumesStoragePrefix, oldPDFURL)
+	}
+
 	_ = s.storage.DeleteFile(ctx, fmt.Sprintf("pdfs/%s.pdf", userID))
-	return resume, nil
+	return &updated, nil
 }
 
 func determineImageContentType(ext string) string {
@@ -250,14 +274,26 @@ func extractStoragePath(rawURL string) string {
 	return rawURL
 }
 
-func (s *resumeService) deleteOldPicture(ctx context.Context, pictureURL string) {
-	if pictureURL == "" {
+// deleteUserObjectIfOwned deletes a GCS object only if it lives under <prefix><userID>/
+// and contains no path traversal segments.
+func (s *resumeService) deleteUserObjectIfOwned(ctx context.Context, userID, prefix, rawURL string) {
+	if rawURL == "" || userID == "" {
 		return
 	}
-	oldPath := extractStoragePath(pictureURL)
-	if strings.HasPrefix(oldPath, picturesStoragePrefix) {
-		_ = s.storage.DeleteFile(ctx, oldPath)
+	candidate := extractStoragePath(rawURL)
+	expectedPrefix := prefix + userID + "/"
+	idx := strings.Index(candidate, expectedPrefix)
+	if idx == -1 {
+		return
 	}
+	objectPath := candidate[idx:]
+	if qIdx := strings.Index(objectPath, "?"); qIdx != -1 {
+		objectPath = objectPath[:qIdx]
+	}
+	if strings.Contains(objectPath, "..") {
+		return
+	}
+	_ = s.storage.DeleteFile(ctx, objectPath)
 }
 
 // UploadPicture uploads the picture to storage and saves the URL in our DB.
@@ -266,6 +302,7 @@ func (s *resumeService) UploadPicture(ctx context.Context, userID string, filena
 	if err != nil {
 		return nil, err
 	}
+	oldPicture := resume.Data.Basics.Picture
 
 	cleanName := filepath.Base(filename)
 	cleanName = strings.ReplaceAll(cleanName, " ", "_")
@@ -277,21 +314,25 @@ func (s *resumeService) UploadPicture(ctx context.Context, userID string, filena
 		return nil, fmt.Errorf("failed to upload picture to storage: %w", err)
 	}
 
-	s.deleteOldPicture(ctx, resume.Data.Basics.Picture)
-
 	proxyURL := fmt.Sprintf("/api/v1/rxresume/public/media?path=%s", url.QueryEscape(objectName))
-	resume.Data.Basics.Picture = proxyURL
-	resume.UpdatedAt = time.Now()
+	updated := *resume
+	updated.Data.Basics.Picture = proxyURL
+	updated.UpdatedAt = time.Now()
 
 	err = s.repo.Transaction(ctx, func(txRepo repositories.ResumeRepository) error {
-		return txRepo.Save(ctx, resume)
+		return txRepo.Save(ctx, &updated)
 	})
 	if err != nil {
+		_ = s.storage.DeleteFile(ctx, objectName)
 		return nil, err
 	}
 
+	if oldPicture != "" && oldPicture != proxyURL {
+		s.deleteUserObjectIfOwned(ctx, userID, picturesStoragePrefix, oldPicture)
+	}
+
 	_ = s.storage.DeleteFile(ctx, fmt.Sprintf("pdfs/%s.pdf", userID))
-	return resume, nil
+	return &updated, nil
 }
 
 // DownloadMedia streams a media file from GCP storage.
