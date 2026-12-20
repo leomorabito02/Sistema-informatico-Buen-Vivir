@@ -16,6 +16,8 @@ import { CookieConsentComponent } from "./components/layout/cookie-consent/cooki
 import { SessionExpiredDialogComponent } from "./components/layout/session-expired-dialog/session-expired-dialog.component";
 import { GlobalErrorDialogComponent } from "./components/layout/global-error-dialog/global-error-dialog.component";
 import { PushBannerStackComponent } from "./components/layout/push-banner-stack/push-banner-stack.component";
+import { isMockAuthEnabled } from "./core/mock/mock-auth.state";
+import { MockRoleSwitcherComponent } from "./core/mock/mock-role-switcher/mock-role-switcher.component";
 import { NetworkStatusService } from "./services/network-status.service";
 import { PushNotificationService } from "./services/push-notification.service";
 import { PwaInstallService } from "./services/pwa-install.service";
@@ -30,12 +32,14 @@ import { PwaInstallService } from "./services/pwa-install.service";
     SessionExpiredDialogComponent,
     GlobalErrorDialogComponent,
     PushBannerStackComponent,
+    MockRoleSwitcherComponent,
   ],
   templateUrl: "./app.component.html",
   styleUrl: "./app.component.css",
 })
 export class AppComponent implements OnInit {
   title = "frontend-buen-vivir";
+  readonly mockAuthEnabled = isMockAuthEnabled();
   readonly updateAvailable = signal(false);
   readonly isUpdating = signal(false);
 

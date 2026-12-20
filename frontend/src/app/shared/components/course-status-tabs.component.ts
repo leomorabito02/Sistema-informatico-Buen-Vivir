@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, Output } from "@angular/core";
 
-export type CourseStatusTab = "disponibles" | "finalizados";
+export type CourseStatusTab = "disponibles" | "finalizados" | "despublicados";
 
 /**
  * Accessible segmented tab bar to switch between active/available courses and
@@ -41,6 +41,21 @@ export type CourseStatusTab = "disponibles" | "finalizados";
         <span>{{ finalizadosLabel }}</span>
         <span class="count">{{ finalizadosCount }}</span>
       </button>
+      @if (showDespublicados) {
+        <button
+          type="button"
+          role="tab"
+          class="status-tab"
+          [class.active]="activeTab === 'despublicados'"
+          [attr.aria-selected]="activeTab === 'despublicados'"
+          data-testid="tab-cursos-despublicados"
+          (click)="select('despublicados')"
+        >
+          <i class="pi pi-eye-slash" aria-hidden="true"></i>
+          <span>{{ despublicadosLabel }}</span>
+          <span class="count">{{ despublicadosCount }}</span>
+        </button>
+      }
     </div>
   `,
   styles: [
@@ -125,8 +140,11 @@ export class CourseStatusTabsComponent {
   @Input() activeTab: CourseStatusTab = "disponibles";
   @Input() disponiblesCount = 0;
   @Input() finalizadosCount = 0;
+  @Input() despublicadosCount = 0;
+  @Input() showDespublicados = false;
   @Input() disponiblesLabel = "Cursos disponibles";
   @Input() finalizadosLabel = "Cursos finalizados";
+  @Input() despublicadosLabel = "Despublicados";
   @Output() readonly activeTabChange = new EventEmitter<CourseStatusTab>();
 
   select(tab: CourseStatusTab): void {

@@ -38,6 +38,13 @@
 
 .actions {
   white-space: nowrap;
+  vertical-align: middle;
+}
+
+.actions-cursos {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 .muted {
   color: #94a3b8;

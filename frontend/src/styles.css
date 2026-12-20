@@ -1403,6 +1403,12 @@ td.empty-state {
   }
 }
 
+/* Menú contextual de acciones de cursos (montado en <body> vía appendTo) */
+.course-actions-menu .course-menu-danger .p-menu-item-link,
+.course-actions-menu .course-menu-danger .p-menu-item-icon {
+  color: var(--color-danger, #c62828);
+}
+
 /* PWA standalone safe-area spacing for notched devices */
 @media (display-mode: standalone) {
   body {

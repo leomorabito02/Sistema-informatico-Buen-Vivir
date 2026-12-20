@@ -28,10 +28,12 @@ describe("CursosComponent", () => {
   beforeEach(async () => {
     educationServiceSpy = jasmine.createSpyObj("EducationService", [
       "listCourses",
+      "listDraftCourses",
       "listMyEnrolledCourses",
       "listTrainingAreas",
     ]);
     educationServiceSpy.listCourses.and.returnValue(of([]));
+    educationServiceSpy.listDraftCourses.and.returnValue(of([]));
     educationServiceSpy.listMyEnrolledCourses.and.returnValue(of([]));
     educationServiceSpy.listTrainingAreas.and.returnValue(of([]));
     authServiceSpy = jasmine.createSpyObj("AuthService", ["isAuthenticated"]);
@@ -260,5 +262,31 @@ describe("CursosComponent", () => {
 
     // Assert
     expect(component.emptyMessage).toBe("Todavía no tenés cursos finalizados.");
+  });
+
+  it("loads unpublished courses into despublicados tab only for admins", () => {
+    // Arrange
+    authServiceSpy.isAuthenticated.and.returnValue(of(me("role_admin")));
+    educationServiceSpy.listCourses.and.returnValue(
+      of([
+        { id: "c1", title: "Publicado", mode: "Virtual", finalizado: false },
+      ] as any[]),
+    );
+    educationServiceSpy.listDraftCourses.and.returnValue(
+      of([
+        { id: "d1", title: "Borrador", mode: "Presencial", finalizado: false },
+      ] as any[]),
+    );
+
+    // Act
+    component.ngOnInit();
+    fixture.detectChanges();
+
+    // Assert
+    expect(component.canViewDrafts).toBeTrue();
+    expect(component.disponiblesCount).toBe(1);
+    expect(component.despublicadosCount).toBe(1);
+    component.onStatusTabChange("despublicados");
+    expect(component.filteredCursos.map((c) => c.id)).toEqual(["d1"]);
   });
 });

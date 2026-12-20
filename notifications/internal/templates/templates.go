@@ -5,6 +5,7 @@ import (
 	"embed"
 	"fmt"
 	"html/template"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -130,22 +131,27 @@ type encabezadoMarca struct {
 	Subtitulo string
 }
 
+const (
+	labelLaborIntegration = "Inserción laboral"
+	labelHumanPromotion   = "Promoción humana"
+)
+
 var categoryLabelsES = map[string]string{
 	"security":          "Seguridad",
 	"auth":              "Seguridad",
 	"education":         "Educación",
 	"educacion":         "Educación",
-	"labor":             "Inserción laboral",
-	"labor-integration": "Inserción laboral",
-	"labor_integration": "Inserción laboral",
-	"insercion_laboral": "Inserción laboral",
-	"insercion-laboral": "Inserción laboral",
+	"labor":             labelLaborIntegration,
+	"labor-integration": labelLaborIntegration,
+	"labor_integration": labelLaborIntegration,
+	"insercion_laboral": labelLaborIntegration,
+	"insercion-laboral": labelLaborIntegration,
 	"campaigns":         "Campañas",
 	"campanas":          "Campañas",
-	"human_promotion":   "Promoción humana",
-	"human-promotion":   "Promoción humana",
-	"promocion_humana":  "Promoción humana",
-	"promocion-humana":  "Promoción humana",
+	"human_promotion":   labelHumanPromotion,
+	"human-promotion":   labelHumanPromotion,
+	"promocion_humana":  labelHumanPromotion,
+	"promocion-humana":  labelHumanPromotion,
 	"calendar":          "Calendario",
 	"calendario":        "Calendario",
 	"system":            "Sistema",
@@ -166,12 +172,25 @@ func CategoryLabel(category string) string {
 	return trimmed
 }
 
+var hexColorRE = regexp.MustCompile(`^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$`)
+
+func safeHexColor(color string) string {
+	trimmed := strings.TrimSpace(color)
+	if hexColorRE.MatchString(trimmed) {
+		return trimmed
+	}
+	return "#485839"
+}
+
 var funcionesMarca = template.FuncMap{
 	"logoURL": func() template.URL {
 		return template.URL(LogoCID)
 	},
 	"marca": func(color, subtitulo string) encabezadoMarca {
-		return encabezadoMarca{Color: color, Subtitulo: subtitulo}
+		return encabezadoMarca{Color: safeHexColor(color), Subtitulo: subtitulo}
+	},
+	"marcaStyle": func(color string) template.HTMLAttr {
+		return template.HTMLAttr(fmt.Sprintf(`style="background-color: %s; padding: 24px 32px; text-align: center;"`, safeHexColor(color)))
 	},
 	"categoryLabel": CategoryLabel,
 }

@@ -94,9 +94,9 @@ const GESTION_COMUN: AyudaTema[] = [
     ],
   },
   {
-    pregunta: "¿Cómo cargo la asistencia general del centro?",
+    pregunta: "¿Cómo cargo la asistencia diaria del centro?",
     pasos: [
-      "En el menú, Asistencia → Asistencia general.",
+      "En el menú, Asistencia → Cargar asistencia.",
       "Marcá Presente o Ausente para cada persona.",
       "Tocá Guardar asistencia. Arriba aparece el aviso de que quedó guardada.",
       "Para corregir un día ya cargado, elegí la fecha y tocá Editar asistencia.",

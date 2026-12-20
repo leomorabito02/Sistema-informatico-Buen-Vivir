@@ -45,7 +45,6 @@ function row(overrides: Partial<DashboardUser>): DashboardUser {
     phone: "",
     role: "Participante",
     status: "Activo",
-    coursesStatus: "",
     ...overrides,
   };
 }
@@ -95,11 +94,7 @@ describe("UsuariosComponent", () => {
     }),
   ];
 
-  function setup(
-    me: MeResponse | null,
-    users: User[] | null,
-    bulkFails = false,
-  ) {
+  function setup(me: MeResponse | null, users: User[] | null) {
     authService = jasmine.createSpyObj<AuthService>("AuthService", [
       "isAuthenticated",
     ]);
@@ -128,7 +123,6 @@ describe("UsuariosComponent", () => {
       of({ success: true }),
     );
     education = jasmine.createSpyObj<EducationService>("EducationService", [
-      "getBulkUserCourses",
       "getParticipantEnrollments",
       "getTeacherCourses",
       "getParticipantPersonalAttendance",
@@ -167,11 +161,6 @@ describe("UsuariosComponent", () => {
     );
     usersService.listUsers.and.returnValue(
       users ? of(users) : throwError(() => new Error("auth caído")),
-    );
-    education.getBulkUserCourses.and.returnValue(
-      bulkFails
-        ? throwError(() => new Error("education caído"))
-        : of([{ user_id: "u1", courses: ["Huerta", "Carpintería"] }]),
     );
     education.getParticipantEnrollments.and.returnValue(of([]));
     education.getTeacherCourses.and.returnValue(of([]));
@@ -230,13 +219,6 @@ describe("UsuariosComponent", () => {
 
     expect(component.currentUserId).toBe("admin-1");
     expect(component.isVolunteerOnly).toBeFalse();
-    expect(education.getBulkUserCourses).toHaveBeenCalledWith([
-      "u1",
-      "u2",
-      "u3",
-      "u4",
-      "u5",
-    ]);
     expect(component.users.map((u) => u.role)).toEqual([
       "Responsable",
       "Docente",
@@ -250,59 +232,18 @@ describe("UsuariosComponent", () => {
         name: "Ana Pérez",
         phone: "123",
         status: "Activo",
-        coursesStatus: "Huerta, Carpintería",
       }),
     );
     expect(component.users[1].name).toBe("solo@mail.com");
     expect(component.users[1].status).toBe("Bloqueado");
-    expect(component.users[1].coursesStatus).toBe("Sin cursos");
     expect(component.users[2].phone).toBe("-");
     expect(component.filteredUsers).toHaveSize(5);
   });
 
-  it("maps participant enrolled courses directly by user_id alongside teacher courses", () => {
-    setup(admin, []);
-    usersService.listUsers.and.returnValue(
-      of([
-        apiUser({
-          user_id: "u-part",
-          first_name: "Lucía",
-          last_name: "Gómez",
-          role_id: "role_participant",
-        }),
-        apiUser({
-          user_id: "u-teach",
-          first_name: "Carlos",
-          last_name: "Ruiz",
-          role_id: "role_teacher",
-        }),
-      ]),
-    );
-    education.getBulkUserCourses.and.returnValue(
-      of([
-        { user_id: "u-part", courses: ["Panadería", "Costura"] },
-        { user_id: "u-teach", courses: ["Huerta"] },
-      ]),
-    );
-
-    component.reload();
-
-    expect(education.getBulkUserCourses).toHaveBeenCalledWith([
-      "u-part",
-      "u-teach",
-    ]);
-    expect(component.users[0].coursesStatus).toBe("Panadería, Costura");
-    expect(component.users[1].coursesStatus).toBe("Huerta");
-  });
-
-  it("shows a table-styled skeleton while loading users and their courses", () => {
+  it("shows a table-styled skeleton while loading users", () => {
     setup(admin, []);
     const pendingUsers$ = new Subject<User[]>();
-    const pendingCourses$ = new Subject<
-      { user_id: string; courses: string[] }[]
-    >();
     usersService.listUsers.and.returnValue(pendingUsers$);
-    education.getBulkUserCourses.and.returnValue(pendingCourses$);
 
     component.reload();
     fixture.detectChanges();
@@ -316,29 +257,13 @@ describe("UsuariosComponent", () => {
     pendingUsers$.complete();
     fixture.detectChanges();
 
-    expect(component.loading).toBeTrue();
-    expect(
-      fixture.nativeElement.querySelector(".table-skeleton"),
-    ).not.toBeNull();
-
-    pendingCourses$.next([{ user_id: "u1", courses: ["Huerta"] }]);
-    pendingCourses$.complete();
-    fixture.detectChanges();
-
     expect(component.loading).toBeFalse();
     expect(fixture.nativeElement.querySelector(".table-skeleton")).toBeNull();
-  });
-
-  it("keeps the list when the courses batch fails", () => {
-    setup(admin, [apiUser({ user_id: "u1" })], true);
-    expect(component.filteredUsers).toHaveSize(1);
-    expect(component.filteredUsers[0].coursesStatus).toBe("—");
   });
 
   it("shows an empty list when the API returns nothing", () => {
     setup(admin, []);
     expect(component.users).toEqual([]);
-    expect(education.getBulkUserCourses).not.toHaveBeenCalled();
   });
 
   it("shows the error state when the API fails, and retries", () => {
@@ -1102,7 +1027,6 @@ describe("UsuariosComponent: aprobar desde la lista (HU-12, HU-38)", () => {
       role,
       status: "Activo",
       roleApprovalStatus: "pending",
-      coursesStatus: "",
       originalUser: { user_id: "u1", role_id },
     }) as unknown as DashboardUser;
 
@@ -1230,7 +1154,6 @@ describe("UsuariosComponent (descarga de informe de datos personales)", () => {
       "getParticipantDocuments",
     ]);
     education = jasmine.createSpyObj<EducationService>("EducationService", [
-      "getBulkUserCourses",
       "getParticipantEnrollments",
       "getTeacherCourses",
       "getParticipantPersonalAttendance",
@@ -1266,7 +1189,6 @@ describe("UsuariosComponent (descarga de informe de datos personales)", () => {
     );
     usersService.listUsers.and.returnValue(of(users));
     usersService.getParticipantDocuments.and.returnValue(of([]));
-    education.getBulkUserCourses.and.returnValue(of([]));
     education.getParticipantEnrollments.and.returnValue(of([]));
     education.getTeacherCourses.and.returnValue(of([]));
     rxResumeService.getUserResumeByAdmin.and.returnValue(of(null as any));

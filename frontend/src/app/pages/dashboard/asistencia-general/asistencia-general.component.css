@@ -60,6 +60,9 @@
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
 }
 
 .opcion {
@@ -83,7 +86,7 @@
   background: var(--green-50);
 }
 
-.opcion:focus-visible {
+.opcion:focus-within {
   outline: 2px solid var(--primary);
   outline-offset: -2px;
 }

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { NoopAnimationsModule } from "@angular/platform-browser/animations";
 import { provideRouter } from "@angular/router";
 import { MessageService } from "primeng/api";
-import { of, throwError } from "rxjs";
+import { Subject, of, throwError } from "rxjs";
 
 import { AsistenciaCursosComponent } from "./asistencia-cursos.component";
 import { EducationService } from "../../../services/education.service";
@@ -62,7 +62,7 @@ describe("AsistenciaCursosComponent", () => {
     fecha: "",
   });
 
-  function create(opts: { coursesFail?: boolean } = {}) {
+  function create(opts: { coursesFail?: boolean; courses?: Course[] } = {}) {
     education = jasmine.createSpyObj<EducationService>("EducationService", [
       "listCourses",
       "getParticipantAttendanceHistory",
@@ -71,10 +71,19 @@ describe("AsistenciaCursosComponent", () => {
       "listCourseActivities",
       "listActivityAttendance",
     ]);
+    const defaultCourses: Course[] = [
+      { id: "c1", title: "Huerta", estadoCurso: "en_curso" },
+      {
+        id: "c2",
+        title: "Carpintería cerrada",
+        estadoCurso: "finalizado",
+        finalizado: true,
+      },
+    ] as Course[];
     education.listCourses.and.returnValue(
       opts.coursesFail
         ? throwError(() => new Error("Contentful caído"))
-        : of([{ id: "c1", title: "Huerta" }] as Course[]),
+        : of(opts.courses ?? defaultCourses),
     );
     education.listCourseEnrollments.and.returnValue(of(enrollments));
     education.listCourseActivities.and.returnValue(of(activities));
@@ -95,10 +104,82 @@ describe("AsistenciaCursosComponent", () => {
     fixture.detectChanges();
   }
 
-  it("loads the course options", () => {
-    create();
+  it("lists only active courses directly without a dropdown selector", () => {
+    create({
+      courses: [
+        { id: "c1", title: "Huerta", estadoCurso: "en_curso" },
+        { id: "c3", title: "Panadería", estadoCurso: "en_curso" },
+        {
+          id: "c2",
+          title: "Carpintería cerrada",
+          estadoCurso: "finalizado",
+          finalizado: true,
+        },
+      ] as Course[],
+    });
     expect(component.loadingCourses).toBeFalse();
-    expect(component.courseOptions).toEqual([{ label: "Huerta", value: "c1" }]);
+    expect(component.activeCourses.map((c) => c.id)).toEqual(["c1", "c3"]);
+    expect(fixture.nativeElement.querySelector("p-select")).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain("Huerta");
+    expect(fixture.nativeElement.textContent).not.toContain(
+      "Carpintería cerrada",
+    );
+  });
+
+  it("auto-selects when there is only one active course", () => {
+    create();
+    expect(component.selectedCourseId).toBe("c1");
+    expect(component.averageAttendancePercent).toBe(75);
+  });
+
+  it("filters participants inside the matrix", () => {
+    create();
+    component.participantSearch = "ana";
+    expect(component.filteredRows.map((r) => r.participanteId)).toEqual(["p1"]);
+  });
+
+  it("cancels stale course matrix requests when switching courses rapidly", () => {
+    create({
+      courses: [
+        { id: "c1", title: "Huerta", estadoCurso: "en_curso" },
+        { id: "c3", title: "Panadería", estadoCurso: "en_curso" },
+      ] as Course[],
+    });
+    const enrollmentsA$ = new Subject<Enrollment[]>();
+    const enrollmentsB$ = new Subject<Enrollment[]>();
+    education.listCourseEnrollments.and.callFake((id: string) =>
+      id === "c1" ? enrollmentsA$ : enrollmentsB$,
+    );
+
+    component.selectCourse("c1", false);
+    component.selectCourse("c3", false);
+
+    enrollmentsB$.next([
+      {
+        id: "e-b",
+        participanteId: "p-b",
+        cursoId: "c3",
+        fechaInscripcion: "",
+        estado: "activa",
+        nombre: "Bruno",
+        apellido: "Díaz",
+      } as Enrollment,
+    ]);
+    enrollmentsB$.complete();
+
+    enrollmentsA$.next(enrollments);
+    enrollmentsA$.complete();
+
+    expect(component.rows.map((r) => r.participanteId)).toContain("p-b");
+    expect(component.rows.map((r) => r.participanteId)).not.toContain("p1");
+  });
+
+  it("filters active courses by search term", () => {
+    create();
+    component.searchTerm = "inexistente";
+    expect(component.filteredCourses).toEqual([]);
+    component.searchTerm = "huerta";
+    expect(component.filteredCourses.map((c) => c.id)).toEqual(["c1"]);
   });
 
   it("shows the error when courses fail to load", () => {
@@ -165,10 +246,14 @@ describe("AsistenciaCursosComponent", () => {
   });
 
   it("descarga el reporte del curso en Excel", async () => {
-    create();
+    create({
+      courses: [
+        { id: "c1", title: "Huerta", estadoCurso: "en_curso" },
+        { id: "c3", title: "Panadería", estadoCurso: "en_curso" },
+      ] as Course[],
+    });
     expect(component.puedeDescargar).toBeFalse();
-    component.selectedCourseId = "c1";
-    component.onCourseChange();
+    component.selectCourse("c1", false);
     fixture.detectChanges();
     expect(component.puedeDescargar).toBeTrue();
     expect(fixture.nativeElement.textContent).toContain("Excel");

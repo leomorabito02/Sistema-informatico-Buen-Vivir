@@ -19,6 +19,7 @@ function resolveWorkerImpactUrl(): string {
 
 export const environment = {
   production: false,
+  mockAuth: false,
   apiUrl: window.__env?.apiUrl,
   // Base del microservicio de Educación. Vacío = mismo origen (útil detrás
   // del api-gateway o del proxy de `ng serve -c local`).

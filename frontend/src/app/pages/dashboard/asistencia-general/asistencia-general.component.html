@@ -1,7 +1,7 @@
 <div class="page-container">
   <div class="header-section">
     <div>
-      <h1 class="page-title">Asistencia general del centro</h1>
+      <h1 class="page-title">Cargar asistencia</h1>
       <p class="page-subtitle">Registro diario de asistencia al centro.</p>
     </div>
     <div class="header-actions">
@@ -102,9 +102,9 @@
     <p-table [value]="rows" class="p-datatable-striped">
       <ng-template pTemplate="header">
         <tr>
-          <th>Participante</th>
-          <th>Asistencia</th>
-          <th>Observación</th>
+          <th scope="col">Participante</th>
+          <th scope="col">Asistencia</th>
+          <th scope="col">Observación</th>
         </tr>
       </ng-template>
       <ng-template pTemplate="body" let-r>
@@ -136,32 +136,37 @@
               ></p-tag>
             </ng-container>
             <ng-template #marcarAsistencia>
-              <div
-                class="opciones-asistencia"
-                role="radiogroup"
-                [attr.aria-label]="'Asistencia de ' + r.nombreCompleto"
-              >
-                <button
-                  type="button"
-                  role="radio"
+              <fieldset class="opciones-asistencia">
+                <legend class="sr-only">
+                  Asistencia de {{ r.nombreCompleto }}
+                </legend>
+                <label
                   class="opcion presente"
                   [class.activa]="r.presente === true"
-                  [attr.aria-checked]="r.presente === true"
-                  (click)="marcar(r, true)"
                 >
+                  <input
+                    type="radio"
+                    class="sr-only"
+                    [name]="'asistencia-' + r.participanteId"
+                    [checked]="r.presente === true"
+                    (change)="marcar(r, true)"
+                  />
                   <i class="pi pi-check" aria-hidden="true"></i> Presente
-                </button>
-                <button
-                  type="button"
-                  role="radio"
+                </label>
+                <label
                   class="opcion ausente"
                   [class.activa]="r.presente === false"
-                  [attr.aria-checked]="r.presente === false"
-                  (click)="marcar(r, false)"
                 >
+                  <input
+                    type="radio"
+                    class="sr-only"
+                    [name]="'asistencia-' + r.participanteId"
+                    [checked]="r.presente === false"
+                    (change)="marcar(r, false)"
+                  />
                   <i class="pi pi-times" aria-hidden="true"></i> Ausente
-                </button>
-              </div>
+                </label>
+              </fieldset>
             </ng-template>
           </td>
           <td>

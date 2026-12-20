@@ -4,7 +4,7 @@ import { BrowserAnimationsModule } from "@angular/platform-browser/animations";
 import { provideRouter } from "@angular/router";
 import { EducationService } from "../../../services/education.service";
 import { MessageService } from "primeng/api";
-import { of, throwError } from "rxjs";
+import { Subject, of, throwError } from "rxjs";
 import {
   Activity,
   Attendance,
@@ -18,8 +18,28 @@ describe("AsistenciaComponent", () => {
   let educationServiceSpy: jasmine.SpyObj<EducationService>;
 
   const mockCourses: Course[] = [
-    { id: "c1", title: "Course 1", description: null, mode: "Virtual" },
-    { id: "c2", title: "", description: null, mode: "Presencial" },
+    {
+      id: "c1",
+      title: "Course 1",
+      description: null,
+      mode: "Virtual",
+      estadoCurso: "en_curso",
+    },
+    {
+      id: "c2",
+      title: "",
+      description: null,
+      mode: "Presencial",
+      estadoCurso: "en_curso",
+    },
+    {
+      id: "c3",
+      title: "Finished course",
+      description: null,
+      mode: "Presencial",
+      estadoCurso: "finalizado",
+      finalizado: true,
+    },
   ];
 
   const act = (id: string, fecha: string): Activity => ({
@@ -103,12 +123,42 @@ describe("AsistenciaComponent", () => {
     component = fixture.componentInstance;
   });
 
-  it("should load courses on init (>1 courses)", () => {
+  it("lists only active published courses directly without a dropdown", () => {
     fixture.detectChanges();
     expect(educationServiceSpy.listMyCourses).toHaveBeenCalled();
-    expect(component.courseOptions).toHaveSize(2);
-    expect(component.courseOptions[1].label).toBe("c2");
+    expect(component.activeCourses.map((c) => c.id)).toEqual(["c1", "c2"]);
+    expect(fixture.nativeElement.querySelector("p-select")).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain("Course 1");
+    expect(fixture.nativeElement.textContent).not.toContain("Finished course");
     expect(component.selectedCourseId).toBeNull();
+  });
+
+  it("cancels stale matrix requests when switching courses rapidly", () => {
+    const enrA$ = new Subject<Enrollment[]>();
+    const enrB$ = new Subject<Enrollment[]>();
+    educationServiceSpy.listEnrollments.and.callFake((id: string) =>
+      id === "c1" ? enrA$ : enrB$,
+    );
+    fixture.detectChanges();
+
+    component.selectCourse("c1", false);
+    component.selectCourse("c2", false);
+    enrB$.next([
+      {
+        id: "e-b",
+        participanteId: "p-b",
+        cursoId: "c2",
+        fechaInscripcion: "",
+        estado: "activa",
+        nombre: "Luis",
+        apellido: "Gómez",
+      },
+    ]);
+    enrB$.complete();
+    enrA$.next(enrollments);
+    enrA$.complete();
+
+    expect(component.rows.map((r) => r.participanteId)).toEqual(["p-b"]);
   });
 
   it("should auto-select when there is a single course", () => {

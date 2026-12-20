@@ -144,9 +144,15 @@ describe("AdminCursosComponent", () => {
     it("should filter courses by status tab keeping search-aware counts", () => {
       // Arrange
       component.courses = [
-        { id: "1", title: "Huerta activa", finalizado: false },
-        { id: "2", title: "Huerta cerrada", finalizado: true },
-        { id: "3", title: "Panadería", finalizado: false },
+        { id: "1", title: "Huerta activa", publicado: true, finalizado: false },
+        { id: "2", title: "Huerta cerrada", publicado: true, finalizado: true },
+        {
+          id: "4",
+          title: "Huerta borrador",
+          publicado: false,
+          finalizado: false,
+        },
+        { id: "3", title: "Panadería", publicado: true, finalizado: false },
       ] as any;
       component.busquedaCursos = "huerta";
 
@@ -154,11 +160,16 @@ describe("AdminCursosComponent", () => {
       component.courseStatusTab = "disponibles";
       expect(component.cursosDisponiblesCount).toBe(1);
       expect(component.cursosFinalizadosCount).toBe(1);
+      expect(component.cursosDespublicadosCount).toBe(1);
       expect(component.cursosFiltrados.map((c) => c.id)).toEqual(["1"]);
 
       // Act & Assert: finalizados
       component.courseStatusTab = "finalizados";
       expect(component.cursosFiltrados.map((c) => c.id)).toEqual(["2"]);
+
+      // Act & Assert: despublicados
+      component.courseStatusTab = "despublicados";
+      expect(component.cursosFiltrados.map((c) => c.id)).toEqual(["4"]);
     });
 
     it("should open new course dialog", () => {

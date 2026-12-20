@@ -3,29 +3,29 @@
 <div class="page-container">
   <div class="header-section">
     <div>
-      <h1 class="page-title">Contenido docente</h1>
+      <h1 class="page-title">Contenido biblioteca comunitaria</h1>
       <p class="page-subtitle">
-        Material de los docentes para revisar y publicar en la biblioteca.
+        Material de los docentes externos para publicar en la biblioteca
+        comunitaria.
       </p>
     </div>
   </div>
 
   <div class="filtros">
-    <label>
-      Estado
-      <p-select
-        appendTo="body"
-        name="estado"
-        [options]="estados"
-        [(ngModel)]="estado"
-        optionLabel="label"
-        optionValue="value"
-        (onChange)="cargar()"
-      ></p-select>
-    </label>
+    <label for="filtro-estado-biblioteca">Estado</label>
+    <p-select
+      inputId="filtro-estado-biblioteca"
+      appendTo="body"
+      name="estado"
+      [options]="estados"
+      [(ngModel)]="estado"
+      optionLabel="label"
+      optionValue="value"
+      (onChange)="cargar()"
+    ></p-select>
   </div>
 
-  <p *ngIf="cargando" class="estado-carga" role="status">Cargando material…</p>
+  <output *ngIf="cargando" class="estado-carga">Cargando material…</output>
 
   <app-empty-state
     *ngIf="!cargando && error"

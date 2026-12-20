@@ -187,6 +187,10 @@
   color: var(--color-text-muted);
 }
 
+.app-header .brand-subtitle--mobile {
+  display: none;
+}
+
 /* ── Barra superior ────────────────────────────────────────────────────── */
 .app-header .app-topbar {
   position: sticky;
@@ -349,6 +353,14 @@
   .app-header .menu-toggle,
   .app-header .sidebar-close {
     display: inline-flex;
+  }
+
+  .app-header .brand-subtitle--desktop {
+    display: none;
+  }
+
+  .app-header .brand-subtitle--mobile {
+    display: inline;
   }
 }
 
