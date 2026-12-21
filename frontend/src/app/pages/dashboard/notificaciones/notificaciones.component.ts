@@ -10,10 +10,8 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { firstValueFrom } from "rxjs";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { CardModule } from "primeng/card";
 import { ButtonModule } from "primeng/button";
 import { TagModule } from "primeng/tag";
-import { BadgeModule } from "primeng/badge";
 import { DialogModule } from "primeng/dialog";
 import { ToggleSwitchModule } from "primeng/toggleswitch";
 import {
@@ -33,10 +31,8 @@ import { resolveHttpErrorMessage } from "../../../shared/utils/error-messages.ut
   imports: [
     CommonModule,
     FormsModule,
-    CardModule,
     ButtonModule,
     TagModule,
-    BadgeModule,
     DialogModule,
     ToggleSwitchModule,
   ],
@@ -447,8 +443,17 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
     }
   }
 
+  supportsEmailChannel(category?: string): boolean {
+    return category !== "calendar";
+  }
+
   onPreferenceChange(): void {
     for (const p of this.preferences) {
+      if (!this.supportsEmailChannel(p.category)) {
+        p.email_enabled = false;
+        p.in_app_enabled = p.push_enabled;
+        continue;
+      }
       p.in_app_enabled = p.email_enabled || p.push_enabled;
     }
     this.hasUnsavedChanges = this.checkUnsavedChanges();
@@ -550,6 +555,9 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
   }
 
   getChannelModeLabel(pref: NotificationPreference): string {
+    if (!this.supportsEmailChannel(pref.category)) {
+      return pref.push_enabled ? "Solo Push" : "Ninguna";
+    }
     if (pref.email_enabled && pref.push_enabled) {
       return "Ambas";
     }
@@ -565,6 +573,9 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
   getChannelModeSeverity(
     pref: NotificationPreference,
   ): "success" | "info" | "warn" | "danger" | "secondary" {
+    if (!this.supportsEmailChannel(pref.category)) {
+      return pref.push_enabled ? "info" : "warn";
+    }
     if (pref.email_enabled && pref.push_enabled) {
       return "success";
     }

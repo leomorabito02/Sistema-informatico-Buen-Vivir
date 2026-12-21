@@ -4,107 +4,238 @@
     <div>
       <h1 class="page-title">Inscripción a cursos</h1>
       <p class="page-subtitle">
-        Inscribí participantes en los cursos publicados.
+        Elegí un curso disponible para inscribir participantes directamente.
       </p>
     </div>
   </div>
 
-  <app-error-state *ngIf="error" [message]="error"></app-error-state>
+  <app-error-state
+    *ngIf="error"
+    [message]="error"
+    (retry)="retry()"
+  ></app-error-state>
 
   <app-loading-state
     *ngIf="loading"
     variant="list"
-    label="Cargando cursos…"
+    [rows]="3"
+    label="Cargando cursos disponibles…"
   ></app-loading-state>
 
   <ng-container *ngIf="!loading">
     <app-empty-state
-      *ngIf="courseOptions.length === 0 && !error"
+      *ngIf="availableCourses.length === 0 && !error"
       [compact]="true"
     >
-      No hay cursos publicados todavía.
+      No hay cursos disponibles para inscripción todavía.
     </app-empty-state>
 
-    <div *ngIf="courseOptions.length > 0" class="course-picker">
-      <label for="curso-inscripcion">Curso</label>
-      <p-select
-        inputId="curso-inscripcion"
-        [options]="courseOptions"
-        optionLabel="label"
-        optionValue="value"
-        [(ngModel)]="selectedCourseId"
-        (onChange)="onCourseChange()"
-        placeholder="Elegí un curso"
-        [filter]="true"
-        filterPlaceholder="Buscar curso"
-        appendTo="body"
-      ></p-select>
-    </div>
-
-    <div *ngIf="selectedCourseId" class="two-col">
-      <!-- Inscribir -->
-      <p-card header="Inscribir participante" styleClass="p-card-shadow">
-        <div class="new-enrollment">
-          <label for="participant-picker">Participante</label>
-          <app-participant-picker
-            #picker
-            [cursoId]="selectedCourseId"
-            (seleccionado)="selectedParticipant = $event"
-          ></app-participant-picker>
-          <p class="hint">
-            Buscá por nombre, apellido o DNI. No aparecen quienes ya están
-            inscriptos en este curso.
-          </p>
-          <p-button
-            label="Inscribir"
-            icon="pi pi-check"
-            [loading]="inscribiendo"
-            [disabled]="!selectedParticipant"
-            (onClick)="inscribir(picker)"
-          ></p-button>
-        </div>
-      </p-card>
-
-      <!-- Inscriptos -->
-      <p-card header="Inscriptos en el curso" styleClass="p-card-shadow">
-        <app-loading-state
-          *ngIf="loadingEnrollments"
-          variant="table"
-        ></app-loading-state>
-
-        <p-table
-          *ngIf="!loadingEnrollments"
-          [value]="enrollments"
-          class="p-datatable-striped"
+    <ng-container *ngIf="availableCourses.length > 0">
+      <div class="search-wrap" *ngIf="availableCourses.length > 1">
+        <label for="buscar-curso-inscripcion" class="sr-only"
+          >Buscar curso disponible</label
         >
-          <ng-template pTemplate="header">
-            <tr>
-              <th>Participante</th>
-              <th>Fecha de inscripción</th>
-              <th>Estado</th>
-            </tr>
-          </ng-template>
-          <ng-template pTemplate="body" let-e>
-            <tr>
-              <td>{{ e.nombreCompleto }}</td>
-              <td>{{ e.fechaInscripcion | date: "short" }}</td>
-              <td>
-                <p-tag
-                  [value]="e.estado"
-                  [severity]="estadoSeverity(e.estado)"
-                ></p-tag>
-              </td>
-            </tr>
-          </ng-template>
-          <ng-template pTemplate="emptymessage">
-            <tr>
-              <td colspan="3" class="empty-state">
-                Todavía no hay nadie inscripto en este curso.
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
-      </p-card>
-    </div>
+        <i class="pi pi-search search-icon" aria-hidden="true"></i>
+        <input
+          id="buscar-curso-inscripcion"
+          type="search"
+          class="search-input"
+          [(ngModel)]="courseSearch"
+          placeholder="Buscar curso disponible..."
+        />
+      </div>
+
+      <app-empty-state *ngIf="filteredCourses.length === 0" [compact]="true">
+        No se encontraron cursos disponibles que coincidan con la búsqueda.
+      </app-empty-state>
+
+      <div class="courses-grid" *ngIf="filteredCourses.length > 0">
+        <button
+          *ngFor="let course of filteredCourses"
+          type="button"
+          class="course-card"
+          [class.course-card--selected]="selectedCourseId === course.id"
+          [attr.aria-pressed]="selectedCourseId === course.id"
+          (click)="selectCourse(course.id)"
+        >
+          <span class="course-card__title">{{
+            course.title || course.id
+          }}</span>
+          <span
+            class="course-card__meta"
+            *ngIf="course.trainingArea?.name || course.mode || course.duration"
+          >
+            <span *ngIf="course.trainingArea?.name">{{
+              course.trainingArea?.name
+            }}</span>
+            <span *ngIf="course.mode">{{ course.mode }}</span>
+            <span *ngIf="course.duration">{{ course.duration }}</span>
+          </span>
+          <span
+            class="course-card__teacher"
+            *ngIf="course.responsibleTeacherName"
+          >
+            <i class="pi pi-user" aria-hidden="true"></i>
+            <span>{{ course.responsibleTeacherName }}</span>
+          </span>
+        </button>
+      </div>
+
+      <section
+        #participantsSection
+        class="participants-section"
+        *ngIf="selectedCourseId"
+        aria-label="Participantes e inscripciones del curso"
+      >
+        <div class="section-header">
+          <div class="section-title-group">
+            <button
+              *ngIf="availableCourses.length > 1"
+              type="button"
+              class="btn-back"
+              (click)="clearSelection()"
+            >
+              <i class="pi pi-arrow-left" aria-hidden="true"></i>
+              <span>Cambiar curso</span>
+            </button>
+            <h2 class="selected-course-title" *ngIf="selectedCourse">
+              {{ selectedCourse.title || selectedCourse.id }}
+            </h2>
+          </div>
+
+          <div class="kpi-strip" *ngIf="!loadingParticipants">
+            <span class="kpi-chip">
+              Total <strong>{{ participantRows.length }}</strong>
+            </span>
+            <span class="kpi-chip kpi-chip--success">
+              Inscriptos <strong>{{ enrolledCount }}</strong>
+            </span>
+            <span class="kpi-chip">
+              No inscriptos <strong>{{ notEnrolledCount }}</strong>
+            </span>
+          </div>
+        </div>
+
+        <p-card styleClass="p-card-shadow">
+          <div class="list-toolbar" *ngIf="!loadingParticipants">
+            <div
+              class="filter-pills"
+              role="tablist"
+              aria-label="Filtrar por estado"
+            >
+              <button
+                type="button"
+                role="tab"
+                class="filter-pill"
+                [class.active]="statusFilter === 'todos'"
+                [attr.aria-selected]="statusFilter === 'todos'"
+                (click)="statusFilter = 'todos'"
+              >
+                Todos ({{ participantRows.length }})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="filter-pill"
+                [class.active]="statusFilter === 'no_inscriptos'"
+                [attr.aria-selected]="statusFilter === 'no_inscriptos'"
+                (click)="statusFilter = 'no_inscriptos'"
+              >
+                No inscriptos ({{ notEnrolledCount }})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="filter-pill"
+                [class.active]="statusFilter === 'inscriptos'"
+                [attr.aria-selected]="statusFilter === 'inscriptos'"
+                (click)="statusFilter = 'inscriptos'"
+              >
+                Inscriptos ({{ enrolledCount }})
+              </button>
+            </div>
+
+            <div class="search-wrap participant-search">
+              <label for="buscar-participante-inscripcion" class="sr-only"
+                >Buscar participante</label
+              >
+              <i class="pi pi-search search-icon" aria-hidden="true"></i>
+              <input
+                id="buscar-participante-inscripcion"
+                type="search"
+                class="search-input"
+                [(ngModel)]="participantSearch"
+                placeholder="Filtrar participante..."
+              />
+            </div>
+          </div>
+
+          <app-loading-state
+            *ngIf="loadingParticipants"
+            variant="table"
+            label="Cargando participantes…"
+          ></app-loading-state>
+
+          <p-table
+            *ngIf="!loadingParticipants"
+            [value]="filteredParticipants"
+            class="p-datatable-striped"
+          >
+            <ng-template pTemplate="header">
+              <tr>
+                <th scope="col">Participante</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Fecha de inscripción</th>
+                <th scope="col">Acción</th>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-row>
+              <tr>
+                <td>
+                  <strong>{{ row.nombreCompleto }}</strong>
+                </td>
+                <td>
+                  <p-tag
+                    [value]="row.estadoLabel"
+                    [severity]="estadoSeverity(row.estado)"
+                  ></p-tag>
+                </td>
+                <td>
+                  {{
+                    row.fechaInscripcion
+                      ? (row.fechaInscripcion | date: "dd/MM/yyyy")
+                      : "—"
+                  }}
+                </td>
+                <td>
+                  <p-button
+                    *ngIf="row.estado !== 'inscripto'; else yaInscripto"
+                    label="Inscribir"
+                    icon="pi pi-user-plus"
+                    size="small"
+                    [loading]="enrollingId === row.participanteId"
+                    [disabled]="enrollingId !== null"
+                    (onClick)="inscribir(row)"
+                  ></p-button>
+                  <ng-template #yaInscripto>
+                    <span class="enrolled-check">
+                      <i class="pi pi-check-circle" aria-hidden="true"></i>
+                      <span>Ya inscripto</span>
+                    </span>
+                  </ng-template>
+                </td>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="emptymessage">
+              <tr>
+                <td colspan="4" class="empty-state">
+                  No hay participantes que coincidan con el filtro.
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </p-card>
+      </section>
+    </ng-container>
   </ng-container>
 </div>

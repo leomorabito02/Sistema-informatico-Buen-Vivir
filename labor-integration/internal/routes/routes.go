@@ -40,6 +40,7 @@ func RegisterRoutes(r chi.Router, ctrls Controllers) {
 			r.Put("/offers/{id}/close", ctrls.JobOffer.Close)
 			r.Get("/auditoria", ctrls.JobOffer.Auditoria)
 			r.Get("/offers/{id}/applications", ctrls.JobApplication.ListByOffer)
+			r.Get("/participants/{id}/applications", ctrls.JobApplication.ListByParticipant)
 			r.Get("/applications/me", ctrls.JobApplication.ListMine)
 			r.Post("/applications", ctrls.JobApplication.Apply)
 			r.Delete("/applications/{id}", ctrls.JobApplication.Delete)

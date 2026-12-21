@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
+import { catchError, firstValueFrom, of } from "rxjs";
 import {
   LucideAngularModule,
   Eye,
@@ -26,11 +27,18 @@ import { SkeletonModule } from "primeng/skeleton";
 import { AuthService } from "../../../services/auth.service";
 import { UsersService } from "../../../services/users.service";
 import { EducationService } from "../../../services/education.service";
+import {
+  ContenidoDocente,
+  ContenidosService,
+  EstadoModeracion,
+} from "../../../services/contenidos.service";
+import { JobOffer, JobOfferService } from "../../../services/job-offer.service";
 import { User } from "../../../core/models/auth.model";
 import { Router } from "@angular/router";
 import { ErrorStateComponent } from "../../../shared/components/error-state.component";
 import { RxResumeService } from "../../../services/rxresume.service";
 import { ImageService } from "../../../services/image.service";
+import { UserDataReportService } from "../../../services/user-data-report.service";
 import { InAppNotificationService } from "../../../services/in-app-notification.service";
 import { resolveHttpErrorMessage } from "../../../shared/utils/error-messages.util";
 import { validarFotoPerfil } from "../../../shared/utils/foto-perfil";
@@ -44,6 +52,7 @@ import {
   RoleCarouselComponent,
   RoleCarouselItem,
 } from "../../../shared/components/role-carousel/role-carousel.component";
+import { AsistenciaPersonalPanelComponent } from "../../../shared/components/asistencia-personal-panel/asistencia-personal-panel.component";
 
 export interface DashboardUser {
   id: string;
@@ -54,7 +63,6 @@ export interface DashboardUser {
   status: string; // 'Activo' | 'Pendiente' | 'Bloqueado'
   roleApprovalStatus?: string; // 'approved' | 'pending' | 'rejected'
   image_url?: string;
-  coursesStatus: string;
   originalUser?: any; // To store full backend data if needed
   profileData?: any; // Full profile data fetched on demand
   coursesList?: any[]; // Enrolled courses or taught courses
@@ -160,6 +168,223 @@ export type NewUserFieldName =
   | "address";
 
 export type NewUserValidationErrors = Partial<Record<NewUserFieldName, string>>;
+
+export type EditUserFieldName =
+  | "first_name"
+  | "last_name"
+  | "phone"
+  | "dni"
+  | "birthdate"
+  | "address"
+  | "emergency_contact_name"
+  | "emergency_contact_phone"
+  | "business_name"
+  | "cuit"
+  | "specialization";
+
+export type EditUserValidationErrors = Partial<
+  Record<EditUserFieldName, string>
+>;
+
+const EDIT_BUSINESS_NAME_MAX = 120;
+const EDIT_SPECIALIZATION_MAX = 120;
+const EDIT_CUIT_PATTERN = /^\d{2}-?\d{8}-?\d$/;
+
+const USER_STATUS_LABELS: Record<string, string> = {
+  active: "Activo",
+  activo: "Activo",
+  blocked: "Bloqueado",
+  bloqueado: "Bloqueado",
+  suspended: "Bloqueado",
+  suspendido: "Bloqueado",
+  pending: "Pendiente",
+  pendiente: "Pendiente",
+  inactive: "Inactivo",
+  inactivo: "Inactivo",
+};
+
+const APPROVAL_STATUS_LABELS: Record<string, string> = {
+  pending: "Pendiente",
+  pendiente: "Pendiente",
+  approved: "Aprobado",
+  accepted: "Aprobado",
+  aprobado: "Aprobado",
+  aceptado: "Aprobado",
+  rejected: "Rechazado",
+  rechazado: "Rechazado",
+};
+
+const GENDER_LABELS: Record<string, string> = {
+  male: "Masculino",
+  masculino: "Masculino",
+  female: "Femenino",
+  femenino: "Femenino",
+  other: "Otro",
+  otro: "Otro",
+  prefer_not_to_say: "Prefiero no decirlo",
+  "prefiero no decirlo": "Prefiero no decirlo",
+};
+
+/** Translates backend user status codes into Spanish display labels. */
+export function formatUserStatusLabel(raw?: string | null): string {
+  const key = String(raw ?? "")
+    .trim()
+    .toLowerCase();
+  if (!key) return "-";
+  return USER_STATUS_LABELS[key] ?? String(raw);
+}
+
+/** Translates backend role approval status codes into Spanish display labels. */
+export function formatApprovalStatusLabel(raw?: string | null): string {
+  const key = String(raw ?? "")
+    .trim()
+    .toLowerCase();
+  if (!key) return "-";
+  return APPROVAL_STATUS_LABELS[key] ?? String(raw);
+}
+
+/** Translates backend gender values into Spanish display labels. */
+export function formatGenderLabel(raw?: string | null): string {
+  const key = String(raw ?? "")
+    .trim()
+    .toLowerCase();
+  if (!key) return "";
+  return GENDER_LABELS[key] ?? String(raw);
+}
+
+function validateBirthdate(rawDate: string | undefined): string | undefined {
+  const value = String(rawDate ?? "").trim();
+  if (!value) {
+    return "La fecha de nacimiento es obligatoria.";
+  }
+  const parsed = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) {
+    return "Ingresá una fecha de nacimiento válida.";
+  }
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (parsed > today) {
+    return "La fecha de nacimiento no puede ser futura.";
+  }
+  if (parsed.getFullYear() < 1900) {
+    return "Ingresá un año válido (1900 o posterior).";
+  }
+  return undefined;
+}
+
+function validateCuit(rawCuit: string | undefined): string | undefined {
+  const value = String(rawCuit ?? "").trim();
+  if (!value) {
+    return "El CUIT es obligatorio.";
+  }
+  if (!EDIT_CUIT_PATTERN.test(value)) {
+    return "Ingresá un CUIT válido (11 dígitos, ej: 30-71234567-8).";
+  }
+  return undefined;
+}
+
+function validateOptionalText(
+  rawValue: string | undefined,
+  max: number,
+  label: string,
+): string | undefined {
+  const value = String(rawValue ?? "").trim();
+  if (!value) return undefined;
+  if (value.length > max) {
+    return `${label} no puede superar los ${max} caracteres.`;
+  }
+  if (
+    NEW_USER_CONTROL_CHARS.test(value) ||
+    NEW_USER_DISALLOWED_TEXT_CHARS.test(value)
+  ) {
+    return `${label} contiene caracteres no permitidos.`;
+  }
+  return undefined;
+}
+
+function validateEditParticipantFields(
+  form: Record<string, any>,
+  assign: (field: EditUserFieldName, message?: string) => void,
+): void {
+  const dni = String(form["dni"] ?? "").trim();
+  if (dni) {
+    assign("dni", validateNewUserDni(dni));
+  }
+  assign("birthdate", validateBirthdate(form["birthdate"]));
+  const address = String(form["address"] ?? "").trim();
+  if (address) {
+    assign("address", validateNewUserAddress(address));
+  }
+  assign(
+    "emergency_contact_name",
+    validateOptionalText(
+      form["emergency_contact_name"],
+      AUTH_INPUT_LIMITS.firstNameMax + AUTH_INPUT_LIMITS.lastNameMax,
+      "El nombre de emergencia",
+    ),
+  );
+  const emergencyPhone = String(form["emergency_contact_phone"] ?? "").trim();
+  if (emergencyPhone) {
+    assign("emergency_contact_phone", validateNewUserPhone(emergencyPhone));
+  }
+}
+
+/** Validates edit user modal fields according to the target user role. */
+export function validateEditUserForm(
+  form: Record<string, any>,
+  roleId?: string,
+): EditUserValidationErrors {
+  const errors: EditUserValidationErrors = {};
+  const assign = (field: EditUserFieldName, message?: string) => {
+    if (message) errors[field] = message;
+  };
+
+  assign(
+    "first_name",
+    validatePersonNameField(
+      form["first_name"],
+      AUTH_INPUT_LIMITS.firstNameMin,
+      AUTH_INPUT_LIMITS.firstNameMax,
+      "El nombre es obligatorio.",
+    ),
+  );
+  assign(
+    "last_name",
+    validatePersonNameField(
+      form["last_name"],
+      AUTH_INPUT_LIMITS.lastNameMin,
+      AUTH_INPUT_LIMITS.lastNameMax,
+      "El apellido es obligatorio.",
+    ),
+  );
+  assign("phone", validateNewUserPhone(form["phone"]));
+
+  if (roleId === "role_participant") {
+    validateEditParticipantFields(form, assign);
+  } else if (roleId === "role_company") {
+    assign(
+      "business_name",
+      validatePersonNameField(
+        form["business_name"],
+        2,
+        EDIT_BUSINESS_NAME_MAX,
+        "La razón social es obligatoria.",
+      ),
+    );
+    assign("cuit", validateCuit(form["cuit"]));
+  } else if (roleId === "role_teacher") {
+    assign(
+      "specialization",
+      validateOptionalText(
+        form["specialization"],
+        EDIT_SPECIALIZATION_MAX,
+        "La especialización",
+      ),
+    );
+  }
+
+  return errors;
+}
 
 export interface PasswordRequirementsState {
   minLength: boolean;
@@ -392,6 +617,7 @@ export function validateNewUserForm(
     ProgressSpinnerModule,
     SkeletonModule,
     RoleCarouselComponent,
+    AsistenciaPersonalPanelComponent,
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: "./usuarios.component.html",
@@ -402,12 +628,21 @@ export class UsuariosComponent implements OnInit {
   readonly limits = AUTH_INPUT_LIMITS;
   readonly addressMaxLength = NEW_USER_ADDRESS_MAX;
   readonly dniMaxLength = NEW_USER_DNI_MAX;
+  readonly businessNameMaxLength = EDIT_BUSINESS_NAME_MAX;
+  readonly specializationMaxLength = EDIT_SPECIALIZATION_MAX;
+  readonly todayIsoDate = new Date().toISOString().split("T")[0];
   readonly EyeIcon = Eye;
   readonly EyeOffIcon = EyeOff;
 
   private readonly authService = inject(AuthService);
   private readonly usersService = inject(UsersService);
   private readonly educationService = inject(EducationService);
+  private readonly contenidosService = inject(ContenidosService, {
+    optional: true,
+  });
+  private readonly jobOfferService = inject(JobOfferService, {
+    optional: true,
+  });
   private readonly router = inject(Router);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
@@ -420,9 +655,15 @@ export class UsuariosComponent implements OnInit {
   loadError = "";
   private readonly rxResumeService = inject(RxResumeService);
   private readonly imageService = inject(ImageService);
+  private readonly userDataReportService = inject(UserDataReportService);
   private readonly inAppNotifications = inject(InAppNotificationService, {
     optional: true,
   });
+
+  isExportingUserData = false;
+  showPersonalAttendanceModal = false;
+  attendanceParticipantId = "";
+  attendanceParticipantName = "";
 
   searchTerm: string = "";
   /** Mostrar solo las cuentas pendientes de aprobación (HU-12, HU-38). */
@@ -460,6 +701,8 @@ export class UsuariosComponent implements OnInit {
   availableNewRoleCards: NewUserRoleCard[] = [];
   /** approval_status con el que se abrió la edición (para saber si cambió). */
   originalApprovalStatus = "";
+  editUserSubmitted = false;
+  editUserTouched: Partial<Record<EditUserFieldName, boolean>> = {};
 
   users: DashboardUser[] = [];
   filteredUsers: DashboardUser[] = [];
@@ -467,6 +710,10 @@ export class UsuariosComponent implements OnInit {
   showDetailModal: boolean = false;
   showEditModal: boolean = false;
   selectedUser: DashboardUser | null = null;
+  externalTeacherMaterials: ContenidoDocente[] = [];
+  loadingExternalMaterials = false;
+  companyActiveOffers: JobOffer[] = [];
+  loadingCompanyOffers = false;
   editForm: any = {};
   participantDocuments: any[] = [];
   uploadingDocument: boolean = false;
@@ -521,14 +768,9 @@ export class UsuariosComponent implements OnInit {
     this.loadError = "";
     this.usersService.listUsers({ q: this.searchTerm }).subscribe({
       next: (data: User[]) => {
-        if (data && data.length > 0) {
-          this.users = data.map((u) => this.mapUserToDashboardUser(u));
-          this.loadUserCoursesBatch();
-        } else {
-          this.loading = false;
-          this.users = [];
-          this.filterUsers();
-        }
+        this.users = (data ?? []).map((u) => this.mapUserToDashboardUser(u));
+        this.loading = false;
+        this.filterUsers();
       },
       error: (err) => {
         console.error("Error loading users:", err);
@@ -541,47 +783,13 @@ export class UsuariosComponent implements OnInit {
     });
   }
 
-  private loadUserCoursesBatch() {
-    const userIds = this.users.map((u) => u.id);
-    if (userIds.length === 0) {
-      this.loading = false;
-      return;
-    }
-
-    this.educationService.getBulkUserCourses(userIds).subscribe({
-      next: (data) => {
-        const courseMap = new Map<string, string[]>();
-        data.forEach((item) => courseMap.set(item.user_id, item.courses));
-
-        this.users = this.users.map((u) => {
-          const courses = courseMap.get(u.id) || [];
-          return {
-            ...u,
-            coursesStatus:
-              courses.length > 0 ? courses.join(", ") : "Sin cursos",
-          };
-        });
-        this.loading = false;
-        this.filterUsers();
-      },
-      error: (err) => {
-        console.error("Error cargando cursos batch:", err);
-        this.loading = false;
-        this.filterUsers();
-      },
-    });
-  }
-
   private mapUserToDashboardUser(u: User): DashboardUser {
     const roleName = this.formatRoleName(u.role?.name ?? u.role_id);
     const fullName =
       `${u.first_name || ""} ${u.last_name || ""}`.trim() || u.email;
 
     // Real status mapped to Spanish for UI
-    let displayStatus = "Activo";
-    if (u.status?.toLowerCase() === "blocked") {
-      displayStatus = "Bloqueado";
-    }
+    const displayStatus = formatUserStatusLabel(u.status);
 
     return {
       id: u.user_id,
@@ -592,7 +800,6 @@ export class UsuariosComponent implements OnInit {
       status: displayStatus,
       roleApprovalStatus: (u as any).role_approval_status,
       image_url: u.image_url,
-      coursesStatus: "—",
       originalUser: u,
     };
   }
@@ -600,10 +807,9 @@ export class UsuariosComponent implements OnInit {
   private formatRoleName(roleRaw: string): string {
     if (!roleRaw) return "Participante";
     const r = roleRaw.toLowerCase();
-    if (r.includes("admin")) return "Responsable";
+    if (r.includes("admin") || r.includes("responsable")) return "Responsable";
     if (r.includes("teacher") || r.includes("docente")) return "Docente";
-    if (r.includes("volunteer") || r.includes("voluntario"))
-      return "Voluntario";
+    if (r.includes("volunteer") || r.includes("voluntari")) return "Voluntario";
     if (r.includes("company") || r.includes("empresa")) return "Empresa";
     return "Participante";
   }
@@ -618,11 +824,16 @@ export class UsuariosComponent implements OnInit {
     this.busquedaTimer = setTimeout(() => this.loadUsers(), 300);
   }
 
-  /** Filtros sobre la lista que ya mandó auth-service: rol elegido y restricción del voluntario. */
+  /** Filtros sobre la lista que ya mandó auth-service: excluye al usuario actual, rol elegido y restricción del voluntario. */
   filterUsers() {
     const roleFilter = this.selectedRole;
 
     this.filteredUsers = this.users.filter((u) => {
+      // 0. Exclude the currently logged-in user from the management table
+      if (this.currentUserId && u.id === this.currentUserId) {
+        return false;
+      }
+
       // 1. Volunteer role restriction enforcement
       if (this.isVolunteerOnly && u.role !== "Participante") {
         return false;
@@ -711,6 +922,58 @@ export class UsuariosComponent implements OnInit {
   /** Nombre visible del rol en el alta. */
   newRoleLabel(roleId: string): string {
     return NEW_ROLE_LABELS[roleId] ?? this.formatRoleName(roleId);
+  }
+
+  formatUserStatus(raw?: string | null): string {
+    return formatUserStatusLabel(raw);
+  }
+
+  formatApprovalStatus(raw?: string | null): string {
+    return formatApprovalStatusLabel(raw);
+  }
+
+  formatGender(raw?: string | null): string {
+    return formatGenderLabel(raw);
+  }
+
+  get editUserErrors(): EditUserValidationErrors {
+    if (this.approvalDecision() === "rejected") {
+      return {};
+    }
+    return validateEditUserForm(
+      this.editForm,
+      this.selectedUser?.originalUser?.role_id,
+    );
+  }
+
+  get isEditUserFormValid(): boolean {
+    return Object.keys(this.editUserErrors).length === 0;
+  }
+
+  markEditUserTouched(field: EditUserFieldName): void {
+    this.editUserTouched[field] = true;
+  }
+
+  showEditUserFieldError(field: EditUserFieldName): boolean {
+    return Boolean(
+      this.editUserErrors[field] &&
+      (this.editUserSubmitted || this.editUserTouched[field]),
+    );
+  }
+
+  submitEdit(): void {
+    this.editUserSubmitted = true;
+    const errors = this.editUserErrors;
+    const firstError = Object.values(errors)[0];
+    if (firstError) {
+      this.messages.add({
+        severity: "warn",
+        summary: "Revisá los datos del usuario",
+        detail: firstError,
+      });
+      return;
+    }
+    this.saveEdit();
   }
 
   createUser() {
@@ -825,8 +1088,16 @@ export class UsuariosComponent implements OnInit {
     this.showDetailModal = false;
     this.selectedUser = user;
     this.cancelEditDocument();
+    this.editUserSubmitted = false;
+    this.editUserTouched = {};
 
-    const userStatusRaw = user.originalUser?.status || "active";
+    const rawStatus = String(user.originalUser?.status || "active")
+      .trim()
+      .toLowerCase();
+    const userStatusRaw =
+      rawStatus === "blocked" || rawStatus === "suspended"
+        ? "blocked"
+        : "active";
     this.editForm = {
       first_name: user.originalUser?.first_name || "",
       last_name: user.originalUser?.last_name || "",
@@ -852,6 +1123,13 @@ export class UsuariosComponent implements OnInit {
     const isParticipant =
       user.originalUser.role_id === "role_participant" ||
       user.role === "Participante";
+    const isTeacher = user.originalUser.role_id === "role_teacher";
+    const isCompany = user.originalUser.role_id === "role_company";
+
+    this.externalTeacherMaterials = [];
+    this.loadingExternalMaterials = false;
+    this.companyActiveOffers = [];
+    this.loadingCompanyOffers = false;
 
     this.usersService.getUserProfile(userId).subscribe({
       next: (profile) => {
@@ -906,6 +1184,14 @@ export class UsuariosComponent implements OnInit {
           });
         }
 
+        if (isTeacher) {
+          this.loadTeacherResources(user, userId);
+        }
+
+        if (isCompany) {
+          this.loadCompanyActiveOffers(user, userId);
+        }
+
         if (onComplete) onComplete();
       },
       error: (err) => {
@@ -913,18 +1199,174 @@ export class UsuariosComponent implements OnInit {
         if (isParticipant) {
           this.loadParticipantEnrollments(user, userId);
         }
+        if (isTeacher) {
+          this.loadTeacherResources(user, userId);
+        }
+        if (isCompany) {
+          this.loadCompanyActiveOffers(user, userId);
+        }
         if (onComplete) onComplete();
       },
     });
+  }
 
-    if (user.originalUser.role_id === "role_teacher") {
-      this.educationService.getTeacherCourses(userId).subscribe({
-        next: (courses) => {
-          user.coursesList = courses || [];
-        },
-        error: (err) => console.error("Error fetching teacher courses:", err),
-      });
+  /** Returns whether the given user has the company role. */
+  isCompanyUser(user: DashboardUser | null): boolean {
+    return user?.originalUser?.role_id === "role_company";
+  }
+
+  /** Navigates from the user detail modal to the course detail page for the current role. */
+  navigateToCourse(item: {
+    id?: string;
+    cursoId?: string;
+    curso_id?: string;
+  }): void {
+    const courseId = String(
+      item?.cursoId ?? item?.curso_id ?? item?.id ?? "",
+    ).trim();
+    if (!courseId) return;
+    this.showDetailModal = false;
+    void this.router.navigate(["/dashboard/cursos", courseId]);
+  }
+
+  /** Navigates from an external teacher's detail modal to the community library moderation view. */
+  navigateToExternalMaterial(mat: ContenidoDocente): void {
+    this.showDetailModal = false;
+    void this.router.navigate(["/dashboard/contenido-docente"], {
+      queryParams: { estado: mat.estadoModeracion },
+    });
+  }
+
+  /** Navigates from a company's detail modal to the job offers view filtered to the selected active offer. */
+  navigateToJobOffer(offer: JobOffer): void {
+    this.showDetailModal = false;
+    void this.router.navigate(["/dashboard/ofertas"], {
+      queryParams: {
+        estado: "Activa",
+        q: offer.titulo?.trim() || undefined,
+      },
+    });
+  }
+
+  /** Returns whether the given user is an external teacher (community library uploader). */
+  isExternalTeacher(user: DashboardUser | null): boolean {
+    if (!user || user.originalUser?.role_id !== "role_teacher") {
+      return false;
     }
+    return Boolean(
+      user.profileData?.role_data?.is_external ??
+      user.originalUser?.role_data?.is_external,
+    );
+  }
+
+  /** Shows associated courses only for participants and internal teachers. */
+  shouldShowAssociatedCourses(user: DashboardUser | null): boolean {
+    if (!user) return false;
+    const roleId = user.originalUser?.role_id ?? "";
+    if (roleId === "role_participant") return true;
+    if (roleId === "role_teacher") return !this.isExternalTeacher(user);
+    return false;
+  }
+
+  formatMaterialModerationStatus(estado: EstadoModeracion): string {
+    switch (estado) {
+      case "aprobado":
+        return "Aprobado";
+      case "rechazado":
+        return "Rechazado";
+      default:
+        return "Pendiente";
+    }
+  }
+
+  private loadTeacherResources(user: DashboardUser, userId: string): void {
+    if (this.isExternalTeacher(user)) {
+      user.coursesList = [];
+      this.loadExternalTeacherMaterials(userId);
+      return;
+    }
+    this.educationService.getTeacherCourses(userId).subscribe({
+      next: (courses) => {
+        user.coursesList = courses || [];
+      },
+      error: (err) => console.error("Error fetching teacher courses:", err),
+    });
+  }
+
+  private loadExternalTeacherMaterials(teacherUserId: string): void {
+    if (!this.contenidosService || this.isVolunteerOnly) {
+      this.externalTeacherMaterials = [];
+      this.loadingExternalMaterials = false;
+      return;
+    }
+    this.loadingExternalMaterials = true;
+    this.contenidosService.listar().subscribe({
+      next: (items) => {
+        if (this.selectedUser?.originalUser?.user_id !== teacherUserId) {
+          return;
+        }
+        this.externalTeacherMaterials = (items ?? []).filter(
+          (item) => item.docenteId === teacherUserId,
+        );
+        this.loadingExternalMaterials = false;
+      },
+      error: (err) => {
+        console.error("Error fetching external teacher materials:", err);
+        this.externalTeacherMaterials = [];
+        this.loadingExternalMaterials = false;
+      },
+    });
+  }
+
+  private isOfferActive(offer: JobOffer): boolean {
+    const status = String(offer.estado ?? "")
+      .trim()
+      .toLowerCase();
+    if (status !== "activa" && status !== "active") {
+      return false;
+    }
+    if (!offer.fecha_limite) {
+      return true;
+    }
+    const deadline = new Date(offer.fecha_limite);
+    if (Number.isNaN(deadline.getTime())) {
+      return true;
+    }
+    return deadline.getTime() >= Date.now();
+  }
+
+  private loadCompanyActiveOffers(user: DashboardUser, userId: string): void {
+    if (!this.jobOfferService) {
+      this.companyActiveOffers = [];
+      this.loadingCompanyOffers = false;
+      return;
+    }
+    const companyId = String(
+      user.profileData?.role_data?.company_id ??
+        user.originalUser?.role_data?.company_id ??
+        "",
+    ).trim();
+
+    this.loadingCompanyOffers = true;
+    this.jobOfferService.getOffers().subscribe({
+      next: (offers) => {
+        if (this.selectedUser?.originalUser?.user_id !== userId) {
+          return;
+        }
+        this.companyActiveOffers = (offers ?? []).filter(
+          (offer) =>
+            this.isOfferActive(offer) &&
+            (offer.empresa_id === userId ||
+              (companyId !== "" && offer.empresa_id === companyId)),
+        );
+        this.loadingCompanyOffers = false;
+      },
+      error: (err) => {
+        console.error("Error fetching company active offers:", err);
+        this.companyActiveOffers = [];
+        this.loadingCompanyOffers = false;
+      },
+    });
   }
 
   private loadParticipantEnrollments(
@@ -1014,9 +1456,14 @@ export class UsuariosComponent implements OnInit {
     const userId = user.originalUser?.user_id;
     if (!userId) return;
 
+    const isParticipant = user.originalUser?.role_id === "role_participant";
+    const docWarning = isParticipant
+      ? " Se eliminarán también los documentos adjuntos de este participante."
+      : "";
+
     this.confirmation.confirm({
       header: "Eliminar usuario",
-      message: `¿Seguro que querés eliminar a ${user.name}? Esta acción no se puede deshacer.`,
+      message: `¿Seguro que querés eliminar a ${user.name}? Esta acción no se puede deshacer.${docWarning}`,
       icon: "pi pi-exclamation-triangle",
       acceptLabel: "Eliminar",
       rejectLabel: "Cancelar",
@@ -1196,9 +1643,9 @@ export class UsuariosComponent implements OnInit {
 
     // 1. Actualizar usuario general
     const userPayload = {
-      first_name: this.editForm.first_name,
-      last_name: this.editForm.last_name,
-      phone: this.editForm.phone,
+      first_name: sanitizeTextInput(this.editForm.first_name),
+      last_name: sanitizeTextInput(this.editForm.last_name),
+      phone: sanitizePhoneInput(this.editForm.phone),
       status: this.editForm.status,
     };
 
@@ -1242,11 +1689,15 @@ export class UsuariosComponent implements OnInit {
       birthdate: raw.birthdate
         ? new Date(raw.birthdate).toISOString()
         : undefined,
-      dni: raw.dni || "",
-      address: raw.address || "",
+      dni: String(raw.dni ?? "").trim(),
+      address: raw.address ? sanitizeTextInput(raw.address) : "",
       gender: raw.gender || "",
-      emergency_contact_name: raw.emergency_contact_name || "",
-      emergency_contact_phone: raw.emergency_contact_phone || "",
+      emergency_contact_name: raw.emergency_contact_name
+        ? sanitizeTextInput(raw.emergency_contact_name)
+        : "",
+      emergency_contact_phone: raw.emergency_contact_phone
+        ? sanitizePhoneInput(raw.emergency_contact_phone)
+        : "",
       image_url: raw.image_url || "",
     };
 
@@ -1265,6 +1716,18 @@ export class UsuariosComponent implements OnInit {
     delete rolePayload.last_name;
     delete rolePayload.phone;
     delete rolePayload.status;
+
+    if (typeof rolePayload.business_name === "string") {
+      rolePayload.business_name = sanitizeTextInput(rolePayload.business_name);
+    }
+    if (typeof rolePayload.cuit === "string") {
+      rolePayload.cuit = rolePayload.cuit.trim();
+    }
+    if (typeof rolePayload.specialization === "string") {
+      rolePayload.specialization = sanitizeTextInput(
+        rolePayload.specialization,
+      );
+    }
 
     if (rolePayload.approval_status === "approved" && this.currentUserId) {
       rolePayload.approved_by = this.currentUserId;
@@ -1358,6 +1821,120 @@ export class UsuariosComponent implements OnInit {
         queryParams: { userId: user.originalUser.user_id },
       });
     }
+  }
+
+  /** Returns whether the current staff user may export the target user's personal data PDF. */
+  canExportUserData(user: DashboardUser | null): boolean {
+    if (!user) return false;
+    const role = this.currentUserRoleId;
+    if (role === "role_admin" || role === "admin" || role === "role_dev") {
+      return true;
+    }
+    if (this.isVolunteerOnly) {
+      const targetRoleId = user.originalUser?.role_id ?? "";
+      return (
+        targetRoleId === "role_participant" || user.role === "Participante"
+      );
+    }
+    return false;
+  }
+
+  /** Downloads the selected user's personal data report PDF using the shared report flow. */
+  async exportSelectedUserData(): Promise<void> {
+    const target = this.selectedUser;
+    if (
+      !target ||
+      this.isExportingUserData ||
+      !this.canExportUserData(target)
+    ) {
+      return;
+    }
+
+    const userId = target.originalUser?.user_id || target.id;
+    if (!userId) return;
+
+    this.isExportingUserData = true;
+    try {
+      const profileData =
+        target.profileData ||
+        (await firstValueFrom(this.usersService.getUserProfile(userId)));
+      target.profileData = profileData;
+
+      let docs = this.participantDocuments;
+      const participantId = profileData?.role_data?.participant_id as
+        string | undefined;
+      if (participantId && !docs?.length) {
+        docs =
+          (await firstValueFrom(
+            this.usersService
+              .getParticipantDocuments(participantId)
+              .pipe(catchError(() => of([]))),
+          )) || [];
+      }
+
+      await this.userDataReportService.exportUserDataByStaff(
+        profileData,
+        docs || [],
+      );
+      this.messages.add({
+        severity: "success",
+        summary: "Informe generado",
+        detail: `Se descargó el informe de datos personales de ${target.name}.`,
+      });
+    } catch (err: any) {
+      console.error("Error al generar el informe de datos:", err);
+      this.messages.add({
+        severity: "error",
+        summary: "No se pudo generar el informe",
+        detail: err?.message || "Volvé a intentar en unos minutos.",
+      });
+    } finally {
+      this.isExportingUserData = false;
+    }
+  }
+
+  /** Opens the consolidated personal attendance modal for a participant. */
+  async openPersonalAttendance(user: DashboardUser | null): Promise<void> {
+    if (
+      !user ||
+      user.originalUser?.role_id !== "role_participant" ||
+      !this.canExportUserData(user)
+    ) {
+      return;
+    }
+    const userId = user.originalUser?.user_id || user.id;
+    if (!userId) return;
+
+    let participantId = user.profileData?.role_data?.participant_id as
+      string | undefined;
+    if (!participantId && !user.profileData) {
+      try {
+        const profile = await firstValueFrom(
+          this.usersService.getUserProfile(userId),
+        );
+        user.profileData = profile;
+        participantId = profile?.role_data?.participant_id as
+          string | undefined;
+      } catch {
+        // Fallback to userId if profile lookup fails temporarily.
+      }
+    }
+
+    this.attendanceParticipantId = participantId || userId;
+    this.attendanceParticipantName = user.name || "";
+    this.showPersonalAttendanceModal = true;
+  }
+
+  openPersonalAttendanceFullPage(): void {
+    if (!this.attendanceParticipantId) return;
+    this.showPersonalAttendanceModal = false;
+    this.showDetailModal = false;
+    void this.router.navigate(["/dashboard/asistencia-personal"], {
+      queryParams: {
+        participanteId: this.attendanceParticipantId,
+        nombre: this.attendanceParticipantName || undefined,
+      },
+    });
   }
 
   onDocumentSelected(event: any) {

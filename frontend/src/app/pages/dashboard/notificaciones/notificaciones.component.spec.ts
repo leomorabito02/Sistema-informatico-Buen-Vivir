@@ -329,4 +329,33 @@ describe("NotificacionesComponent", () => {
       );
     }));
   });
+
+  describe("preferencias de calendario", () => {
+    it("solo expone canal Push y fuerza email_enabled en false", () => {
+      // Arrange
+      const calendarPref = {
+        category: "calendar",
+        email_enabled: true,
+        push_enabled: true,
+        in_app_enabled: true,
+      };
+      component.preferences = [calendarPref];
+
+      // Act & Assert
+      expect(component.supportsEmailChannel("calendar")).toBeFalse();
+      expect(component.supportsEmailChannel("education")).toBeTrue();
+      expect(component.getChannelModeLabel(calendarPref)).toBe("Solo Push");
+      expect(component.getChannelModeSeverity(calendarPref)).toBe("info");
+
+      component.onPreferenceChange();
+      expect(calendarPref.email_enabled).toBeFalse();
+      expect(calendarPref.in_app_enabled).toBeTrue();
+
+      calendarPref.push_enabled = false;
+      component.onPreferenceChange();
+      expect(calendarPref.in_app_enabled).toBeFalse();
+      expect(component.getChannelModeLabel(calendarPref)).toBe("Ninguna");
+      expect(component.getChannelModeSeverity(calendarPref)).toBe("warn");
+    });
+  });
 });

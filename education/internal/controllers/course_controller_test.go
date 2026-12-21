@@ -55,9 +55,15 @@ func (m *MockCourseService) UpdateCourse(ctx context.Context, id string, input m
 	return args.Get(0).(*models.Course), args.Error(1)
 }
 
+func decodeCourses(res mock.Arguments) ([]models.Course, error) {
+	if res.Get(0) == nil {
+		return nil, res.Error(1)
+	}
+	return res.Get(0).([]models.Course), res.Error(1)
+}
+
 func (m *MockCourseService) DeleteCourse(ctx context.Context, id string) error {
-	args := m.Called(ctx, id)
-	return args.Error(0)
+	return m.Called(ctx, id).Error(0)
 }
 
 func (m *MockCourseService) PublishCourse(ctx context.Context, id string) error {
@@ -67,15 +73,12 @@ func (m *MockCourseService) PublishCourse(ctx context.Context, id string) error 
 
 func (m *MockCourseService) UnpublishCourse(ctx context.Context, id string) error {
 	args := m.Called(ctx, id)
-	return args.Error(0)
+	err := args.Error(0)
+	return err
 }
 
 func (m *MockCourseService) ListCoursesByTeacher(ctx context.Context, teacherID string) ([]models.Course, error) {
-	args := m.Called(ctx, teacherID)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).([]models.Course), args.Error(1)
+	return decodeCourses(m.Called(ctx, teacherID))
 }
 
 func (m *MockCourseService) ListDraftCoursesByTeacher(ctx context.Context, teacherID string) ([]models.Course, error) {
@@ -87,11 +90,7 @@ func (m *MockCourseService) ListDraftCoursesByTeacher(ctx context.Context, teach
 }
 
 func (m *MockCourseService) ListAllDraftCourses(ctx context.Context) ([]models.Course, error) {
-	args := m.Called(ctx)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).([]models.Course), args.Error(1)
+	return decodeCourses(m.Called(ctx))
 }
 
 func (m *MockCourseService) CreateCourseAsTeacher(ctx context.Context, teacherID string, input models.CourseInput) (*models.Course, error) {
@@ -122,6 +121,22 @@ func (m *MockCourseService) VerifyOwnership(ctx context.Context, cursoID, teache
 func (m *MockCourseService) VerifyExists(ctx context.Context, cursoID string) error {
 	args := m.Called(ctx, cursoID)
 	return args.Error(0)
+}
+
+func (m *MockCourseService) SetCourseStatus(ctx context.Context, id, estado string) (*models.Course, error) {
+	args := m.Called(ctx, id, estado)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*models.Course), args.Error(1)
+}
+
+func (m *MockCourseService) SetCourseStatusAsTeacher(ctx context.Context, id, teacherID, estado string) (*models.Course, error) {
+	args := m.Called(ctx, id, teacherID, estado)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*models.Course), args.Error(1)
 }
 
 // withChiURLParam simula lo que hace el router chi al popular

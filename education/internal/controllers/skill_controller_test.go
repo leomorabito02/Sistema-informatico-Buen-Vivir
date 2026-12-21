@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -44,6 +45,18 @@ func (m *MockSkillService) SetActivitySkills(ctx context.Context, activity *mode
 		return nil, args.Error(1)
 	}
 	return args.Get(0).([]models.Skill), args.Error(1)
+}
+
+func (m *MockSkillService) SetCourseSkills(ctx context.Context, cursoID string, inputs []models.SkillInput) ([]models.Skill, error) {
+	args := m.Called(ctx, cursoID, inputs)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]models.Skill), args.Error(1)
+}
+
+func (m *MockSkillService) GrantCourseSkillsToParticipants(ctx context.Context, cursoID string, participantIDs []string, at time.Time) error {
+	return m.Called(ctx, cursoID, participantIDs, at).Error(0)
 }
 
 func (m *MockSkillService) ListGrantedSkills(ctx context.Context) ([]models.GrantedSkill, error) {

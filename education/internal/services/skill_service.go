@@ -18,6 +18,8 @@ const (
 	// habilidades por una sola entrega inflaría el perfil del
 	// participante y le restaría valor ante una empresa.
 	maxSkillsPerActivity = 8
+	// maxSkillsPerCourse caps own skills attached directly to a course.
+	maxSkillsPerCourse = 12
 	// maxSkillNameLength evita nombres que en realidad son frases o
 	// descripciones ("Aprender a trabajar con otros respetando...").
 	maxSkillNameLength = 60
@@ -39,6 +41,12 @@ type SkillService interface {
 	// SetActivitySkills reemplaza las habilidades de la actividad y se las asigna también
 	// a quienes ya la entregaron.
 	SetActivitySkills(ctx context.Context, activity *models.Activity, inputs []models.SkillInput) ([]models.Skill, error)
+	// SetCourseSkills replaces a course's own skills and grants them retroactively
+	// to participants who already finalized that course.
+	SetCourseSkills(ctx context.Context, cursoID string, inputs []models.SkillInput) ([]models.Skill, error)
+	// GrantCourseSkillsToParticipants grants a course's own skills to participants
+	// who completed the course upon finalization.
+	GrantCourseSkillsToParticipants(ctx context.Context, cursoID string, participantIDs []string, at time.Time) error
 	// ListParticipantSkills devuelve las habilidades que ganó el
 	// participante, con nombre y categoría del catálogo.
 	ListParticipantSkills(ctx context.Context, participanteID string) ([]models.ParticipantSkillView, error)
@@ -50,11 +58,20 @@ type SkillService interface {
 type skillService struct {
 	repo           repositories.SkillRepository
 	submissionRepo repositories.SubmissionRepository
+	enrollmentRepo repositories.EnrollmentRepository
 	now            func() time.Time
 }
 
 func NewSkillService(repo repositories.SkillRepository, submissionRepo repositories.SubmissionRepository) SkillService {
 	return &skillService{repo: repo, submissionRepo: submissionRepo, now: func() time.Time { return time.Now().UTC() }}
+}
+
+// SetSkillEnrollmentRepo attaches EnrollmentRepository so newly added course-level
+// skills can be granted retroactively to participants with finalized enrollments.
+func SetSkillEnrollmentRepo(svc SkillService, repo repositories.EnrollmentRepository) {
+	if s, ok := svc.(*skillService); ok {
+		s.enrollmentRepo = repo
+	}
 }
 
 func (s *skillService) SearchCatalog(ctx context.Context, query string) ([]models.Skill, error) {
@@ -84,43 +101,144 @@ func (s *skillService) GetCourseSkills(ctx context.Context, cursoID string) (*mo
 	if strings.TrimSpace(cursoID) == "" {
 		return nil, NewValidationError(errCourseIDRequired)
 	}
-	links, err := s.repo.ListLinksByCourse(ctx, cursoID)
+	activityLinks, err := s.repo.ListLinksByCourse(ctx, cursoID)
+	if err != nil {
+		return nil, err
+	}
+	courseLinks, err := s.repo.ListCourseLinks(ctx, cursoID)
 	if err != nil {
 		return nil, err
 	}
 
-	ids := make([]string, 0, len(links))
-	seen := make(map[string]bool, len(links))
-	for _, l := range links {
-		if !seen[l.HabilidadID] {
-			seen[l.HabilidadID] = true
-			ids = append(ids, l.HabilidadID)
+	ids := make([]string, 0, len(activityLinks)+len(courseLinks))
+	seen := make(map[string]bool, len(activityLinks)+len(courseLinks))
+	addID := func(id string) {
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
 		}
+	}
+	for _, l := range courseLinks {
+		addID(l.HabilidadID)
+	}
+	for _, l := range activityLinks {
+		addID(l.HabilidadID)
 	}
 	catalog, err := s.repo.GetCatalog(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
 
+	result := buildCourseSkillsResult(ids, catalog, courseLinks, activityLinks)
+	return result, nil
+}
+
+func buildCourseSkillsResult(
+	ids []string,
+	catalog map[string]models.Skill,
+	courseLinks []models.CourseSkill,
+	activityLinks []models.ActivitySkill,
+) *models.CourseSkills {
 	result := &models.CourseSkills{
-		Habilidades:  make([]models.Skill, 0, len(catalog)),
-		PorActividad: make(map[string][]models.Skill),
+		Habilidades:      make([]models.Skill, 0, len(catalog)),
+		HabilidadesCurso: make([]models.Skill, 0, len(courseLinks)),
+		PorActividad:     make(map[string][]models.Skill),
 	}
 	for _, id := range ids {
 		if sk, ok := catalog[id]; ok {
 			result.Habilidades = append(result.Habilidades, sk)
 		}
 	}
-	for _, l := range links {
+	for _, l := range courseLinks {
+		if sk, ok := catalog[l.HabilidadID]; ok {
+			result.HabilidadesCurso = append(result.HabilidadesCurso, sk)
+		}
+	}
+	for _, l := range activityLinks {
 		if sk, ok := catalog[l.HabilidadID]; ok {
 			result.PorActividad[l.ActividadID] = append(result.PorActividad[l.ActividadID], sk)
 		}
 	}
 	sortSkills(result.Habilidades)
+	sortSkills(result.HabilidadesCurso)
 	for _, list := range result.PorActividad {
 		sortSkills(list)
 	}
-	return result, nil
+	return result
+}
+
+func (s *skillService) SetCourseSkills(ctx context.Context, cursoID string, inputs []models.SkillInput) ([]models.Skill, error) {
+	if strings.TrimSpace(cursoID) == "" {
+		return nil, NewValidationError(errCourseIDRequired)
+	}
+	skills, err := normalizeSkillInputsWithLimit(inputs, maxSkillsPerCourse, "un curso")
+	if err != nil {
+		return nil, err
+	}
+	saved, err := s.repo.SetCourseSkills(ctx, cursoID, skills)
+	if err != nil {
+		return nil, err
+	}
+	sortSkills(saved)
+	if len(saved) == 0 || s.enrollmentRepo == nil {
+		return saved, nil
+	}
+	if err := s.grantToFinalizedParticipants(ctx, cursoID, saved); err != nil {
+		return nil, fmt.Errorf("las habilidades del curso se guardaron, pero no se pudieron asignar a participantes finalizados: %w", err)
+	}
+	return saved, nil
+}
+
+func (s *skillService) GrantCourseSkillsToParticipants(ctx context.Context, cursoID string, participantIDs []string, at time.Time) error {
+	if len(participantIDs) == 0 {
+		return nil
+	}
+	links, err := s.repo.ListCourseLinks(ctx, cursoID)
+	if err != nil {
+		return err
+	}
+	if len(links) == 0 {
+		return nil
+	}
+	ids := make([]string, len(links))
+	for i, l := range links {
+		ids[i] = l.HabilidadID
+	}
+	return s.repo.GrantToParticipants(ctx, participantIDs, ids, models.SkillGrant{
+		Origen:  models.SkillOrigenCurso,
+		Fecha:   at,
+		CursoID: cursoID,
+	})
+}
+
+func (s *skillService) grantToFinalizedParticipants(ctx context.Context, cursoID string, skills []models.Skill) error {
+	enrollments, err := s.enrollmentRepo.ListByCourse(ctx, cursoID)
+	if err != nil {
+		return err
+	}
+	participantes := collectFinalizedParticipantIDs(enrollments)
+	if len(participantes) == 0 {
+		return nil
+	}
+	ids := make([]string, len(skills))
+	for i, sk := range skills {
+		ids[i] = sk.ID
+	}
+	return s.repo.GrantToParticipants(ctx, participantes, ids, models.SkillGrant{
+		Origen:  models.SkillOrigenCurso,
+		Fecha:   s.now(),
+		CursoID: cursoID,
+	})
+}
+
+func collectFinalizedParticipantIDs(enrollments []models.Enrollment) []string {
+	participantes := make([]string, 0)
+	for _, e := range enrollments {
+		if e.Estado == models.EnrollmentEstadoFinalizada {
+			participantes = append(participantes, e.ParticipanteID)
+		}
+	}
+	return participantes
 }
 
 func (s *skillService) SetActivitySkills(ctx context.Context, activity *models.Activity, inputs []models.SkillInput) ([]models.Skill, error) {
@@ -179,22 +297,12 @@ func (s *skillService) ListGrantedSkills(ctx context.Context) ([]models.GrantedS
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]string, 0, len(owned))
-	seen := make(map[string]bool, len(owned))
-	for _, o := range owned {
-		if !seen[o.HabilidadID] {
-			seen[o.HabilidadID] = true
-			ids = append(ids, o.HabilidadID)
-		}
-	}
+	ids := uniqueParticipantSkillIDs(owned)
 	catalog, err := s.repo.GetCatalog(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
 
-	// Las ganadas antes de guardar el curso se completan acá, sin
-	// escribir: la actividad es la entrega más antigua del participante
-	// entre las actividades que desarrollan esa habilidad.
 	linksBySkill := make(map[string][]models.ActivitySkill)
 	result := make([]models.GrantedSkill, 0, len(owned))
 	for _, o := range owned {
@@ -212,23 +320,45 @@ func (s *skillService) ListGrantedSkills(ctx context.Context) ([]models.GrantedS
 			ActividadID:    o.ActividadID,
 			CursoID:        o.CursoID,
 		}
-		if g.CursoID == "" {
-			links, cached := linksBySkill[o.HabilidadID]
-			if !cached {
-				links, err = s.repo.ListLinksBySkill(ctx, o.HabilidadID)
-				if err != nil {
-					return nil, err
-				}
-				linksBySkill[o.HabilidadID] = links
-			}
-			if err := s.fillCourseFromSubmissions(ctx, &g, links); err != nil {
-				return nil, err
-			}
+		if err := s.backfillGrantedSkillCourse(ctx, &g, linksBySkill); err != nil {
+			return nil, err
 		}
 		result = append(result, g)
 	}
 	sort.SliceStable(result, func(i, j int) bool { return result[i].Fecha.Before(result[j].Fecha) })
 	return result, nil
+}
+
+func uniqueParticipantSkillIDs(owned []models.ParticipantSkill) []string {
+	ids := make([]string, 0, len(owned))
+	seen := make(map[string]bool, len(owned))
+	for _, o := range owned {
+		if !seen[o.HabilidadID] {
+			seen[o.HabilidadID] = true
+			ids = append(ids, o.HabilidadID)
+		}
+	}
+	return ids
+}
+
+func (s *skillService) backfillGrantedSkillCourse(
+	ctx context.Context,
+	g *models.GrantedSkill,
+	linksBySkill map[string][]models.ActivitySkill,
+) error {
+	if g.CursoID != "" {
+		return nil
+	}
+	links, cached := linksBySkill[g.HabilidadID]
+	if !cached {
+		var err error
+		links, err = s.repo.ListLinksBySkill(ctx, g.HabilidadID)
+		if err != nil {
+			return err
+		}
+		linksBySkill[g.HabilidadID] = links
+	}
+	return s.fillCourseFromSubmissions(ctx, g, links)
 }
 
 func (s *skillService) fillCourseFromSubmissions(ctx context.Context, g *models.GrantedSkill, links []models.ActivitySkill) error {
@@ -293,6 +423,10 @@ func (s *skillService) ListParticipantSkills(ctx context.Context, participanteID
 // al formato del catálogo: nombre prolijo, id = clave normalizada y sin
 // repetidas (si llegan "Huerta" y "huerta", queda una sola).
 func normalizeSkillInputs(inputs []models.SkillInput) ([]models.Skill, error) {
+	return normalizeSkillInputsWithLimit(inputs, maxSkillsPerActivity, "una actividad")
+}
+
+func normalizeSkillInputsWithLimit(inputs []models.SkillInput, limit int, scopeLabel string) ([]models.Skill, error) {
 	skills := make([]models.Skill, 0, len(inputs))
 	seen := make(map[string]bool, len(inputs))
 	for _, in := range inputs {
@@ -313,8 +447,8 @@ func normalizeSkillInputs(inputs []models.SkillInput) ([]models.Skill, error) {
 		seen[key] = true
 		skills = append(skills, models.Skill{ID: key, Nombre: nombre, Categoria: in.Categoria})
 	}
-	if len(skills) > maxSkillsPerActivity {
-		return nil, NewValidationError(fmt.Sprintf("una actividad puede tener como máximo %d habilidades", maxSkillsPerActivity))
+	if len(skills) > limit {
+		return nil, NewValidationError(fmt.Sprintf("%s puede tener como máximo %d habilidades", scopeLabel, limit))
 	}
 	return skills, nil
 }

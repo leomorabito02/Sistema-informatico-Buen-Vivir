@@ -15,7 +15,7 @@ import (
 // los hitos de una ficha (HU-32, HU-33).
 type HitoService interface {
 	Create(ctx context.Context, actorID, fichaID string, input models.HitoInput) (*models.Hito, error)
-	Update(ctx context.Context, fichaID, hitoID string, input models.HitoInput) (*models.Hito, error)
+	Update(ctx context.Context, actorID, fichaID, hitoID string, input models.HitoInput) (*models.Hito, error)
 	// ListByFicha devuelve todos los hitos de la ficha en orden
 	// cronológico (fecha ascendente).
 	ListByFicha(ctx context.Context, fichaID string) ([]models.Hito, error)
@@ -48,18 +48,11 @@ func (s *hitoService) Create(ctx context.Context, actorID, fichaID string, input
 	if err != nil {
 		return nil, err
 	}
-	responsable := input.ResponsableID
-	if responsable == "" {
-		responsable = actorID
-	}
-	if !validID(responsable) {
+	// Always derive the responsible user from the authenticated actor (never trust client input).
+	if !validID(actorID) {
 		return nil, NewValidationError("responsable_id inválido")
 	}
-	if responsable != actorID {
-		if err := s.ensureUsuario(ctx, responsable); err != nil {
-			return nil, err
-		}
-	}
+	responsable := actorID
 	visible := input.VisibleParticipante != nil && *input.VisibleParticipante
 
 	encDescripcion, err := s.cipher.Encrypt(descripcion, hitoDescripcionAAD(fichaID))
@@ -88,7 +81,7 @@ func (s *hitoService) Create(ctx context.Context, actorID, fichaID string, input
 	}, nil
 }
 
-func (s *hitoService) Update(ctx context.Context, fichaID, hitoID string, input models.HitoInput) (*models.Hito, error) {
+func (s *hitoService) Update(ctx context.Context, actorID, fichaID, hitoID string, input models.HitoInput) (*models.Hito, error) {
 	if !validID(fichaID) || !validID(hitoID) {
 		return nil, repositories.ErrNotFound
 	}
@@ -105,16 +98,11 @@ func (s *hitoService) Update(ctx context.Context, fichaID, hitoID string, input 
 	if err != nil {
 		return nil, err
 	}
-	responsable := current.ResponsableID
-	if input.ResponsableID != "" && input.ResponsableID != current.ResponsableID {
-		if !validID(input.ResponsableID) {
-			return nil, NewValidationError("responsable_id inválido")
-		}
-		if err := s.ensureUsuario(ctx, input.ResponsableID); err != nil {
-			return nil, err
-		}
-		responsable = input.ResponsableID
+	// Always record the authenticated actor who performed the edit.
+	if !validID(actorID) {
+		return nil, NewValidationError("responsable_id inválido")
 	}
+	responsable := actorID
 	visible := current.VisibleParticipante
 	if input.VisibleParticipante != nil {
 		visible = *input.VisibleParticipante
@@ -219,18 +207,6 @@ func (s *hitoService) ListDetalle(ctx context.Context, fichaID string) ([]models
 		out = append(out, models.HitoDetalle{Hito: h, ResponsableNombre: nombres[h.ResponsableID]})
 	}
 	return out, nil
-}
-
-// ensureUsuario verifica en Auth que el responsable elegido exista.
-func (s *hitoService) ensureUsuario(ctx context.Context, userID string) error {
-	nombres, err := s.auth.GetNombresUsuarios(ctx, []string{userID})
-	if err != nil {
-		return err
-	}
-	if _, ok := nombres[userID]; !ok {
-		return NewValidationError("El responsable seleccionado no existe")
-	}
-	return nil
 }
 
 func validateHito(input models.HitoInput) (string, string, error) {

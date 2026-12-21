@@ -84,9 +84,18 @@ type submissionService struct {
 	activityRepo   repositories.ActivityRepository
 	enrollmentRepo repositories.EnrollmentRepository
 	courseRepo     repositories.CourseRepository
+	finalizados    repositories.CursoFinalizadoRepository
 	storage        repositories.FileStorage
 	directory      ParticipantDirectory
 	now            func() time.Time
+}
+
+// SetSubmissionFinalizadosRepo attaches CursoFinalizadoRepository so submissions
+// are blocked after a course is finalized and participant course views include status.
+func SetSubmissionFinalizadosRepo(svc SubmissionService, repo repositories.CursoFinalizadoRepository) {
+	if s, ok := svc.(*submissionService); ok {
+		s.finalizados = repo
+	}
 }
 
 // NewSubmissionService arma el service. storage puede ser nil (bucket
@@ -134,12 +143,8 @@ func (s *submissionService) Submit(ctx context.Context, actividadID, participant
 	if err != nil {
 		return nil, err
 	}
-	active, err := s.enrollmentStatus(ctx, participanteID, activity.CursoID)
-	if err != nil {
+	if err := s.ensureSubmitAllowed(ctx, participanteID, activity.CursoID); err != nil {
 		return nil, err
-	}
-	if active != models.EnrollmentEstadoActiva {
-		return nil, NewForbiddenError("no tenés una inscripción activa en el curso de esta actividad")
 	}
 
 	// Chequeo previo para no subir archivos al bucket de una entrega que
@@ -170,11 +175,19 @@ func (s *submissionService) Submit(ctx context.Context, actividadID, participant
 		})
 	}
 
+	courseTitle := ""
+	if s.courseRepo != nil && activity.CursoID != "" {
+		if course, getErr := s.courseRepo.Get(ctx, activity.CursoID); getErr == nil && course != nil {
+			courseTitle = course.Title
+		}
+	}
+
 	sub, err := s.repo.CreateWithAttendance(ctx, activity, models.Submission{
 		ParticipanteID: participanteID,
 		Texto:          texto,
 		Archivos:       files,
 		FechaEntrega:   now,
+		CourseTitle:    courseTitle,
 	})
 	if err != nil {
 		s.cleanupUploads(ctx, uploadPrefix, len(files) > 0)
@@ -213,8 +226,29 @@ func (s *submissionService) validateUploads(uploads []models.SubmissionUpload) e
 	return nil
 }
 
-func (s *submissionService) cleanupUploads(ctx context.Context, prefix string, any bool) {
-	if !any {
+func (s *submissionService) ensureSubmitAllowed(ctx context.Context, participanteID, cursoID string) error {
+	active, err := s.enrollmentStatus(ctx, participanteID, cursoID)
+	if err != nil {
+		return err
+	}
+	if active != models.EnrollmentEstadoActiva {
+		return NewForbiddenError("no tenés una inscripción activa en el curso de esta actividad")
+	}
+	if s.finalizados == nil {
+		return nil
+	}
+	finalizado, err := s.finalizados.EstaFinalizado(ctx, cursoID)
+	if err != nil {
+		return err
+	}
+	if finalizado {
+		return NewForbiddenError("el curso ya finalizó y no admite nuevas entregas")
+	}
+	return nil
+}
+
+func (s *submissionService) cleanupUploads(ctx context.Context, prefix string, hasUploads bool) {
+	if !hasUploads {
 		return
 	}
 	if err := s.storage.DeletePrefix(ctx, prefix); err != nil {
@@ -252,7 +286,7 @@ func (s *submissionService) ListByActivity(ctx context.Context, activity *models
 		rows = append(rows, row)
 	}
 	for _, e := range enrollments {
-		if e.Estado == models.EnrollmentEstadoActiva {
+		if e.Estado == models.EnrollmentEstadoActiva || e.Estado == models.EnrollmentEstadoFinalizada {
 			addRow(e.ParticipanteID)
 		}
 	}
@@ -363,10 +397,24 @@ func (s *submissionService) ListParticipantCourses(ctx context.Context, particip
 		}
 		courses = append(courses, *course)
 	}
+	s.enrichParticipantCoursesStatus(ctx, courses)
 	sort.SliceStable(courses, func(i, j int) bool {
 		return strings.ToLower(courses[i].Title) < strings.ToLower(courses[j].Title)
 	})
 	return courses, nil
+}
+
+func (s *submissionService) enrichParticipantCoursesStatus(ctx context.Context, courses []models.Course) {
+	if s.finalizados == nil || len(courses) == 0 {
+		return
+	}
+	all, err := s.finalizados.Todos(ctx)
+	if err != nil {
+		return
+	}
+	for i := range courses {
+		applyFinalizadoStatus(&courses[i], all)
+	}
 }
 
 func (s *submissionService) GetParticipantCourse(ctx context.Context, participanteID, cursoID string) (*models.ParticipantCourseDetail, error) {
@@ -395,6 +443,17 @@ func (s *submissionService) GetParticipantCourse(ctx context.Context, participan
 	items := make([]models.ParticipantActivity, len(activities))
 	for i, a := range activities {
 		items[i] = models.ParticipantActivity{Activity: a, Entrega: submissions[a.ID]}
+	}
+
+	if s.finalizados != nil {
+		if fin, err := s.finalizados.Obtener(ctx, course.ID); err == nil && fin != nil {
+			t := fin.FechaFinalizacion
+			course.Finalizado = true
+			course.EstadoCurso = models.CourseEstadoFinalizado
+			course.FechaFinalizacion = &t
+		} else {
+			course.EstadoCurso = models.CourseEstadoEnCurso
+		}
 	}
 
 	return &models.ParticipantCourseDetail{

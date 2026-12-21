@@ -1,23 +1,27 @@
-/* Buscador, filtro y "Publicar oferta" en una sola fila y a la misma altura. */
+/* Buscador, filtro y "Publicar oferta" alineados y con wrap en tablet/móvil. */
 .header-actions {
   display: flex;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-3);
   align-items: center;
   justify-content: flex-end;
 }
 
 .header-actions .search-box {
-  flex: 0 1 16rem;
+  flex: 1 1 14rem;
   min-width: 11rem;
+  max-width: 18rem;
 }
 
 .header-actions .search-box input {
+  width: 100%;
   min-height: var(--tap-target);
   font-size: var(--font-size-sm);
 }
 
-:host ::ng-deep .header-actions .p-select {
-  width: 10rem;
+:host ::ng-deep .header-actions .p-select,
+:host ::ng-deep .offer-type-select {
+  min-width: 11rem;
   min-height: var(--tap-target);
 }
 
@@ -28,19 +32,74 @@
 
 .grid-container {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 1.5rem;
+}
+
+.job-card-wrapper {
+  min-width: 0;
+  display: flex;
+}
+
+:host ::ng-deep .job-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+:host ::ng-deep .job-card .p-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+:host ::ng-deep .job-card .p-card-content {
+  flex: 1;
+  min-width: 0;
+}
+
+:host ::ng-deep .job-card .p-card-title {
+  overflow-wrap: break-word;
 }
 
 .tags-row {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
 .field label {
   display: block;
   margin-bottom: 0.5rem;
   font-weight: 500;
+  color: var(--color-text);
+}
+
+.field-error {
+  color: #b91c1c;
+  font-size: var(--font-size-xs);
+}
+
+.field-hint {
+  color: #4b5563;
+  font-size: var(--font-size-xs);
+}
+
+.req {
+  color: #b91c1c;
+}
+
+.req-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.4rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
 
 @media (max-width: 640px) {
@@ -50,9 +109,11 @@
   }
   .header-actions .search-box {
     flex: none;
+    max-width: none;
     width: 100%;
   }
-  :host ::ng-deep .header-actions .p-select {
+  :host ::ng-deep .header-actions .p-select,
+  :host ::ng-deep .offer-type-select {
     width: 100%;
   }
   :host ::ng-deep .header-actions .p-button {
@@ -78,26 +139,28 @@
 }
 
 /* Tarjeta: textos en dos tamaños (contenido 15px, metadatos 13px) y acciones
-   de a dos por fila; si queda una sola, ocupa la fila. */
+   responsivas sin desbordes ni superposición. */
 .card-body p {
   margin-top: 0;
+  overflow-wrap: break-word;
 }
 
 .card-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
   gap: var(--space-2);
 }
 
 .card-actions > * {
-  flex: 1 1 calc(50% - var(--space-2));
   min-width: 0;
 }
 
 :host ::ng-deep .card-actions .p-button {
   width: 100%;
   justify-content: center;
-  white-space: nowrap;
+  text-align: center;
+  white-space: normal;
+  min-height: 2.5rem;
 }
 
 .section-switcher {
@@ -119,6 +182,70 @@
   min-width: 0;
 }
 
+.candidate-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.candidate-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+
+.candidate-avatar {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 9999px;
+  background: #e5e7eb;
+  color: #374151;
+  font-weight: 700;
+  font-size: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.candidate-meta {
+  min-width: 0;
+}
+
+.candidate-name {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1f2937;
+  overflow-wrap: break-word;
+}
+
+.candidate-headline {
+  margin: 0.1rem 0 0;
+  font-size: var(--font-size-sm);
+  color: #4b5563;
+  overflow-wrap: break-word;
+}
+
+.candidate-date {
+  margin: 0.25rem 0 0;
+  font-size: var(--font-size-xs);
+  color: #4b5563;
+}
+
+.candidate-skills-label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #4b5563;
+}
+
 .followup-panel {
   background: var(--color-surface-alt);
   border: 1px solid var(--color-border);
@@ -138,7 +265,7 @@
   font-weight: var(--font-weight-semibold);
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: var(--color-text-muted);
+  color: #4b5563;
   margin-bottom: var(--space-1);
 }
 

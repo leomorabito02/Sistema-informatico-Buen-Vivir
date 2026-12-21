@@ -66,6 +66,11 @@ func TestDeleteCourse_EsBajaLogica(t *testing.T) {
 	err := svc.DeleteCourse(context.Background(), "c1")
 	require.True(t, services.IsValidationError(err))
 	assert.Contains(t, err.Error(), "ya fue dado de baja")
+
+	// publicar un curso dado de baja falla con validación
+	err = svc.PublishCourse(context.Background(), "c1")
+	require.True(t, services.IsValidationError(err))
+	assert.Contains(t, err.Error(), "dado de baja")
 }
 
 func TestDeleteCourse_CursoInexistenteYSinConfigurar(t *testing.T) {

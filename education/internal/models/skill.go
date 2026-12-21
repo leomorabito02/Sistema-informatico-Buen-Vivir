@@ -32,9 +32,10 @@ func (c SkillCategory) IsValid() bool {
 }
 
 // Origen de una habilidad del participante: "actividad" = la ganó al entregar una
-// actividad; "manual" queda reservado (ningún endpoint lo escribe).
+// actividad; "curso" = la ganó al finalizar un curso completo; "manual" queda reservado.
 const (
 	SkillOrigenActividad = "actividad"
+	SkillOrigenCurso     = "curso"
 	SkillOrigenManual    = "manual"
 )
 
@@ -60,6 +61,13 @@ type ActivitySkill struct {
 	// recorrer actividad por actividad. Es la misma desnormalización que
 	// ya hace "actividades" con curso_id.
 	CursoID string `firestore:"curso_id"`
+}
+
+// CourseSkill links a skill directly to a course ("curso_habilidades").
+// Document ID: "{cursoId}_{habilidadId}".
+type CourseSkill struct {
+	CursoID     string `firestore:"curso_id"`
+	HabilidadID string `firestore:"habilidad_id"`
 }
 
 // ParticipantSkill es un documento de "participante_habilidades" (tabla
@@ -130,11 +138,16 @@ type ActivitySkillsInput struct {
 	Habilidades []SkillInput `json:"habilidades"`
 }
 
+// CourseSkillsInput is the body of PUT /api/cursos/{id}/habilidades.
+type CourseSkillsInput struct {
+	Habilidades []SkillInput `json:"habilidades"`
+}
+
 // CourseSkills es la respuesta de GET /api/cursos/{id}/habilidades: las
-// habilidades de todo el curso (unión de las de sus actividades, sin
-// repetir) y las de cada actividad, para mostrarlas en el detalle del
-// curso con una sola llamada.
+// habilidades del curso completo (unión de las propias del curso y sus
+// actividades, sin repetir), las propias del curso y las de cada actividad.
 type CourseSkills struct {
-	Habilidades  []Skill            `json:"habilidades"`
-	PorActividad map[string][]Skill `json:"porActividad"`
+	Habilidades      []Skill            `json:"habilidades"`
+	HabilidadesCurso []Skill            `json:"habilidadesCurso"`
+	PorActividad     map[string][]Skill `json:"porActividad"`
 }

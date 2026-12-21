@@ -1,11 +1,16 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { NoopAnimationsModule } from "@angular/platform-browser/animations";
+import { provideRouter } from "@angular/router";
 import { MessageService } from "primeng/api";
-import { of, throwError } from "rxjs";
+import { Subject, of, throwError } from "rxjs";
 
 import { InscripcionesComponent } from "./inscripciones.component";
 import { EducationService } from "../../../services/education.service";
-import { Course, Enrollment } from "../../../core/models/education.model";
+import {
+  Course,
+  Enrollment,
+  GeneralAttendance,
+} from "../../../core/models/education.model";
 
 describe("InscripcionesComponent", () => {
   let fixture: ComponentFixture<InscripcionesComponent>;
@@ -14,9 +19,21 @@ describe("InscripcionesComponent", () => {
   let toast: MessageService;
 
   const courses = [
-    { id: "c1", title: "Huerta" },
-    { id: "c2", title: "" },
+    { id: "c1", title: "Huerta", estadoCurso: "en_curso" },
+    { id: "c2", title: "", estadoCurso: "en_curso" },
+    {
+      id: "c3",
+      title: "Cerrado",
+      estadoCurso: "finalizado",
+      finalizado: true,
+    },
   ] as Course[];
+
+  const activeParticipants: GeneralAttendance[] = [
+    { participanteId: "p1", nombre: "Ana", apellido: "Paz", presente: null },
+    { participanteId: "p2", nombre: "Luis", apellido: "Gómez", presente: true },
+  ];
+
   const enrollments: Enrollment[] = [
     {
       id: "e1",
@@ -27,42 +44,29 @@ describe("InscripcionesComponent", () => {
       nombre: "Ana",
       apellido: "Paz",
     },
-    {
-      id: "e2",
-      participanteId: "p2",
-      cursoId: "c1",
-      fechaInscripcion: "2026-09-01",
-      estado: "baja",
-      nombre: "Zoe",
-      apellido: "Ríos",
-    },
-    {
-      id: "e3",
-      participanteId: "px",
-      cursoId: "c1",
-      fechaInscripcion: "2026-09-01",
-      estado: "finalizada",
-    },
   ];
 
-  function create(opts: { failInit?: boolean } = {}) {
+  function create(opts: { failInit?: boolean; courses?: Course[] } = {}) {
     education = jasmine.createSpyObj<EducationService>("EducationService", [
       "listCourses",
-      "searchParticipants",
+      "getGeneralAttendance",
       "listCourseEnrollments",
       "enrollParticipant",
     ]);
     education.listCourses.and.returnValue(
       opts.failInit
         ? throwError(() => new Error("Contentful caído"))
-        : of(courses),
+        : of(opts.courses ?? courses),
     );
-    education.searchParticipants.and.returnValue(of([]));
+    education.getGeneralAttendance.and.returnValue(of(activeParticipants));
     education.listCourseEnrollments.and.returnValue(of(enrollments));
 
     TestBed.configureTestingModule({
       imports: [InscripcionesComponent, NoopAnimationsModule],
-      providers: [{ provide: EducationService, useValue: education }],
+      providers: [
+        provideRouter([]),
+        { provide: EducationService, useValue: education },
+      ],
     });
     fixture = TestBed.createComponent(InscripcionesComponent);
     component = fixture.componentInstance;
@@ -71,103 +75,136 @@ describe("InscripcionesComponent", () => {
     fixture.detectChanges();
   }
 
-  it("loads only the courses: participants are searched in the backend", () => {
+  it("lists only active published courses directly without a dropdown", () => {
+    // Arrange & Act
     create();
 
+    // Assert
     expect(component.loading).toBeFalse();
-    expect(component.courseOptions).toEqual([
-      { label: "Huerta", value: "c1" },
-      { label: "c2", value: "c2" },
-    ]);
-    expect(education.searchParticipants).not.toHaveBeenCalled();
+    expect(component.availableCourses.map((c) => c.id)).toEqual(["c1", "c2"]);
+    expect(fixture.nativeElement.querySelector("p-select")).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain("Huerta");
+    expect(fixture.nativeElement.textContent).not.toContain("Cerrado");
+  });
+
+  it("auto-selects when there is only one available course", () => {
+    // Arrange & Act
+    create({ courses: [courses[0]] });
+
+    // Assert
+    expect(component.selectedCourseId).toBe("c1");
+    expect(component.enrolledCount).toBe(1);
+    expect(component.notEnrolledCount).toBe(1);
   });
 
   it("shows the error when the initial load fails", () => {
+    // Arrange & Act
     create({ failInit: true });
 
+    // Assert
     expect(component.loading).toBeFalse();
     expect(component.error).toBe("Contentful caído");
   });
 
-  it("loads enrollments of the selected course with resolved names", () => {
+  it("merges active participants with enrollment states", () => {
+    // Arrange
     create();
-    component.selectedParticipant = {
-      participanteId: "p3",
-      nombre: "Leo",
-      apellido: "Sosa",
-    };
-    component.selectedCourseId = "c1";
-    component.onCourseChange();
+
+    // Act
+    component.selectCourse("c1", false);
     fixture.detectChanges();
 
+    // Assert
     expect(education.listCourseEnrollments).toHaveBeenCalledWith("c1");
-    expect(component.selectedParticipant).toBeNull();
-    expect(component.enrollments.map((e) => e.nombreCompleto)).toEqual([
-      "Paz, Ana",
-      "Ríos, Zoe",
-      "px",
+    expect(component.participantRows.map((r) => r.estado)).toEqual([
+      "inscripto",
+      "no_inscripto",
     ]);
-  });
-
-  it("clears the list when no course is selected", () => {
-    create();
-    component.selectedCourseId = null;
-    component.onCourseChange();
-
-    expect(component.enrollments).toEqual([]);
-    expect(education.listCourseEnrollments).not.toHaveBeenCalled();
-  });
-
-  it("shows the error when enrollments fail to load", () => {
-    create();
-    education.listCourseEnrollments.and.returnValue(
-      throwError(() => new Error("firestore caído")),
+    component.statusFilter = "no_inscriptos";
+    expect(component.filteredParticipants.map((r) => r.participanteId)).toEqual(
+      ["p2"],
     );
-    component.selectedCourseId = "c1";
-    component.onCourseChange();
-
-    expect(component.loadingEnrollments).toBeFalse();
-    expect(component.error).toBe("firestore caído");
   });
 
-  it("enrolls the selected participant and reloads the list", () => {
+  it("cancels stale requests when switching courses rapidly", () => {
+    // Arrange
     create();
-    education.enrollParticipant.and.returnValue(of(enrollments[0]));
-    component.selectedCourseId = "c1";
-    component.selectedParticipant = {
-      participanteId: "p1",
-      nombre: "Ana",
-      apellido: "Paz",
-    };
+    const enrA$ = new Subject<Enrollment[]>();
+    const enrB$ = new Subject<Enrollment[]>();
+    education.listCourseEnrollments.and.callFake((id: string) =>
+      id === "c1" ? enrA$ : enrB$,
+    );
 
-    component.inscribir();
+    // Act
+    component.selectCourse("c1", false);
+    component.selectCourse("c2", false);
+    enrB$.next([
+      {
+        id: "e-b",
+        participanteId: "p2",
+        cursoId: "c2",
+        fechaInscripcion: "2026-09-02",
+        estado: "activa",
+        nombre: "Luis",
+        apellido: "Gómez",
+      },
+    ]);
+    enrB$.complete();
+    enrA$.next(enrollments);
+    enrA$.complete();
 
+    // Assert
+    const p2 = component.participantRows.find((r) => r.participanteId === "p2");
+    expect(p2?.estado).toBe("inscripto");
+  });
+
+  it("enrolls a non-enrolled participant directly and updates status", () => {
+    // Arrange
+    create();
+    component.selectCourse("c1", false);
+    const target = component.participantRows.find(
+      (r) => r.participanteId === "p2",
+    )!;
+    education.enrollParticipant.and.returnValue(
+      of({
+        id: "e2",
+        participanteId: "p2",
+        cursoId: "c1",
+        fechaInscripcion: "2026-09-10",
+        estado: "activa",
+      }),
+    );
+
+    // Act
+    component.inscribir(target);
+
+    // Assert
     expect(education.enrollParticipant).toHaveBeenCalledWith("c1", {
-      participanteId: "p1",
+      participanteId: "p2",
     });
     expect(toast.add).toHaveBeenCalledWith(
-      jasmine.objectContaining({ severity: "success", detail: "Paz, Ana" }),
+      jasmine.objectContaining({ severity: "success", detail: "Luis Gómez" }),
     );
-    expect(component.inscribiendo).toBeFalse();
-    expect(component.selectedParticipant).toBeNull();
-    expect(education.listCourseEnrollments).toHaveBeenCalledWith("c1");
+    expect(component.enrolledCount).toBe(2);
+    expect(component.enrollingId).toBeNull();
   });
 
-  it("shows the backend message when the enrollment is rejected", () => {
+  it("shows the backend message when enrollment is rejected", () => {
+    // Arrange
     create();
+    component.selectCourse("c1", false);
+    const target = component.participantRows.find(
+      (r) => r.participanteId === "p2",
+    )!;
     education.enrollParticipant.and.returnValue(
       throwError(() => new Error("El curso no tiene cupo disponible")),
     );
-    component.selectedCourseId = "c1";
-    component.selectedParticipant = {
-      participanteId: "p1",
-      nombre: "Ana",
-      apellido: "Paz",
-    };
 
-    component.inscribir();
+    // Act
+    component.inscribir(target);
 
-    expect(component.inscribiendo).toBeFalse();
+    // Assert
+    expect(component.enrollingId).toBeNull();
     expect(toast.add).toHaveBeenCalledWith(
       jasmine.objectContaining({
         severity: "error",
@@ -176,17 +213,12 @@ describe("InscripcionesComponent", () => {
     );
   });
 
-  it("does nothing without course and participant", () => {
-    create();
-    component.inscribir();
-    expect(education.enrollParticipant).not.toHaveBeenCalled();
-  });
-
   it("maps enrollment states to tag severities", () => {
     create();
+    expect(component.estadoSeverity("inscripto")).toBe("success");
     expect(component.estadoSeverity("activa")).toBe("success");
     expect(component.estadoSeverity("finalizada")).toBe("info");
     expect(component.estadoSeverity("baja")).toBe("danger");
-    expect(component.estadoSeverity("otro")).toBe("secondary");
+    expect(component.estadoSeverity("no_inscripto")).toBe("secondary");
   });
 });

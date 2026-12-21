@@ -29,6 +29,11 @@ type EnrollmentRepository interface {
 	// DeactivateByParticipant pasa a "baja" las inscripciones activas de un participante
 	// dado de baja en auth-service, conservando el historial. Devuelve cuántas cambió.
 	DeactivateByParticipant(ctx context.Context, participanteID, motivo string) (int, error)
+	// FinalizeParticipantsByCourse transitions active enrollments for the given participants
+	// to "finalizada" and emits curso.completado_por_participante with the course title.
+	FinalizeParticipantsByCourse(ctx context.Context, cursoID, titulo string, participantIDs []string, at time.Time) (int, error)
+	// ReopenByCourse transitions "finalizada" enrollments of a course back to "activa".
+	ReopenByCourse(ctx context.Context, cursoID string) (int, error)
 }
 
 type enrollmentRepository struct {
@@ -163,4 +168,93 @@ func (r *enrollmentRepository) DeactivateByParticipant(ctx context.Context, part
 		return 0, fmt.Errorf("error dando de baja inscripciones: %w", err)
 	}
 	return len(docs), nil
+}
+
+func (r *enrollmentRepository) FinalizeParticipantsByCourse(ctx context.Context, cursoID, titulo string, participantIDs []string, at time.Time) (int, error) {
+	if len(participantIDs) == 0 {
+		return 0, nil
+	}
+	eligible := make(map[string]bool, len(participantIDs))
+	for _, id := range participantIDs {
+		eligible[id] = true
+	}
+	docs, err := r.client.Collection(enrollmentsCollection).
+		Where("curso_id", "==", cursoID).
+		Documents(ctx).GetAll()
+	if err != nil {
+		return 0, fmt.Errorf("error listando inscripciones del curso: %w", err)
+	}
+
+	updated := 0
+	for _, d := range docs {
+		var e models.Enrollment
+		if err := d.DataTo(&e); err != nil {
+			return 0, fmt.Errorf("error leyendo inscripcion: %w", err)
+		}
+		if e.Estado != models.EnrollmentEstadoActiva || !eligible[e.ParticipanteID] {
+			continue
+		}
+		if err := r.finalizeOneEnrollment(ctx, d.Ref, cursoID, e.ParticipanteID, titulo, at); err != nil {
+			return updated, err
+		}
+		updated++
+	}
+	if updated > 0 {
+		r.events.Notify()
+	}
+	return updated, nil
+}
+
+func (r *enrollmentRepository) finalizeOneEnrollment(
+	ctx context.Context,
+	ref *firestore.DocumentRef,
+	cursoID, participanteID, titulo string,
+	at time.Time,
+) error {
+	err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		if err := tx.Update(ref, []firestore.Update{
+			{Path: "estado", Value: models.EnrollmentEstadoFinalizada},
+			{Path: "fecha_finalizacion", Value: at},
+		}); err != nil {
+			return err
+		}
+		return r.events.CursoCompletado(ctx, tx, cursoID, participanteID, at, titulo)
+	})
+	if err != nil {
+		return fmt.Errorf("error finalizando inscripcion: %w", err)
+	}
+	return nil
+}
+
+func (r *enrollmentRepository) ReopenByCourse(ctx context.Context, cursoID string) (int, error) {
+	docs, err := r.client.Collection(enrollmentsCollection).
+		Where("curso_id", "==", cursoID).
+		Documents(ctx).GetAll()
+	if err != nil {
+		return 0, fmt.Errorf("error listando inscripciones del curso: %w", err)
+	}
+	refs := make([]*firestore.DocumentRef, 0)
+	for _, d := range docs {
+		var e models.Enrollment
+		if err := d.DataTo(&e); err != nil {
+			return 0, fmt.Errorf("error leyendo inscripcion: %w", err)
+		}
+		if e.Estado == models.EnrollmentEstadoFinalizada {
+			refs = append(refs, d.Ref)
+		}
+	}
+	if len(refs) == 0 {
+		return 0, nil
+	}
+	batch := r.client.Batch() //nolint:staticcheck // bounded per-course batch
+	for _, ref := range refs {
+		batch.Update(ref, []firestore.Update{
+			{Path: "estado", Value: models.EnrollmentEstadoActiva},
+			{Path: "fecha_finalizacion", Value: firestore.Delete},
+		})
+	}
+	if _, err := batch.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("error reabriendo inscripciones: %w", err)
+	}
+	return len(refs), nil
 }

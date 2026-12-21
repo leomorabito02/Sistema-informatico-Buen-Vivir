@@ -1,0 +1,128 @@
+.personal-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.panel-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.filtros-fecha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.65rem;
+}
+
+.date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.date-field label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-muted, #66655b);
+}
+
+.descargas {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.error-rango {
+  color: #b3261e;
+  font-size: 0.82rem;
+}
+
+.resumen-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.85rem;
+}
+
+.resumen-card {
+  border: 1px solid var(--color-border, #d6d4c6);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  background: var(--color-surface, #ffffff);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.resumen-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-muted, #66655b);
+}
+
+.resumen-valor {
+  font-size: 1.5rem;
+  color: var(--color-primary, #485839);
+  line-height: 1.1;
+}
+
+.resumen-meta {
+  font-size: 0.82rem;
+  color: var(--color-text, #1d1d1b);
+  margin-bottom: 0.2rem;
+}
+
+.bloque-seccion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.seccion-titulo {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-primary, #485839);
+}
+
+.curso-bloque {
+  border: 1px solid var(--color-border, #e2e0d4);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 0.5rem;
+}
+
+.curso-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.9rem;
+  background: #f5f6f1;
+}
+
+.curso-header > div {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.curso-resumen {
+  font-size: 0.85rem;
+  color: var(--color-text-muted, #66655b);
+}
+
+.empty-cell {
+  text-align: center;
+  color: var(--color-text-muted, #66655b);
+  padding: 1rem;
+  font-size: 0.9rem;
+}
+
+.personal-panel.compacto {
+  gap: 1rem;
+}

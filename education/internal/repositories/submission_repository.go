@@ -112,10 +112,6 @@ func (r *submissionRepository) CreateWithAttendance(ctx context.Context, activit
 		if err != nil {
 			return err
 		}
-		completes, err := r.completesCourse(tx, activity, sub.ParticipanteID)
-		if err != nil {
-			return err
-		}
 		// Nombres para el aviso "ganaste la habilidad X" (best effort).
 		skillNames := skillNamesTx(tx, r.client, newSkills)
 
@@ -129,13 +125,7 @@ func (r *submissionRepository) CreateWithAttendance(ctx context.Context, activit
 			return err
 		}
 		// Eventos (outbox): en la misma transacción que la entrega.
-		if err := r.events.AsistenciaRegistrada(ctx, tx, docID, activity.CursoID, attendance); err != nil {
-			return err
-		}
-		if completes {
-			return r.events.CursoCompletado(ctx, tx, activity.CursoID, sub.ParticipanteID, sub.FechaEntrega)
-		}
-		return nil
+		return r.events.AsistenciaRegistrada(ctx, tx, docID, activity.CursoID, attendance, activity.Titulo, sub.CourseTitle)
 	})
 	if err != nil {
 		if status.Code(err) == codes.AlreadyExists {
@@ -174,39 +164,6 @@ func (r *submissionRepository) grantNewSkillsTx(
 		}
 	}
 	return nil
-}
-
-// completesCourse dice si, con esta entrega, el participante completa
-// todas las actividades del curso (todas las demás ya tienen entrega).
-// Solo se calcula si hay que publicar eventos: son lecturas extra que
-// la entrega en sí no necesita.
-func (r *submissionRepository) completesCourse(tx *firestore.Transaction, activity *models.Activity, participanteID string) (bool, error) {
-	if !r.events.Enabled() || activity.CursoID == "" {
-		return false, nil
-	}
-	activities, err := tx.Documents(r.client.Collection(activitiesCollection).Where("curso_id", "==", activity.CursoID)).GetAll()
-	if err != nil {
-		return false, err
-	}
-	others := make([]*firestore.DocumentRef, 0, len(activities))
-	for _, a := range activities {
-		if a.Ref.ID != activity.ID {
-			others = append(others, r.client.Collection(submissionsCollection).Doc(SubmissionDocID(a.Ref.ID, participanteID)))
-		}
-	}
-	if len(others) == 0 {
-		return true, nil
-	}
-	submitted, err := tx.GetAll(others)
-	if err != nil {
-		return false, err
-	}
-	for _, d := range submitted {
-		if !d.Exists() {
-			return false, nil
-		}
-	}
-	return true, nil
 }
 
 // missingParticipantSkills devuelve las habilidades de la actividad que

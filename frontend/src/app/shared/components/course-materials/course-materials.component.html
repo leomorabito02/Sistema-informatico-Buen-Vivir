@@ -1,0 +1,203 @@
+<section class="materials-section" aria-labelledby="materials-heading">
+  <div class="materials-head">
+    <h2 id="materials-heading">
+      <i class="pi pi-folder-open" aria-hidden="true"></i>
+      Materiales del curso
+      <span *ngIf="materials.length" class="materials-count">
+        ({{ materials.length }})
+      </span>
+    </h2>
+
+    <div *ngIf="canManage" class="materials-actions">
+      <p-button
+        label="Vincular existente"
+        icon="pi pi-paperclip"
+        size="small"
+        [outlined]="true"
+        (onClick)="openAttachExisting()"
+      ></p-button>
+      <p-button
+        label="Subir material"
+        icon="pi pi-upload"
+        size="small"
+        (onClick)="openAddDialog()"
+      ></p-button>
+    </div>
+  </div>
+
+  <div *ngIf="materials.length === 0" class="materials-empty">
+    <i class="pi pi-inbox" aria-hidden="true"></i>
+    <p>
+      {{
+        canManage
+          ? "Este curso todavía no tiene materiales. Subí un archivo, video o enlace para que los participantes lo encuentren fácilmente."
+          : "Este curso todavía no tiene materiales cargados."
+      }}
+    </p>
+  </div>
+
+  <ul *ngIf="materials.length > 0" class="materials-grid">
+    <li *ngFor="let m of materials" class="material-card">
+      <div class="material-card-top">
+        <div class="material-icon" aria-hidden="true">
+          <i [class]="iconFor(m)"></i>
+        </div>
+        <div class="material-body">
+          <span class="material-title">{{ m.title }}</span>
+          <p-tag
+            *ngIf="m.type"
+            [value]="m.type"
+            severity="secondary"
+            styleClass="material-type-tag"
+          ></p-tag>
+        </div>
+      </div>
+      <div class="material-card-actions">
+        <a
+          *ngIf="matHref(m) as href"
+          [href]="href"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="material-open-link"
+        >
+          <i class="pi pi-external-link" aria-hidden="true"></i>
+          {{ actionLabelFor(m) }}
+        </a>
+        <p-button
+          *ngIf="canManage"
+          icon="pi pi-times"
+          [text]="true"
+          severity="danger"
+          size="small"
+          [loading]="removingId === m.id"
+          pTooltip="Quitar del curso"
+          ariaLabel="Quitar material del curso"
+          (onClick)="unlink(m)"
+        ></p-button>
+      </div>
+    </li>
+  </ul>
+</section>
+
+<p-dialog
+  [(visible)]="addDialog"
+  [modal]="true"
+  [style]="{ width: '520px' }"
+  [breakpoints]="{ '640px': '94vw' }"
+  header="Subir material al curso"
+>
+  <div class="mat-dialog-form">
+    <label for="cm-title">Título</label>
+    <input
+      id="cm-title"
+      pInputText
+      [(ngModel)]="form.title"
+      placeholder="Ej.: Guía de compostaje"
+    />
+
+    <label for="cm-type">Tipo</label>
+    <p-select
+      inputId="cm-type"
+      appendTo="body"
+      [options]="typeOptions"
+      optionLabel="label"
+      optionValue="value"
+      [(ngModel)]="form.type"
+      (ngModelChange)="onTypeChange()"
+      styleClass="w-full"
+    ></p-select>
+
+    <ng-container *ngIf="form.type !== 'PDF'">
+      <label for="cm-url">
+        URL ({{ form.type === "Video" ? "video" : "recurso externo" }})
+      </label>
+      <input
+        id="cm-url"
+        pInputText
+        [(ngModel)]="form.url"
+        placeholder="https://..."
+        [class.p-invalid]="urlInvalid && form.url.length > 0"
+      />
+      <small class="mat-err" *ngIf="urlInvalid && form.url.length > 0">
+        Debe empezar con http:// o https://
+      </small>
+    </ng-container>
+
+    <ng-container *ngIf="form.type === 'PDF'">
+      <label for="cm-file">
+        Archivo (PDF/DOC/DOCX ≤ 10 MB · JPG/PNG/WEBP ≤ 5 MB)
+      </label>
+      <input
+        id="cm-file"
+        type="file"
+        accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx"
+        (change)="onFileSelected($event)"
+      />
+      <small [class.mat-err]="matFileError" class="mat-hint">
+        {{
+          matFileError || (matFile ? matFile.name + " listo para subir" : "")
+        }}
+      </small>
+    </ng-container>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <p-button
+      label="Cancelar"
+      [text]="true"
+      (onClick)="addDialog = false"
+    ></p-button>
+    <p-button
+      [label]="matFile ? 'Subir y agregar' : 'Agregar'"
+      icon="pi pi-plus"
+      [loading]="saving"
+      [disabled]="!form.title.trim() || urlInvalid || !!matFileError"
+      (onClick)="createAndAttach()"
+    ></p-button>
+  </ng-template>
+</p-dialog>
+
+<p-dialog
+  [(visible)]="attachDialog"
+  [modal]="true"
+  [style]="{ width: '480px' }"
+  [breakpoints]="{ '640px': '94vw' }"
+  header="Vincular material existente"
+>
+  <div class="mat-dialog-form">
+    <label for="cm-existing">Material disponible</label>
+    <p-select
+      inputId="cm-existing"
+      appendTo="body"
+      [options]="availableExistingOptions"
+      optionLabel="label"
+      optionValue="value"
+      [filter]="true"
+      [loading]="loadingLibrary"
+      placeholder="Seleccionar un material..."
+      [(ngModel)]="selectedExistingId"
+      styleClass="w-full"
+    ></p-select>
+    <small
+      class="mat-hint"
+      *ngIf="!loadingLibrary && availableExistingOptions.length === 0"
+    >
+      No hay materiales sin vincular en la biblioteca.
+    </small>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <p-button
+      label="Cancelar"
+      [text]="true"
+      (onClick)="attachDialog = false"
+    ></p-button>
+    <p-button
+      label="Vincular"
+      icon="pi pi-paperclip"
+      [loading]="attachingExisting"
+      [disabled]="!selectedExistingId"
+      (onClick)="attachSelected()"
+    ></p-button>
+  </ng-template>
+</p-dialog>

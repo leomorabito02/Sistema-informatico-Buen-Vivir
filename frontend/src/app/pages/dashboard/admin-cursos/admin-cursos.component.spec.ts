@@ -96,6 +96,27 @@ describe("AdminCursosComponent", () => {
     expect(component.loading).toBeFalse();
   });
 
+  it("should deduplicate courses present in drafts during CDN lag", () => {
+    // Arrange
+    educationServiceSpy.listCourses.and.returnValue(
+      of([
+        { id: "c1", title: "Publicado" },
+        { id: "c2", title: "Recien despublicado" },
+      ] as any),
+    );
+    educationServiceSpy.listDraftCourses.and.returnValue(
+      of([{ id: "c2", title: "Recien despublicado" }] as any),
+    );
+
+    // Act
+    component.reloadAll();
+
+    // Assert
+    expect(component.courses).toHaveSize(2);
+    expect(component.courses.find((c) => c.id === "c1")?.publicado).toBeTrue();
+    expect(component.courses.find((c) => c.id === "c2")?.publicado).toBeFalse();
+  });
+
   it("should handle error loading data", () => {
     educationServiceSpy.listCourses.and.returnValue(
       throwError(() => new Error("Load error")),
@@ -123,13 +144,13 @@ describe("AdminCursosComponent", () => {
   describe("Courses", () => {
     it("should filter the course table by title ignoring case and accents", () => {
       component.courses = [
-        { id: "1", title: "Huerta orgánica" },
-        { id: "2", title: "Informática básica" },
-        { id: "3", title: "Panadería" },
+        { id: "1", title: "Huerta orgánica", publicado: true },
+        { id: "2", title: "Informática básica", publicado: true },
+        { id: "3", title: "Panadería", publicado: true },
       ] as any;
 
       component.busquedaCursos = "";
-      expect(component.cursosFiltrados.length).toBe(3);
+      expect(component.cursosFiltrados).toHaveSize(3);
 
       component.busquedaCursos = "ORGANICA";
       expect(component.cursosFiltrados.map((c) => c.id)).toEqual(["1"]);
@@ -139,6 +160,37 @@ describe("AdminCursosComponent", () => {
 
       component.busquedaCursos = "carpintería";
       expect(component.cursosFiltrados).toEqual([]);
+    });
+
+    it("should filter courses by status tab keeping search-aware counts", () => {
+      // Arrange
+      component.courses = [
+        { id: "1", title: "Huerta activa", publicado: true, finalizado: false },
+        { id: "2", title: "Huerta cerrada", publicado: true, finalizado: true },
+        {
+          id: "4",
+          title: "Huerta borrador",
+          publicado: false,
+          finalizado: false,
+        },
+        { id: "3", title: "Panadería", publicado: true, finalizado: false },
+      ] as any;
+      component.busquedaCursos = "huerta";
+
+      // Act & Assert: disponibles
+      component.courseStatusTab = "disponibles";
+      expect(component.cursosDisponiblesCount).toBe(1);
+      expect(component.cursosFinalizadosCount).toBe(1);
+      expect(component.cursosDespublicadosCount).toBe(1);
+      expect(component.cursosFiltrados.map((c) => c.id)).toEqual(["1"]);
+
+      // Act & Assert: finalizados
+      component.courseStatusTab = "finalizados";
+      expect(component.cursosFiltrados.map((c) => c.id)).toEqual(["2"]);
+
+      // Act & Assert: despublicados
+      component.courseStatusTab = "despublicados";
+      expect(component.cursosFiltrados.map((c) => c.id)).toEqual(["4"]);
     });
 
     it("should open new course dialog", () => {

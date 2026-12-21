@@ -234,6 +234,57 @@ func TestUserService_DeleteUser_AdminSuccess(t *testing.T) {
 	mockRepo.AssertExpectations(t)
 }
 
+func TestUserService_DeleteUser_ParticipantPurgesDocumentsAfterDBDelete(t *testing.T) {
+	// Arrange
+	mockRepo := new(MockUserRepository)
+	svc := services.NewUserService(mockRepo)
+	var purgedID string
+	services.SetUserDocumentPurger(
+		svc,
+		func(_ context.Context, userID string) string {
+			if userID == "usr-part" {
+				return "part-99"
+			}
+			return ""
+		},
+		func(_ context.Context, participantID string) {
+			purgedID = participantID
+		},
+	)
+	ctx := context.WithValue(context.Background(), middlewares.RoleIDKey, "role_admin")
+	mockRepo.On("FindByID", ctx, "usr-part").Return(&models.User{UserID: "usr-part", RoleID: "role_participant"}, nil)
+	mockRepo.On("Delete", ctx, "usr-part").Return(nil)
+
+	// Act
+	err := svc.DeleteUser(ctx, "usr-part")
+
+	// Assert
+	assert.NoError(t, err)
+	assert.Equal(t, "part-99", purgedID)
+}
+
+func TestUserService_DeleteUser_DBErrorSkipsDocumentPurge(t *testing.T) {
+	// Arrange
+	mockRepo := new(MockUserRepository)
+	svc := services.NewUserService(mockRepo)
+	purged := false
+	services.SetUserDocumentPurger(
+		svc,
+		func(_ context.Context, _ string) string { return "part-99" },
+		func(_ context.Context, _ string) { purged = true },
+	)
+	ctx := context.WithValue(context.Background(), middlewares.RoleIDKey, "role_admin")
+	mockRepo.On("FindByID", ctx, "usr-part").Return(&models.User{UserID: "usr-part", RoleID: "role_participant"}, nil)
+	mockRepo.On("Delete", ctx, "usr-part").Return(errors.New("db down"))
+
+	// Act
+	err := svc.DeleteUser(ctx, "usr-part")
+
+	// Assert
+	assert.Error(t, err)
+	assert.False(t, purged)
+}
+
 func TestUserService_DeleteUser_ForbiddenOtherUser(t *testing.T) {
 	mockRepo := new(MockUserRepository)
 	svc := services.NewUserService(mockRepo)

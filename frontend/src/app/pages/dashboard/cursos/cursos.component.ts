@@ -37,6 +37,10 @@ import {
   ParticipantPickerComponent,
   etiquetaParticipante,
 } from "../../../shared/components/participant-picker.component";
+import {
+  CourseStatusTab,
+  CourseStatusTabsComponent,
+} from "../../../shared/components/course-status-tabs.component";
 
 interface Option {
   label: string;
@@ -55,6 +59,7 @@ interface CursoVM {
   teacherName: string;
   materialsCount: number;
   portada: string | null;
+  publicado: boolean;
   raw: Course;
 }
 
@@ -77,28 +82,56 @@ interface CursoVM {
     ToastModule,
     RichTextComponent,
     ParticipantPickerComponent,
+    CourseStatusTabsComponent,
   ],
   providers: [MessageService],
   templateUrl: "./cursos.component.html",
   styleUrls: ["./cursos.component.css"],
 })
 export class CursosComponent implements OnInit {
-  private education = inject(EducationService);
-  private authService = inject(AuthService);
-  private toast = inject(MessageService);
-  private router = inject(Router);
-  private destroyRef = inject(DestroyRef);
+  private readonly education = inject(EducationService);
+  private readonly authService = inject(AuthService);
+  private readonly toast = inject(MessageService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   /** Buscador y área elegida; los dos los aplica el backend (?q=&area=). */
-  private busqueda$ = new Subject<{ q: string; area: string }>();
+  private readonly busqueda$ = new Subject<{ q: string; area: string }>();
 
   searchTerm = "";
   /** Filtro por área formativa (HU-28), combinable con el buscador. */
   areaOptions: Option[] = [];
   selectedArea = "";
+  statusTab: CourseStatusTab = "disponibles";
   loading = true;
   error = "";
   cursos: CursoVM[] = [];
   filteredCursos: CursoVM[] = [];
+
+  get disponiblesCount(): number {
+    return this.cursos.filter((c) => !c.raw.finalizado).length;
+  }
+
+  get finalizadosCount(): number {
+    return this.cursos.filter((c) => !!c.raw.finalizado).length;
+  }
+
+  get emptyMessage(): string {
+    if (this.selectedArea) {
+      return "No hay cursos de esa área con esa búsqueda.";
+    }
+    const q = this.searchTerm.trim();
+    if (q) {
+      return `No se encontraron cursos con «${q}».`;
+    }
+    if (this.statusTab === "finalizados") {
+      return this.esParticipante
+        ? "Todavía no tenés cursos finalizados."
+        : "Todavía no hay cursos finalizados.";
+    }
+    return this.esParticipante
+      ? "Todavía no estás inscripto en ningún curso disponible. Pedile a un voluntario o administrador que te inscriba."
+      : "No hay cursos disponibles por ahora.";
+  }
 
   detailVisible = false;
   detail: CursoVM | null = null;
@@ -195,8 +228,19 @@ export class CursosComponent implements OnInit {
   }
 
   private mostrar(courses: Course[]) {
-    this.cursos = courses.map((c) => this.toVM(c));
-    this.filteredCursos = this.cursos;
+    this.cursos = courses.map((course) => this.toVM(course));
+    this.applyStatusTab();
+  }
+
+  onStatusTabChange(tab: CourseStatusTab) {
+    this.statusTab = tab;
+    this.applyStatusTab();
+  }
+
+  private applyStatusTab() {
+    this.filteredCursos = this.cursos.filter((c) =>
+      this.statusTab === "finalizados" ? !!c.raw.finalizado : !c.raw.finalizado,
+    );
   }
 
   openEnrollDialog(curso: CursoVM) {
@@ -247,6 +291,7 @@ export class CursosComponent implements OnInit {
       teacherName: c.responsibleTeacherName?.trim() ?? "",
       materialsCount: c.material?.length ?? 0,
       portada: portadaUrl(c.coverImage, 640),
+      publicado: true,
       raw: c,
     };
   }
@@ -264,11 +309,17 @@ export class CursosComponent implements OnInit {
    */
   openDetail(c: CursoVM) {
     if (this.tieneDetalleCompleto(c)) {
-      this.router.navigate(["/dashboard/cursos", c.id]);
+      void this.router.navigate(["/dashboard/cursos", c.id]);
       return;
     }
     this.detail = c;
     this.detailVisible = true;
+  }
+
+  openMaterials(c: CursoVM) {
+    void this.router.navigate(["/dashboard/cursos", c.id], {
+      fragment: "materiales",
+    });
   }
 
   private tieneDetalleCompleto(c: CursoVM): boolean {

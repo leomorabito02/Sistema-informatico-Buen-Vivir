@@ -19,12 +19,17 @@ import { ToastModule } from "primeng/toast";
 import { ConfirmDialogModule } from "primeng/confirmdialog";
 import { MessageModule } from "primeng/message";
 import { TooltipModule } from "primeng/tooltip";
-import { MessageService, ConfirmationService } from "primeng/api";
+import { Menu, MenuModule } from "primeng/menu";
+import { MenuItem, MessageService, ConfirmationService } from "primeng/api";
 
 import { EducationService } from "../../../services/education.service";
 import { UsersService } from "../../../services/users.service";
 import { LoadingStateComponent } from "../../../shared/components/loading-state.component";
 import { PortadaInputComponent } from "../../../shared/components/portada-input.component";
+import {
+  CourseStatusTab,
+  CourseStatusTabsComponent,
+} from "../../../shared/components/course-status-tabs.component";
 import {
   AssetRef,
   Course,
@@ -74,7 +79,9 @@ function normalizarBusqueda(texto: string | undefined): string {
     ConfirmDialogModule,
     MessageModule,
     TooltipModule,
+    MenuModule,
     RouterLink,
+    CourseStatusTabsComponent,
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: "./admin-cursos.component.html",
@@ -91,14 +98,58 @@ export class AdminCursosComponent implements OnInit {
   loading = true;
 
   courses: CourseRow[] = [];
+  courseMenuItems: MenuItem[] = [];
   /** Texto del buscador de la tabla de cursos (filtra por título). */
   busquedaCursos = "";
+  courseStatusTab: CourseStatusTab = "disponibles";
 
-  /** Cursos de la tabla, filtrados por título sin distinguir mayúsculas ni tildes. */
-  get cursosFiltrados(): CourseRow[] {
+  private get cursosPorBusqueda(): CourseRow[] {
     const q = normalizarBusqueda(this.busquedaCursos);
     if (!q) return this.courses;
     return this.courses.filter((c) => normalizarBusqueda(c.title).includes(q));
+  }
+
+  get cursosDisponiblesCount(): number {
+    return this.cursosPorBusqueda.filter((c) => c.publicado && !c.finalizado)
+      .length;
+  }
+
+  get cursosFinalizadosCount(): number {
+    return this.cursosPorBusqueda.filter((c) => c.publicado && !!c.finalizado)
+      .length;
+  }
+
+  get cursosDespublicadosCount(): number {
+    return this.cursosPorBusqueda.filter((c) => !c.publicado).length;
+  }
+
+  /** Cursos de la tabla, filtrados por título y pestaña de estado. */
+  get cursosFiltrados(): CourseRow[] {
+    if (this.courseStatusTab === "despublicados") {
+      return this.cursosPorBusqueda.filter((c) => !c.publicado);
+    }
+    if (this.courseStatusTab === "finalizados") {
+      return this.cursosPorBusqueda.filter(
+        (c) => c.publicado && !!c.finalizado,
+      );
+    }
+    return this.cursosPorBusqueda.filter((c) => c.publicado && !c.finalizado);
+  }
+
+  get emptyCoursesMessage(): string {
+    if (this.courseStatusTab === "despublicados") {
+      return this.busquedaCursos.trim()
+        ? "No hay cursos despublicados que coincidan con la búsqueda."
+        : "No hay cursos despublicados ni borradores.";
+    }
+    if (this.courseStatusTab === "finalizados") {
+      return this.busquedaCursos.trim()
+        ? "No hay cursos finalizados que coincidan con la búsqueda."
+        : "Todavía no hay cursos finalizados.";
+    }
+    return this.busquedaCursos.trim()
+      ? "No hay cursos disponibles que coincidan con la búsqueda."
+      : "No hay cursos disponibles. Creá el primero.";
   }
   areas: TrainingArea[] = [];
   materials: Material[] = [];
@@ -196,8 +247,11 @@ export class AdminCursosComponent implements OnInit {
       materials: this.education.listMaterials(),
     }).subscribe({
       next: ({ courses, drafts, areas, materials }) => {
+        const draftIds = new Set(drafts.map((c) => c.id));
         this.courses = [
-          ...courses.map((c) => ({ ...c, publicado: true })),
+          ...courses
+            .filter((c) => !draftIds.has(c.id))
+            .map((c) => ({ ...c, publicado: true })),
           ...drafts.map((c) => ({ ...c, publicado: false })),
         ].map((c) => this.withRecentEdit(c));
         this.areas = areas;
@@ -230,7 +284,7 @@ export class AdminCursosComponent implements OnInit {
    * lo publicado: si la recarga llega antes, devolvía el curso viejo (p. ej.
    * el docente anterior). Durante ese rato se muestra lo que se guardó.
    */
-  private recentEdits = new Map<
+  private readonly recentEdits = new Map<
     string,
     { data: Partial<Course>; at: number }
   >();
@@ -278,7 +332,7 @@ export class AdminCursosComponent implements OnInit {
 
   /** Detalle del curso con el CRUD de actividades y sus entregas. */
   openDetail(c: Course) {
-    this.router.navigate(["/dashboard/cursos", c.id]);
+    void this.router.navigate(["/dashboard/cursos", c.id]);
   }
 
   editCourse(c: Course) {
@@ -441,6 +495,40 @@ export class AdminCursosComponent implements OnInit {
     });
   }
 
+  toggleCourseStatus(c: CourseRow) {
+    const finalizar = !c.finalizado;
+    const nuevoEstado = finalizar ? "finalizado" : "en_curso";
+    this.confirm.confirm({
+      header: finalizar ? "Finalizar curso" : "Reabrir curso",
+      message: finalizar
+        ? `¿Finalizar "${c.title}"? Solo los participantes con todas las actividades entregadas lo verán en su CV, recibirán las habilidades del curso y un correo de aviso. No se admitirán nuevas inscripciones ni entregas.`
+        : `¿Reabrir "${c.title}"? Volverá a estado "En curso" y se revertirán las inscripciones finalizadas.`,
+      acceptLabel: finalizar ? "Finalizar curso" : "Reabrir curso",
+      rejectLabel: "Cancelar",
+      acceptButtonStyleClass: finalizar
+        ? "p-button-warning"
+        : "p-button-primary",
+      accept: () => {
+        this.education.setCourseStatus(c.id, nuevoEstado).subscribe({
+          next: () => {
+            this.toast.add({
+              severity: "success",
+              summary: finalizar ? "Curso finalizado" : "Curso reabierto",
+              detail: c.title,
+            });
+            this.reloadAll();
+          },
+          error: (err: Error) =>
+            this.toast.add({
+              severity: "error",
+              summary: "Error",
+              detail: err.message,
+            }),
+        });
+      },
+    });
+  }
+
   /**
    * Baja lógica (HU-16): antes de confirmar, el backend dice cuántos
    * inscriptos activos tiene el curso para avisarlo. Si ese conteo falla,
@@ -454,12 +542,18 @@ export class AdminCursosComponent implements OnInit {
   }
 
   private confirmarBaja(c: Course, inscriptos: number | null) {
-    const aviso =
-      inscriptos === null
-        ? "No pudimos contar los inscriptos."
-        : inscriptos === 0
-          ? "No tiene participantes inscriptos."
-          : `Tiene ${inscriptos} ${inscriptos === 1 ? "participante inscripto" : "participantes inscriptos"}: lo van a seguir viendo en sus cursos.`;
+    let aviso: string;
+    if (inscriptos === null) {
+      aviso = "No pudimos contar los inscriptos.";
+    } else if (inscriptos === 0) {
+      aviso = "No tiene participantes inscriptos.";
+    } else {
+      const etiqueta =
+        inscriptos === 1
+          ? "participante inscripto"
+          : "participantes inscriptos";
+      aviso = `Tiene ${inscriptos} ${etiqueta}: lo van a seguir viendo en sus cursos.`;
+    }
     this.confirm.confirm({
       header: "Eliminar curso",
       message: `¿Eliminar "${c.title}"? ${aviso} El curso deja de verse en el catálogo y no acepta inscripciones nuevas, pero no se borra: queda guardado y la baja se registra en la auditoría.`,
@@ -604,7 +698,7 @@ export class AdminCursosComponent implements OnInit {
   /**
    * Después de crear un material: lo suma a la lista y, si se abrió
    * desde el curso, lo deja seleccionado en el formulario. No recarga
-   * todo para no perder lo que se está escribiendo en el curso.
+   * la lista completa para no perder lo que se está escribiendo en el curso.
    */
   private materialCreado(m: Material) {
     if (!this.materials.some((x) => x.id === m.id)) {
@@ -805,6 +899,51 @@ export class AdminCursosComponent implements OnInit {
         });
       },
     });
+  }
+
+  /** Builds and opens the labeled actions menu for a course row. */
+  openCourseActionsMenu(event: Event, course: CourseRow, menu: Menu): void {
+    const items: MenuItem[] = [
+      {
+        label: "Editar curso",
+        icon: "pi pi-pencil",
+        command: () => this.editCourse(course),
+      },
+    ];
+
+    if (!course.publicado) {
+      items.push({
+        label: "Publicar curso",
+        icon: "pi pi-send",
+        command: () => this.togglePublish(course, true),
+      });
+    } else {
+      items.push(
+        {
+          label: course.finalizado ? "Reabrir curso" : "Finalizar curso",
+          icon: course.finalizado ? "pi pi-replay" : "pi pi-check-circle",
+          command: () => this.toggleCourseStatus(course),
+        },
+        {
+          label: "Despublicar curso",
+          icon: "pi pi-eye-slash",
+          command: () => this.togglePublish(course, false),
+        },
+      );
+    }
+
+    items.push(
+      { separator: true },
+      {
+        label: "Eliminar curso",
+        icon: "pi pi-trash",
+        styleClass: "course-menu-danger",
+        command: () => this.deleteCourse(course),
+      },
+    );
+
+    this.courseMenuItems = items;
+    menu.toggle(event);
   }
 
   private saveError(err: Error) {

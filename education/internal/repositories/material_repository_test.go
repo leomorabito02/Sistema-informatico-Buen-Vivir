@@ -84,7 +84,7 @@ func TestMaterialRepository_Delete(t *testing.T) {
 
 	err := repo.Delete(t.Context(), "m1")
 	require.NoError(t, err)
-	require.Len(t, methodsCalled, 2) // unpublish + delete
+	require.Equal(t, []string{"GET", "DELETE", "DELETE"}, methodsCalled) // inspect asset + unpublish + delete
 }
 
 func TestMaterialRepository_ErrorHandling(t *testing.T) {
@@ -180,38 +180,42 @@ func TestMaterialRepository_Delete_Error(t *testing.T) {
 	assert.Error(t, err)
 }
 
+func handleUploadAssetRequest(w http.ResponseWriter, r *http.Request) bool {
+	if !strings.Contains(r.URL.Path, "/assets") {
+		return false
+	}
+	switch {
+	case r.Method == http.MethodPost:
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(map[string]any{"sys": map[string]any{"id": "asset-1", "version": 1}})
+	case r.Method == http.MethodPut && strings.Contains(r.URL.Path, "/processing"):
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(map[string]any{"sys": map[string]any{"id": "asset-1", "version": 2}})
+	case r.Method == http.MethodPut && strings.Contains(r.URL.Path, "/published"):
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(map[string]any{"sys": map[string]any{"id": "asset-1", "version": 3}})
+	case r.Method == http.MethodGet:
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"sys": map[string]any{"id": "asset-1", "version": 2},
+			"fields": map[string]any{
+				"file": map[string]any{
+					"en-US": map[string]any{"url": "//images.ctfassets.net/test.pdf"},
+				},
+			},
+		})
+	default:
+		return false
+	}
+	return true
+}
+
 func TestMaterialRepository_UploadAndCreate_Errors(t *testing.T) {
 	t.Run("CreateEntry failure returns error", func(t *testing.T) {
 		// Arrange
 		cma := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if strings.Contains(r.URL.Path, "/assets") {
-				if r.Method == http.MethodPost {
-					w.WriteHeader(http.StatusCreated)
-					_ = json.NewEncoder(w).Encode(map[string]any{"sys": map[string]any{"id": "asset-1", "version": 1}})
-					return
-				}
-				if r.Method == http.MethodPut && strings.Contains(r.URL.Path, "/processing") {
-					w.WriteHeader(http.StatusOK)
-					_ = json.NewEncoder(w).Encode(map[string]any{"sys": map[string]any{"id": "asset-1", "version": 2}})
-					return
-				}
-				if r.Method == http.MethodPut && strings.Contains(r.URL.Path, "/published") {
-					w.WriteHeader(http.StatusOK)
-					_ = json.NewEncoder(w).Encode(map[string]any{"sys": map[string]any{"id": "asset-1", "version": 3}})
-					return
-				}
-				if r.Method == http.MethodGet {
-					w.WriteHeader(http.StatusOK)
-					_ = json.NewEncoder(w).Encode(map[string]any{
-						"sys": map[string]any{"id": "asset-1", "version": 2},
-						"fields": map[string]any{
-							"file": map[string]any{
-								"en-US": map[string]any{"url": "//images.ctfassets.net/test.pdf"},
-							},
-						},
-					})
-					return
-				}
+			if handleUploadAssetRequest(w, r) {
+				return
 			}
 			w.WriteHeader(http.StatusInternalServerError)
 		}))

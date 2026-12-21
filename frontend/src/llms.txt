@@ -1,6 +1,6 @@
 # Buen Vivir
 
-> Plataforma pública y gratuita de acompañamiento integral para personas en situación de vulnerabilidad y el cuidado de la casa común del Centro de Ecología Integral "La Otra Orilla" (Alta Gracia, Córdoba, Argentina).
+> Plataforma pública y gratuita de acompañamiento integral para personas en situación de vulnerabilidad y el cuidado de la casa común del Centro de Ecología Integral Buen Vivir (Alta Gracia, Córdoba, Argentina).
 
 Buen Vivir ofrece formación gratuita en cursos y talleres, acompañamiento en desarrollo personal, campañas de concientización ambiental, biblioteca abierta de recursos comunitarios y vinculación con oportunidades de trabajo digno.
 

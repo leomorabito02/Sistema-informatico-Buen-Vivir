@@ -27,6 +27,10 @@
   margin-bottom: 0.75rem;
 }
 
+.status-tabs-bar {
+  margin-bottom: 0.75rem;
+}
+
 .buscador-cursos {
   flex: 1 1 16rem;
   max-width: 24rem;
@@ -34,6 +38,13 @@
 
 .actions {
   white-space: nowrap;
+  vertical-align: middle;
+}
+
+.actions-cursos {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 .muted {
   color: #94a3b8;

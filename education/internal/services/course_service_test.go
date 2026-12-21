@@ -618,9 +618,9 @@ func TestCourseService_KVSync_CalledOnMutations(t *testing.T) {
 	// Act
 	_, errCreate := svc.CreateCourse(ctx, input)
 	_, errUpdate := svc.UpdateCourse(ctx, "c1", input)
-	errDelete := svc.DeleteCourse(ctx, "c1")
 	errPublish := svc.PublishCourse(ctx, "c1")
 	errUnpublish := svc.UnpublishCourse(ctx, "c1")
+	errDelete := svc.DeleteCourse(ctx, "c1")
 	_, errCreateTeacher := svc.CreateCourseAsTeacher(ctx, "teacher-1", input)
 	_, errUpdateTeacher := svc.UpdateCourseAsTeacher(ctx, "c1", "teacher-1", input)
 

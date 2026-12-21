@@ -168,6 +168,7 @@ func (s *teacherContentService) Update(ctx context.Context, docenteID, id string
 	}
 
 	rutaVieja := ""
+	rutaNueva := ""
 	if archivo != nil {
 		if err := validarArchivo(archivo); err != nil {
 			return nil, err
@@ -180,11 +181,15 @@ func (s *teacherContentService) Update(ctx context.Context, docenteID, id string
 			return nil, err
 		}
 		rutaVieja = c.ArchivoRuta
+		rutaNueva = ruta
 		c.ArchivoNombre, c.ArchivoTipo = archivo.Nombre, archivo.Tipo
 		c.ArchivoTamano, c.ArchivoRuta = int64(len(archivo.Data)), ruta
 	}
 	c.Titulo, c.Descripcion = in.Titulo, in.Descripcion
 	if err := s.repo.Update(ctx, c); err != nil {
+		if rutaNueva != "" {
+			_ = s.storage.DeletePrefix(ctx, rutaNueva)
+		}
 		return nil, err
 	}
 	if rutaVieja != "" {

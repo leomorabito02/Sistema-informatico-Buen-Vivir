@@ -11,7 +11,7 @@ import { DialogModule } from "primeng/dialog";
 import { ConfirmDialogModule } from "primeng/confirmdialog";
 import { ConfirmationService, MessageService } from "primeng/api";
 import { ToastModule } from "primeng/toast";
-import { DropdownModule } from "primeng/dropdown";
+import { SelectModule } from "primeng/select";
 import {
   JobOfferService,
   JobOffer,
@@ -26,7 +26,7 @@ import { User } from "../../../core/models/auth.model";
 import { EmptyStateComponent } from "../../../shared/components/empty-state.component";
 
 export const CENTRO_CONTACTO = {
-  nombre: 'Equipo de Inserción Laboral — Centro "La Otra Orilla"',
+  nombre: "Equipo de Inserción Laboral — Buen Vivir",
   email: "ceibuenvivir7@gmail.com",
   telefonos: [
     { label: "+54 9 3547 61 2118", href: "tel:+5493547612118" },
@@ -66,7 +66,7 @@ function esEstadoFiltro(valor: string | null): valor is EstadoFiltro {
     DialogModule,
     ConfirmDialogModule,
     ToastModule,
-    DropdownModule,
+    SelectModule,
   ],
   providers: [ConfirmationService, MessageService],
   templateUrl: "./ofertas.component.html",
@@ -170,6 +170,12 @@ export class OfertasComponent implements OnInit {
   ) {}
 
   ngOnInit() {
+    const initialQuery =
+      this.route.snapshot?.queryParamMap?.get("q")?.trim() ?? "";
+    if (initialQuery) {
+      this.searchTerm = initialQuery;
+    }
+
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
@@ -178,6 +184,11 @@ export class OfertasComponent implements OnInit {
           this.estadoFiltro = estado;
           this.filterJobs();
           if (this.muestraHistorial) this.loadHistoryApplications();
+        }
+        const query = params.get("q")?.trim() ?? "";
+        if (query && query !== this.searchTerm) {
+          this.searchTerm = query;
+          this.loadJobs();
         }
       });
 

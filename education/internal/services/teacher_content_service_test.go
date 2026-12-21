@@ -22,6 +22,7 @@ type memContents struct {
 	descargas []models.DescargaBiblioteca
 	next      int
 	createErr error
+	updateErr error
 }
 
 func newMemContents() *memContents { return &memContents{items: map[string]models.ContenidoDocente{}} }
@@ -57,6 +58,9 @@ func (m *memContents) ListByEstado(_ context.Context, e string) ([]models.Conten
 	return m.filtrar(func(c models.ContenidoDocente) bool { return e == "" || c.EstadoModeracion == e }), nil
 }
 func (m *memContents) Update(_ context.Context, c *models.ContenidoDocente) error {
+	if m.updateErr != nil {
+		return m.updateErr
+	}
 	m.items[c.ID] = *c
 	return nil
 }
@@ -186,6 +190,24 @@ func TestTeacherContent_EditarSoloDuenoYPendiente(t *testing.T) {
 	_, err = s.Update(context.Background(), "usr-doc", c.ID, models.ContenidoInput{Titulo: "Otra"}, nil)
 	assert.True(t, IsValidationError(err), "aprobado ya no se edita")
 	assert.Equal(t, "Guía nueva", repo.items[c.ID].Titulo)
+}
+
+func TestTeacherContent_UpdateSiFallaGuardarHaceRollbackDelArchivoNuevo(t *testing.T) {
+	// Arrange
+	s, repo, st := nuevoContentSvc()
+	c, err := s.Upload(context.Background(), "usr-doc", models.ContenidoInput{Titulo: "Guía"}, pdf("a.pdf"))
+	require.NoError(t, err)
+	rutaVieja := c.ArchivoRuta
+	repo.updateErr = errors.New("firestore caído")
+	s.now = func() time.Time { return time.Date(2026, 10, 23, 0, 0, 0, 0, time.UTC) }
+
+	// Act
+	_, err = s.Update(context.Background(), "usr-doc", c.ID, models.ContenidoInput{Titulo: "Guía nueva"}, pdf("b.pdf"))
+
+	// Assert
+	assert.Error(t, err)
+	assert.Contains(t, st.files, rutaVieja, "el archivo viejo debe conservarse")
+	assert.Len(t, st.files, 1, "el archivo nuevo debe haberse revertido del bucket")
 }
 
 func TestTeacherContent_Eliminar(t *testing.T) {

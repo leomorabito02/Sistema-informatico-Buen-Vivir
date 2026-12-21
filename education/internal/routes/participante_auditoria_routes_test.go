@@ -39,6 +39,10 @@ func (participantesFalsos) HistorialAsistencia(_ context.Context, id string) ([]
 	return []models.HistorialCurso{{CursoID: "c-" + id}}, nil
 }
 
+func (participantesFalsos) AsistenciaPersonal(_ context.Context, id, desde, hasta, _ string) (*models.PersonalAttendanceReport, error) {
+	return &models.PersonalAttendanceReport{ParticipanteID: id, Desde: desde, Hasta: hasta}, nil
+}
+
 type auditoriaFalsa struct{}
 
 func (auditoriaFalsa) List(_ context.Context, f services.FiltroAuditoria, _ string) ([]models.RegistroAuditoria, error) {
@@ -73,6 +77,12 @@ func TestParticipantesYAuditoria_RutasYPermisos(t *testing.T) {
 		{"/api/participantes?q=ana", "", http.StatusUnauthorized},
 		{"/api/participants/p1/asistencia", "role_volunteer", http.StatusOK},
 		{"/api/participants/p1/asistencia", "role_participant", http.StatusForbidden},
+		{"/api/participants/p1/asistencia-personal", "role_admin", http.StatusOK},
+		{"/api/participants/p1/asistencia-personal?desde=2026-09-01&hasta=2026-09-30", "role_volunteer", http.StatusOK},
+		{"/api/participants/p1/asistencia-personal", "role_participant", http.StatusForbidden},
+		{"/api/participants/p1/asistencia-personal", "role_teacher", http.StatusForbidden},
+		{"/api/participants/p1/asistencia-personal", "role_company", http.StatusForbidden},
+		{"/api/participants/p1/asistencia-personal", "", http.StatusUnauthorized},
 		{"/api/auditoria?recurso=curso", "role_admin", http.StatusOK},
 		{"/api/auditoria", "role_volunteer", http.StatusForbidden},
 		{"/api/auditoria", "role_teacher", http.StatusForbidden},

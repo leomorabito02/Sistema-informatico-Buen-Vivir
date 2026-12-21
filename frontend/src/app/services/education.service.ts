@@ -19,8 +19,10 @@ import {
   Activity,
   ActivityInput,
   Attendance,
+  CompletedCourseItem,
   Course,
   CourseInput,
+  CourseLifecycleStatus,
   Enrollment,
   EnrollmentInput,
   FiltroAuditoria,
@@ -33,6 +35,8 @@ import {
   ParticipantCourseDetail,
   ParticipantProgress,
   ParticipanteResumen,
+  PersonalAttendanceReport,
+  PublicCVAchievements,
   RegistroAuditoria,
   Submission,
   SubmissionComment,
@@ -223,6 +227,66 @@ export class EducationService {
       .post<{ id: string; status: string }>(
         `${this.base}/api/cursos/${id}/despublicar`,
         {},
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Changes a published course status ("en_curso" or "finalizado") as admin. */
+  setCourseStatus(
+    id: string,
+    estado: CourseLifecycleStatus,
+  ): Observable<Course> {
+    return this.http
+      .put<Course>(
+        `${this.base}/api/cursos/${encodeURIComponent(id)}/estado`,
+        { estado },
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Changes a published course status as the responsible teacher. */
+  setMyCourseStatus(
+    id: string,
+    estado: CourseLifecycleStatus,
+  ): Observable<Course> {
+    return this.http
+      .put<Course>(
+        `${this.base}/api/docente/cursos/${encodeURIComponent(id)}/estado`,
+        { estado },
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Public zero-PII endpoint with center skills and finalized courses for /cv-public/:id. */
+  getPublicCVAchievements(userId: string): Observable<PublicCVAchievements> {
+    return this.http
+      .get<PublicCVAchievements>(
+        `${this.base}/api/public/cv/${encodeURIComponent(userId)}`,
+        { ...withSkipGlobalError() },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Finalized courses for the currently authenticated participant. */
+  listMyCompletedCourses(): Observable<CompletedCourseItem[]> {
+    return this.http
+      .get<CompletedCourseItem[]>(
+        `${this.base}/api/participante/cursos-finalizados`,
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Finalized courses for a specific participant (admin/volunteer). */
+  listParticipantCompletedCourses(
+    participantId: string,
+  ): Observable<CompletedCourseItem[]> {
+    return this.http
+      .get<CompletedCourseItem[]>(
+        `${this.base}/api/participants/${encodeURIComponent(participantId)}/cursos-finalizados`,
         { withCredentials: true },
       )
       .pipe(catchError(this.handleError));
@@ -486,6 +550,18 @@ export class EducationService {
       .pipe(catchError(this.handleError));
   }
 
+  /** Fetches enrolled courses, activities, submissions, and progress for a participant (staff roles). */
+  getParticipantCoursesDetail(
+    participantId: string,
+  ): Observable<ParticipantCourseDetail[]> {
+    return this.http
+      .get<ParticipantCourseDetail[]>(
+        `${this.base}/api/participants/${encodeURIComponent(participantId)}/cursos`,
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
   getTeacherCourses(teacherId: string): Observable<Course[]> {
     return this.http
       .get<Course[]>(`${this.base}/api/docentes/${teacherId}/cursos`, {
@@ -533,6 +609,23 @@ export class EducationService {
       .get<HistorialCurso[]>(
         `${this.base}/api/participants/${participanteId}/asistencia`,
         { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Fetches consolidated daily center attendance and course submissions for a participant. */
+  getParticipantPersonalAttendance(
+    participanteId: string,
+    desde = "",
+    hasta = "",
+  ): Observable<PersonalAttendanceReport> {
+    let params = new HttpParams();
+    if (desde.trim()) params = params.set("desde", desde.trim());
+    if (hasta.trim()) params = params.set("hasta", hasta.trim());
+    return this.http
+      .get<PersonalAttendanceReport>(
+        `${this.base}/api/participants/${encodeURIComponent(participanteId)}/asistencia-personal`,
+        { withCredentials: true, params },
       )
       .pipe(catchError(this.handleError));
   }

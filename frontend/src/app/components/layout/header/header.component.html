@@ -18,7 +18,12 @@
         />
         <span class="brand-text">
           <span class="brand-name">Buen Vivir</span>
-          <span class="brand-role" *ngIf="roleLabel">{{ roleLabel }}</span>
+          <span class="brand-role brand-subtitle--desktop"
+            >Centro de Ecología Integral</span
+          >
+          <span class="brand-role brand-subtitle--mobile" *ngIf="roleLabel">{{
+            roleLabel
+          }}</span>
         </span>
       </a>
       <button

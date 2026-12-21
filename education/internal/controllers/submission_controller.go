@@ -50,7 +50,10 @@ type SubmissionController struct {
 }
 
 // maxSubmissionCommentBodyBytes es el límite del body de un comentario.
-const maxSubmissionCommentBodyBytes = 16 << 10
+const (
+	maxSubmissionCommentBodyBytes = 16 << 10
+	errNoSubmissionAccess         = "no tenés acceso a esta entrega"
+)
 
 // WithComments habilita los comentarios de las entregas.
 func (c *SubmissionController) WithComments(s services.SubmissionCommentService) *SubmissionController {
@@ -109,6 +112,42 @@ func (c *SubmissionController) GetMyCourse(w http.ResponseWriter, r *http.Reques
 		c.names.FillOne(r.Context(), &detail.Curso)
 	}
 	writeJSON(w, http.StatusOK, detail)
+}
+
+// ListParticipantCoursesDetail handles GET /api/participants/{id}/cursos for staff roles,
+// returning each enrolled course along with its activities, submission status, and progress.
+func (c *SubmissionController) ListParticipantCoursesDetail(w http.ResponseWriter, r *http.Request) {
+	participantID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if participantID == "" {
+		writeErrorJSON(w, http.StatusBadRequest, "participanteId es obligatorio")
+		return
+	}
+
+	courses, err := c.submissionService.ListParticipantCourses(r.Context(), participantID)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	if len(courses) == 0 {
+		writeJSON(w, http.StatusOK, []models.ParticipantCourseDetail{})
+		return
+	}
+
+	details := make([]models.ParticipantCourseDetail, 0, len(courses))
+	for _, course := range courses {
+		detail, err := c.submissionService.GetParticipantCourse(r.Context(), participantID, course.ID)
+		if err != nil || detail == nil {
+			c.names.FillOne(r.Context(), &course)
+			details = append(details, models.ParticipantCourseDetail{
+				Curso:       course,
+				Actividades: []models.ParticipantActivity{},
+			})
+			continue
+		}
+		c.names.FillOne(r.Context(), &detail.Curso)
+		details = append(details, *detail)
+	}
+	writeJSON(w, http.StatusOK, details)
 }
 
 // Submit responde POST /api/participante/actividades/{actividadId}/entrega
@@ -277,7 +316,7 @@ func (c *SubmissionController) authorizeSubmissionAccess(r *http.Request, sub *m
 		return nil
 	case "role_teacher":
 		if isExternal, _ := r.Context().Value(middlewares.IsExternalKey).(bool); isExternal {
-			return services.NewForbiddenError("no tenés acceso a esta entrega")
+			return services.NewForbiddenError(errNoSubmissionAccess)
 		}
 		activity, err := c.activityService.GetActivity(r.Context(), sub.ActividadID)
 		if err != nil {
@@ -290,11 +329,11 @@ func (c *SubmissionController) authorizeSubmissionAccess(r *http.Request, sub *m
 			return err
 		}
 		if participanteID != sub.ParticipanteID {
-			return services.NewForbiddenError("no tenés acceso a esta entrega")
+			return services.NewForbiddenError(errNoSubmissionAccess)
 		}
 		return nil
 	default:
-		return services.NewForbiddenError("no tenés acceso a esta entrega")
+		return services.NewForbiddenError(errNoSubmissionAccess)
 	}
 }
 

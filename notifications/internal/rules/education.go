@@ -9,6 +9,8 @@ import (
 	"buenvivir/notifications/internal/models"
 )
 
+const rutaCursosDetalle = "/dashboard/cursos/"
+
 // ── E1 & E2: InscripcionCreadaRule ──────────────────────────────────────────
 
 type InscripcionCreadaRule struct{}
@@ -26,7 +28,7 @@ func (r *InscripcionCreadaRule) Build(_ context.Context, env events.Envelope) ([
 	plans := make([]NotificationPlan, 0, 2)
 
 	// E1: Notificación al participante
-	actionURL := "/dashboard/cursos/" + p.CursoID
+	actionURL := rutaCursosDetalle + p.CursoID
 	title := "Inscripción confirmada"
 	msg := "Te has inscripto correctamente al curso formativo."
 	if p.Titulo != "" {
@@ -51,7 +53,7 @@ func (r *InscripcionCreadaRule) Build(_ context.Context, env events.Envelope) ([
 
 	// E2: Notificación al docente si está presente
 	if p.DocenteID != "" {
-		teacherURL := "/dashboard/cursos/" + p.CursoID
+		teacherURL := rutaCursosDetalle + p.CursoID
 		docenteTitle := "Nueva inscripción en tu curso"
 		docenteMsg := "Un participante se ha inscripto a tu curso."
 		if p.Titulo != "" {
@@ -173,7 +175,13 @@ func (r *CursoCompletadoRule) Build(_ context.Context, env events.Envelope) ([]N
 		return nil, err
 	}
 
-	actionURL := "/dashboard/cursos"
+	actionURL := "/dashboard/cv"
+	title := "¡Felicitaciones! Curso finalizado"
+	msg := "El curso ha finalizado y completaste todas sus actividades. Ya figura en tu currículum junto con las habilidades obtenidas."
+	if nombre := strings.TrimSpace(p.Titulo); nombre != "" {
+		title = fmt.Sprintf("¡Felicitaciones! Finalizaste «%s»", nombre)
+		msg = fmt.Sprintf("El curso «%s» ha finalizado y completaste todas sus actividades. Ya figura en tu currículum junto con las habilidades obtenidas.", nombre)
+	}
 	return []NotificationPlan{
 		{
 			SourceService: "education",
@@ -182,9 +190,10 @@ func (r *CursoCompletadoRule) Build(_ context.Context, env events.Envelope) ([]N
 			Priority:      models.PriorityNormal,
 			AudienceType:  AudienceParticipant,
 			ParticipantID: p.ParticipanteID,
-			Title:         "¡Felicitaciones! Curso completado",
-			Message:       "Has completado todas las actividades del curso satisfactoriamente.",
+			Title:         title,
+			Message:       msg,
 			ActionURL:     &actionURL,
+			SendEmail:     true,
 			SendPush:      true,
 			SendInApp:     true,
 			DedupeKey:     fmt.Sprintf("%s_completed_%s", env.EventID, p.ParticipanteID),
@@ -267,7 +276,7 @@ func (r *CursoCreadoRule) EventType() string {
 
 func (r *CursoCreadoRule) Build(_ context.Context, env events.Envelope) ([]NotificationPlan, error) {
 	adminRole := "role_admin"
-	actionURL := "/dashboard/cursos"
+	actionURL := "/dashboard/gestion-cursos"
 	return []NotificationPlan{
 		{
 			SourceService: "education",
@@ -277,7 +286,7 @@ func (r *CursoCreadoRule) Build(_ context.Context, env events.Envelope) ([]Notif
 			AudienceType:  AudienceRole,
 			TargetRole:    &adminRole,
 			Title:         "Nuevo curso creado",
-			Message:       "Se ha publicado un nuevo curso formativo en el catálogo.",
+			Message:       "Se ha creado un nuevo curso formativo (pendiente de publicación).",
 			ActionURL:     &actionURL,
 			SendInApp:     true,
 			DedupeKey:     fmt.Sprintf("%s_admin", env.EventID),
@@ -299,7 +308,7 @@ func (r *ActividadRecordatorioRule) Build(_ context.Context, env events.Envelope
 		return nil, err
 	}
 
-	actionURL := "/dashboard/cursos/" + p.CursoID
+	actionURL := rutaCursosDetalle + p.CursoID
 	title := "Recordatorio de actividad"
 	msg := fmt.Sprintf("Tenés una actividad programada para la fecha %s.", p.Fecha)
 	if p.Titulo != "" {
@@ -345,7 +354,7 @@ func (r *EntregaComentadaRule) Build(_ context.Context, env events.Envelope) ([]
 		return nil, nil
 	}
 
-	actionURL := "/dashboard/cursos/" + p.CursoID + "?actividad=" + p.ActividadID
+	actionURL := rutaCursosDetalle + p.CursoID + "?actividad=" + p.ActividadID
 	msg := "Comentaron tu entrega. Entrá a la actividad para leer el comentario."
 	if titulo := strings.TrimSpace(p.ActividadTitulo); titulo != "" {
 		msg = fmt.Sprintf("Comentaron tu entrega de «%s». Entrá a la actividad para leer el comentario.", titulo)

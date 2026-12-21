@@ -494,5 +494,20 @@ describe("CursoDetalleComponent", () => {
       setup("role_participant");
       expect(component.destinoVolver()).toBe("/dashboard/cursos");
     });
+
+    it("oculta finalizar curso cuando el administrador abre un borrador despublicado", () => {
+      education.getCourse.and.returnValue(
+        throwError(() => new Error("recurso no encontrado")),
+      );
+      education.listDraftCourses.and.returnValue(of([curso]));
+      setup("role_admin");
+      expect(component.cursoPublicado).toBeFalse();
+      expect(fixture.nativeElement.textContent).toContain(
+        "Pendiente de publicación",
+      );
+      expect(fixture.nativeElement.textContent).not.toContain(
+        "Finalizar curso",
+      );
+    });
   });
 });

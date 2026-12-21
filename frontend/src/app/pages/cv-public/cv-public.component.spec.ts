@@ -5,7 +5,12 @@ import { provideHttpClient } from "@angular/common/http";
 import { ActivatedRoute } from "@angular/router";
 import { of, throwError } from "rxjs";
 import { RxResumeService, Resume } from "../../services/rxresume.service";
+import { EducationService } from "../../services/education.service";
 import { CvPdfService } from "../../services/cv-pdf.service";
+import {
+  INSTITUCION_CENTRO,
+  NIVEL_HABILIDAD_CENTRO,
+} from "../../shared/utils/cv-enrichment";
 
 describe("CvPublicComponent", () => {
   let component: CvPublicComponent;
@@ -159,5 +164,60 @@ describe("CvPublicComponent", () => {
     component.resume = null;
     await component.downloadPDF();
     expect(rxResumeService.downloadPublicPDF).toHaveBeenCalledWith("user-123");
+  });
+
+  it("merges center skills and finalized courses into public CV and PDF", async () => {
+    // Arrange
+    const educationService = TestBed.inject(EducationService);
+    const cvPdfService = TestBed.inject(CvPdfService);
+    spyOn(rxResumeService, "getPublicResume").and.returnValue(of(mockResume));
+    spyOn(educationService, "getPublicCVAchievements").and.returnValue(
+      of({
+        habilidades: ["Compostaje"],
+        cursosFinalizados: [
+          {
+            cursoId: "c1",
+            titulo: "Huerta Orgánica",
+            area: "Agroecología",
+            fechaInscripcion: "2026-01-10T00:00:00Z",
+            fechaFinalizacion: "2026-04-20T00:00:00Z",
+          },
+        ],
+      }),
+    );
+    const pdfSpy = spyOn(cvPdfService, "downloadPdf").and.resolveTo();
+
+    // Act
+    component.ngOnInit();
+    await component.downloadPDF();
+
+    // Assert
+    expect(component.skillsCombinadas).toContain(
+      jasmine.objectContaining({
+        name: "Compostaje",
+        level: NIVEL_HABILIDAD_CENTRO,
+      }),
+    );
+    expect(component.educationCombinada).toContain(
+      jasmine.objectContaining({
+        institution: INSTITUCION_CENTRO,
+        degree: "Huerta Orgánica",
+        status: "Finalizado",
+      }),
+    );
+    expect(pdfSpy).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        data: jasmine.objectContaining({
+          skills: jasmine.arrayContaining([
+            jasmine.objectContaining({ name: "Compostaje" }),
+          ]),
+          education: jasmine.arrayContaining([
+            jasmine.objectContaining({ degree: "Huerta Orgánica" }),
+          ]),
+        }),
+      }),
+      "cv-user-123.pdf",
+      jasmine.any(Object),
+    );
   });
 });

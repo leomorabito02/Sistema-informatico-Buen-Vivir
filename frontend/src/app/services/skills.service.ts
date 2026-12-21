@@ -61,6 +61,20 @@ export class SkillsService {
       .pipe(catchError(this.handleError));
   }
 
+  /** Replaces a course's own skills (granted upon finalization). */
+  setCourseSkills(
+    cursoId: string,
+    habilidades: SkillInput[],
+  ): Observable<Skill[]> {
+    return this.http
+      .put<Skill[]>(
+        `${this.base}/api/cursos/${encodeURIComponent(cursoId)}/habilidades`,
+        { habilidades },
+        { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
   /**
    * Pide sugerencias a la IA. Se llama solo cuando alguien toca el botón
    * "Sugerir habilidades con IA", nunca mientras escribe: cada pedido

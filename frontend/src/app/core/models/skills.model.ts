@@ -34,6 +34,7 @@ export interface SkillInput {
 /** Respuesta de GET /api/cursos/{id}/habilidades. */
 export interface CourseSkills {
   habilidades: Skill[];
+  habilidadesCurso?: Skill[];
   porActividad: Record<string, Skill[]>;
 }
 
@@ -65,7 +66,7 @@ export interface SkillSuggestionResponse {
 
 /** Habilidad ganada por un participante. */
 export interface ParticipantSkill extends Skill {
-  origen: "actividad" | "manual";
+  origen: "actividad" | "curso" | "manual";
   fecha: string;
 }
 
@@ -75,10 +76,14 @@ export interface ParticipantSkill extends Skill {
  * para no mostrar dos veces la misma habilidad escrita distinto.
  */
 export function skillKey(nombre: string): string {
-  return nombre
+  const normalized = nombre
     .toLowerCase()
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/[^a-z0-9]+/g, "-");
+  let start = 0;
+  let end = normalized.length;
+  while (start < end && normalized[start] === "-") start++;
+  while (end > start && normalized[end - 1] === "-") end--;
+  return normalized.slice(start, end);
 }

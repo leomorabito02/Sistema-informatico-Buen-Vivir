@@ -16,6 +16,8 @@ type lineaFalsa struct {
 }
 
 func (l lineaFalsa) Add(context.Context, string, repositories.EntradaLineaTiempo) error { return nil }
+func (l lineaFalsa) Delete(context.Context, string) error                                 { return nil }
+func (l lineaFalsa) DeleteCursoCompletado(context.Context, string) error                  { return nil }
 func (l lineaFalsa) ListByParticipante(_ context.Context, id string) ([]repositories.EntradaLineaTiempo, error) {
 	return l.entradas[id], l.err
 }
@@ -118,5 +120,34 @@ func TestActividadDeParticipante_ErrorDelRepositorio(t *testing.T) {
 	svc := NewActividadService(lineaFalsa{err: errors.New("firestore caído")}, fichasFalsas{})
 	if _, err := svc.DeParticipante(context.Background(), "p1"); err == nil {
 		t.Fatal("esperaba el error del repositorio")
+	}
+}
+
+func TestActividadConfidencial_OcultaAlParticipanteVisibleEnFicha(t *testing.T) {
+	// Arrange
+	entradas := map[string][]repositories.EntradaLineaTiempo{
+		"p1": {
+			{ID: "act1", Tipo: repositories.LineaTiempoActividadCompletada, Fecha: "2026-12-01", Descripcion: "Completó la actividad «Riego»", CursoID: "c1", CursoTitulo: "Huerta"},
+			{ID: "obs1", Tipo: repositories.LineaTiempoObservacionAsistencia, Fecha: "2026-12-02", Descripcion: "Nota privada", Confidencial: true, ResponsableID: "vol-1"},
+		},
+	}
+	svc := NewActividadService(lineaFalsa{entradas: entradas}, fichasFalsas{porID: map[string]models.FichaDocument{"f1": {ParticipanteID: "p1"}}})
+
+	// Act
+	vistaPart, err := svc.DeParticipante(context.Background(), "p1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	vistaProf, err := svc.DeFicha(context.Background(), "f1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Assert
+	if len(vistaPart) != 1 || vistaPart[0].ID != "act1" {
+		t.Fatalf("participante NO debe ver observaciones confidenciales: %+v", vistaPart)
+	}
+	if len(vistaProf) != 2 || !vistaProf[1].Confidencial || vistaProf[1].ResponsableID != "vol-1" {
+		t.Fatalf("ficha profesional debe ver observación confidencial con responsable: %+v", vistaProf)
 	}
 }

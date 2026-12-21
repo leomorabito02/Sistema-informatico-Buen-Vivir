@@ -68,7 +68,7 @@ export interface LegalDocument {
 }
 
 const INSTITUTION_SUBTITLE =
-  'Centro de Ecología Integral "La Otra Orilla" — Alta Gracia, Provincia de Córdoba';
+  "Centro de Ecología Integral Buen Vivir — Alta Gracia, Provincia de Córdoba";
 const LAST_UPDATED = "03 de Septiembre de 2026";
 const INSTITUTION_EMAIL = "ceibuenvivir7@gmail.com";
 
@@ -95,7 +95,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
               },
               { strong: "Centro de Ecología Integral Buen Vivir" },
               {
-                text: ' (Centro Barrial "La Otra Orilla", Alta Gracia, Córdoba).',
+                text: " (Alta Gracia, Córdoba).",
               },
             ],
           },
@@ -313,8 +313,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
                 text: ", es operada por el ",
               },
               {
-                strong:
-                  'Centro Barrial "La Otra Orilla" / Centro de Ecología Integral Buen Vivir',
+                strong: "Centro de Ecología Integral Buen Vivir",
               },
               {
                 text: ", domiciliado en la localidad de Alta Gracia, Provincia de Córdoba, República Argentina, responsable del tratamiento de los datos personales recolectados.",
@@ -638,7 +637,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
             type: "contact-card",
             title: "Centro de Ecología Integral Buen Vivir",
             lines: [
-              'Centro Barrial "La Otra Orilla" — Alta Gracia, Córdoba',
+              "Alta Gracia, Córdoba",
               "Teléfonos: +54 9 3547 61 2118 | +54 9 3547 45 6184",
             ],
             email: INSTITUTION_EMAIL,

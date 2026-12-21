@@ -16,6 +16,7 @@ declare global {
 
 export const environment = {
   production: false,
+  mockAuth: false,
   apiUrl: "",
   educationApiUrl: "",
   workerImpactUrl:

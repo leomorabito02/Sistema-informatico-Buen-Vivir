@@ -6,6 +6,7 @@ package producers
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -84,6 +85,11 @@ func (p *Educacion) CursoEliminado(ctx context.Context, cursoID string) error {
 	return p.emit(ctx, nil, p.event(events.CursoEliminado, events.CursoEliminadoPayload{CursoID: cursoID}, ""))
 }
 
+// CursoReabierto notifies consumers when a finalized course returns to in-progress.
+func (p *Educacion) CursoReabierto(ctx context.Context, cursoID string) error {
+	return p.emit(ctx, nil, p.event(events.CursoReabierto, events.CursoReabiertoPayload{CursoID: cursoID}, ""))
+}
+
 // ContenidoDocenteSubido: un docente cargó un curso, que queda en
 // borrador hasta que la administración lo publique (HU-23).
 func (p *Educacion) ContenidoDocenteSubido(ctx context.Context, c *models.Course) error {
@@ -159,24 +165,34 @@ func (p *Educacion) EntregaComentada(ctx context.Context, tx *firestore.Transact
 	return p.emit(ctx, tx, p.event(events.EntregaComentada, payload, payload.ParticipanteID))
 }
 
-// AsistenciaRegistrada sale de cada entrega de actividad.
-func (p *Educacion) AsistenciaRegistrada(ctx context.Context, tx *firestore.Transaction, asistenciaID, cursoID string, a models.Attendance) error {
-	return p.emit(ctx, tx, p.event(events.AsistenciaRegistrada, events.AsistenciaRegistradaPayload{
+// AsistenciaRegistrada sale de cada entrega de actividad. titulos opcionales:
+// [0] = actividad_titulo, [1] = curso_titulo.
+func (p *Educacion) AsistenciaRegistrada(ctx context.Context, tx *firestore.Transaction, asistenciaID, cursoID string, a models.Attendance, titulos ...string) error {
+	payload := events.AsistenciaRegistradaPayload{
 		AsistenciaID:   asistenciaID,
 		ActividadID:    a.ActividadID,
 		CursoID:        cursoID,
 		ParticipanteID: a.ParticipanteID,
 		Fecha:          a.Fecha,
 		Presente:       a.Presente,
-	}, a.ParticipanteID))
+	}
+	if len(titulos) > 0 {
+		payload.ActividadTitulo = titulos[0]
+	}
+	if len(titulos) > 1 {
+		payload.CursoTitulo = titulos[1]
+	}
+	return p.emit(ctx, tx, p.event(events.AsistenciaRegistrada, payload, a.ParticipanteID))
 }
 
-// CursoCompletado: el participante entregó todas las actividades del
-// curso. No dispara IA (las habilidades se ganan por actividad, al
-// entregar; ver docs/ia-habilidades.md).
-func (p *Educacion) CursoCompletado(ctx context.Context, tx *firestore.Transaction, cursoID, participanteID string, at time.Time) error {
+// CursoCompletado records that a participant completed a finalized course.
+func (p *Educacion) CursoCompletado(ctx context.Context, tx *firestore.Transaction, cursoID, participanteID string, at time.Time, titulo ...string) error {
+	title := ""
+	if len(titulo) > 0 {
+		title = titulo[0]
+	}
 	return p.emit(ctx, tx, p.event(events.CursoCompletadoParticipante, events.CursoCompletadoPayload{
-		CursoID: cursoID, ParticipanteID: participanteID, CompletadoEn: at,
+		CursoID: cursoID, ParticipanteID: participanteID, Titulo: title, CompletadoEn: at,
 	}, participanteID))
 }
 
@@ -203,10 +219,11 @@ func (p *Educacion) AsistenciaGeneral(ctx context.Context, tx *firestore.Transac
 		eventType = events.AsistenciaGeneralRegistrada
 	}
 	return p.emit(ctx, tx, p.event(eventType, events.AsistenciaGeneralPayload{
-		AsistenciaID:   asistenciaID,
-		ParticipanteID: a.ParticipanteID,
-		Fecha:          a.Fecha,
-		Presente:       a.Presente,
+		AsistenciaID:     asistenciaID,
+		ParticipanteID:   a.ParticipanteID,
+		Fecha:            a.Fecha,
+		Presente:         a.Presente,
+		TieneObservacion: strings.TrimSpace(a.Observacion) != "",
 	}, a.ParticipanteID))
 }
 

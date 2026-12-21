@@ -27,7 +27,7 @@ describe("App Routes", () => {
       dashboardRoute?.loadComponent || dashboardRoute?.component,
     ).toBeDefined();
     expect(dashboardRoute?.canActivate).toEqual([authGuard]);
-    expect(dashboardRoute?.children).toHaveSize(26);
+    expect(dashboardRoute?.children).toHaveSize(27);
   });
 
   it("should lazy load pending-approval component", async () => {
@@ -144,6 +144,7 @@ describe("App Routes", () => {
     "inscripciones",
     "asistencia-cursos",
     "asistencia-general",
+    "asistencia-personal",
     "notificaciones",
     "ayuda",
     "indicadores",

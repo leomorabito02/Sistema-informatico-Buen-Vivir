@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"buenvivir/labor-integration/internal/dto"
 	"buenvivir/labor-integration/internal/models"
@@ -14,7 +15,11 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-const headerUserRole = "X-User-Role"
+const (
+	headerUserRole    = "X-User-Role"
+	headerContentType = "Content-Type"
+	contentTypeJSON   = "application/json"
+)
 
 type JobApplicationController struct {
 	service *services.JobApplicationService
@@ -74,7 +79,7 @@ func (c *JobApplicationController) ListByOffer(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set(headerContentType, contentTypeJSON)
 	_ = json.NewEncoder(w).Encode(applications)
 }
 
@@ -91,7 +96,38 @@ func (c *JobApplicationController) ListMine(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set(headerContentType, contentTypeJSON)
+	_ = json.NewEncoder(w).Encode(applications)
+}
+
+// ListByParticipant handles GET /api/v1/labor-integration/participants/{id}/applications
+// for staff roles (role_admin, role_dev, role_volunteer).
+func (c *JobApplicationController) ListByParticipant(w http.ResponseWriter, r *http.Request) {
+	if strings.TrimSpace(r.Header.Get(headerUserID)) == "" {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	role := r.Header.Get(headerUserRole)
+	if role != "role_admin" && role != "role_dev" && role != "role_volunteer" {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	targetID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if targetID == "" {
+		http.Error(w, "participant id is required", http.StatusBadRequest)
+		return
+	}
+
+	applications, err := c.service.ListByParticipant(r.Context(), targetID)
+	if err != nil {
+		writeApplicationError(w, r, "list applications by participant", err)
+		return
+	}
+	if applications == nil {
+		applications = []*models.JobApplication{}
+	}
+
+	w.Header().Set(headerContentType, contentTypeJSON)
 	_ = json.NewEncoder(w).Encode(applications)
 }
 

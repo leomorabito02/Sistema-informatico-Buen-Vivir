@@ -40,6 +40,21 @@ type userService struct {
 	notificationSync    NotificationSyncService
 	verificationService VerificationService
 	producer            producers.UsuariosProducer
+	resolveParticipant  func(ctx context.Context, userID string) string
+	purgeDocuments      func(ctx context.Context, participantID string)
+}
+
+// SetUserDocumentPurger attaches callbacks to resolve a participant ID before deletion
+// and purge their documents from DB and GCS once the user deletion succeeds.
+func SetUserDocumentPurger(
+	svc UserService,
+	resolve func(ctx context.Context, userID string) string,
+	purge func(ctx context.Context, participantID string),
+) {
+	if s, ok := svc.(*userService); ok {
+		s.resolveParticipant = resolve
+		s.purgeDocuments = purge
+	}
 }
 
 func NewUserService(userRepo repositories.UserRepository, opts ...any) UserService {
@@ -264,8 +279,17 @@ func (s *userService) DeleteUser(ctx context.Context, id string) error {
 		}
 	}
 
+	var participantID string
+	if user.RoleID == "role_participant" && s.resolveParticipant != nil {
+		participantID = s.resolveParticipant(ctx, user.UserID)
+	}
+
 	if err := s.userRepo.Delete(ctx, id); err != nil {
 		return err
+	}
+
+	if participantID != "" && s.purgeDocuments != nil {
+		s.purgeDocuments(ctx, participantID)
 	}
 
 	if s.producer != nil && user.RoleID == "role_participant" {

@@ -65,6 +65,45 @@ func (s *participantService) deleteStorageFileIfExists(ctx context.Context, docU
 	}
 }
 
+// purgeParticipantDocuments deletes all DB records and GCS objects for a participant.
+func (s *participantService) purgeParticipantDocuments(ctx context.Context, participantID string) {
+	if s.docRepo == nil || participantID == "" {
+		return
+	}
+	docs, err := s.docRepo.GetByParticipantID(ctx, participantID)
+	if err != nil {
+		fmt.Printf("Warning: failed to list documents for participant %s cleanup: %v\n", participantID, err)
+		return
+	}
+	for _, doc := range docs {
+		if delErr := s.docRepo.Delete(ctx, doc.ID); delErr != nil {
+			fmt.Printf("Warning: failed to delete document %s from database: %v\n", doc.ID, delErr)
+			continue
+		}
+		s.deleteStorageFileIfExists(ctx, doc.DocURL)
+	}
+}
+
+// ResolveParticipantIDByUser returns the participant_id for a user before soft-deletion.
+func ResolveParticipantIDByUser(svc ParticipantService, ctx context.Context, userID string) string {
+	s, ok := svc.(*participantService)
+	if !ok || s.participantRepo == nil || userID == "" {
+		return ""
+	}
+	p, err := s.participantRepo.FindByID(ctx, userID)
+	if err != nil || p == nil {
+		return ""
+	}
+	return p.ParticipantID
+}
+
+// PurgeParticipantDocuments removes all documents and GCS objects for a deleted participant.
+func PurgeParticipantDocuments(svc ParticipantService, ctx context.Context, participantID string) {
+	if s, ok := svc.(*participantService); ok {
+		s.purgeParticipantDocuments(ctx, participantID)
+	}
+}
+
 func (s *participantService) UploadDocument(ctx context.Context, participantID string, docName string, file io.Reader, contentType string, originalName string) (*models.ParticipantDocument, error) {
 	participant, err := s.participantRepo.FindByID(ctx, participantID)
 	if err != nil {

@@ -42,8 +42,44 @@
           [value]="curso.mode"
           [severity]="modeSeverity(curso.mode)"
         ></p-tag>
+        <p-tag
+          *ngIf="!cursoPublicado"
+          value="Pendiente de publicación"
+          severity="warn"
+          icon="pi pi-eye-slash"
+        ></p-tag>
+        <p-tag
+          *ngIf="cursoPublicado"
+          [value]="cursoFinalizado ? 'Finalizado' : 'En curso'"
+          [severity]="cursoFinalizado ? 'info' : 'success'"
+          [icon]="cursoFinalizado ? 'pi pi-check-circle' : 'pi pi-play-circle'"
+        ></p-tag>
       </div>
-      <h1 class="course-title">{{ curso.title }}</h1>
+      <div class="course-title-row">
+        <h1 class="course-title">{{ curso.title }}</h1>
+        <p-button
+          *ngIf="puedeAdministrarCurso && cursoPublicado"
+          [label]="cursoFinalizado ? 'Reabrir curso' : 'Finalizar curso'"
+          [icon]="cursoFinalizado ? 'pi pi-replay' : 'pi pi-check-circle'"
+          [severity]="cursoFinalizado ? 'secondary' : 'warn'"
+          [outlined]="cursoFinalizado"
+          size="small"
+          [loading]="cambiandoEstadoCurso"
+          (onClick)="confirmarCambioEstadoCurso()"
+        ></p-button>
+      </div>
+
+      <output
+        *ngIf="esParticipante && cursoFinalizado"
+        class="course-finalized-banner"
+      >
+        <i class="pi pi-check-circle" aria-hidden="true"></i>
+        <span>
+          Este curso ha finalizado. Si completaste todas las actividades, ya
+          figura en tu CV junto con las habilidades obtenidas. Los materiales y
+          tus entregas siguen disponibles para consulta.
+        </span>
+      </output>
 
       <dl class="course-meta">
         <div>
@@ -64,17 +100,47 @@
         <app-rich-text [doc]="curso.description"></app-rich-text>
       </div>
 
-      <div *ngIf="habilidadesCurso.length > 0" class="course-skills">
-        <h2 class="course-skills-title">
-          Habilidades que desarrolla este curso
-        </h2>
-        <ul class="skill-chips">
+      <div
+        *ngIf="habilidadesCurso.length > 0 || puedeGestionar"
+        class="course-skills"
+      >
+        <div class="course-skills-head">
+          <h2 class="course-skills-title">
+            Habilidades que desarrolla este curso
+          </h2>
+          <p-button
+            *ngIf="puedeGestionar"
+            label="Editar habilidades del curso"
+            icon="pi pi-sparkles"
+            size="small"
+            [outlined]="true"
+            (onClick)="abrirHabilidadesCurso()"
+          ></p-button>
+        </div>
+        <ul *ngIf="habilidadesCurso.length > 0" class="skill-chips">
           <li *ngFor="let h of habilidadesCurso" class="skill-chip">
             {{ h.nombre }}
           </li>
         </ul>
+        <p
+          *ngIf="habilidadesCurso.length === 0 && puedeGestionar"
+          class="muted"
+        >
+          Sin habilidades propias asignadas. Las que agregues acá se otorgarán
+          al finalizar el curso a quienes entregaron todas las actividades.
+        </p>
       </div>
     </section>
+
+    <!-- Materiales del curso (acceso directo para participantes, gestión para docente/admin) -->
+    <div id="materiales">
+      <app-course-materials
+        [course]="curso"
+        [canManage]="puedeAdministrarCurso"
+        [isTeacherMode]="modo === 'docente'"
+        (materialsChanged)="onMaterialsChanged($event)"
+      ></app-course-materials>
+    </div>
 
     <!-- Progreso del participante (HU-20) -->
     <section *ngIf="esParticipante && progreso" class="progress-card">
@@ -177,7 +243,7 @@
 
             <ng-container *ngIf="esParticipante">
               <p-button
-                *ngIf="!a.entrega"
+                *ngIf="!a.entrega && !cursoFinalizado"
                 label="Realizar"
                 icon="pi pi-pencil"
                 size="small"
@@ -204,6 +270,41 @@
     ></app-comentarios>
   </ng-container>
 </div>
+
+<!-- Edición de habilidades propias del curso -->
+<p-dialog
+  [(visible)]="courseSkillsVisible"
+  [modal]="true"
+  [style]="{ width: '640px' }"
+  [breakpoints]="{ '700px': '94vw' }"
+  header="Habilidades propias del curso"
+>
+  <p class="muted" style="margin-top: 0">
+    Estas habilidades se suman a las de cada actividad y se otorgan
+    automáticamente a quienes finalicen el curso con todas las actividades
+    entregadas.
+  </p>
+  <app-activity-skills
+    [cursoId]="cursoId"
+    [titulo]="curso?.title ?? ''"
+    [maxSkills]="12"
+    [(skills)]="courseSkillsForm"
+  ></app-activity-skills>
+
+  <ng-template pTemplate="footer">
+    <p-button
+      label="Cancelar"
+      [text]="true"
+      (onClick)="courseSkillsVisible = false"
+    ></p-button>
+    <p-button
+      label="Guardar habilidades"
+      icon="pi pi-check"
+      [loading]="guardandoCourseSkills"
+      (onClick)="guardarHabilidadesCurso()"
+    ></p-button>
+  </ng-template>
+</p-dialog>
 
 <!-- Alta / edición de actividad -->
 <p-dialog
@@ -303,11 +404,11 @@
     >
       <ng-template pTemplate="header">
         <tr>
-          <th style="width: 3rem"></th>
-          <th>Participante</th>
-          <th>Estado</th>
-          <th>Fecha de entrega</th>
-          <th>Adjuntos</th>
+          <th scope="col" style="width: 3rem"></th>
+          <th scope="col">Participante</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Fecha de entrega</th>
+          <th scope="col">Adjuntos</th>
         </tr>
       </ng-template>
       <ng-template pTemplate="body" let-r let-expanded="expanded">
@@ -470,6 +571,8 @@
       <div class="adjuntos">
         <input
           #fileInput
+          id="entrega-archivos"
+          aria-label="Adjuntar archivos a la entrega"
           type="file"
           multiple
           hidden

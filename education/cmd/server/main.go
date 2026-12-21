@@ -104,19 +104,10 @@ func main() {
 	commentRepo := repositories.NewCommentRepository(firestoreClient, cipher)
 	teacherContentRepo := repositories.NewTeacherContentRepository(firestoreClient, eventProducer)
 	repositories.SetTeacherContentCipher(teacherContentRepo, cipher)
-	authTarget := cfg.AuthServiceGRPCTarget
-	if authTarget == "" {
-		authTarget = cfg.AuthServiceURL
-	}
-	var authIDToken func(context.Context) (string, error)
-	if authTarget == "" {
-		slog.Warn("AUTH_SERVICE_GRPC_TARGET / AUTH_SERVICE_URL no está configurado: endpoints de participantes/asistencia responderán 502")
-	} else if cfg.UpstreamIDToken && strings.HasPrefix(authTarget, "https://") {
-		authIDToken = idTokenPara(ctx, authTarget)
-	}
-	authServiceClient := repositories.NewAuthServiceClient(authTarget, authIDToken)
+	authServiceClient := initAuthServiceClient(ctx, cfg)
 	defer func() { _ = authServiceClient.Close() }()
 	cursoBajaRepo := repositories.NewCursoBajaRepository(firestoreClient)
+	cursoFinalizadoRepo := repositories.NewCursoFinalizadoRepository(firestoreClient)
 	auditRepo := repositories.NewAuditRepository(firestoreClient, cipher)
 
 	jwtService := services.NewJWTService()
@@ -132,8 +123,18 @@ func main() {
 	progressService := services.NewProgressService(activityRepo, enrollmentRepo, attendanceRepo)
 	generalAttendanceService := services.NewGeneralAttendanceService(generalAttendanceRepo, authServiceClient)
 	skillService := services.NewSkillService(skillRepo, submissionRepo)
+	services.SetSkillEnrollmentRepo(skillService, enrollmentRepo)
+	services.SetCourseLifecycleDeps(courseService, services.CourseLifecycleDeps{
+		Finalizados: cursoFinalizadoRepo,
+		Activities:  activityRepo,
+		Submissions: submissionRepo,
+		Skills:      skillService,
+	})
+	services.SetEnrollmentFinalizadosRepo(enrollmentService, cursoFinalizadoRepo)
 	skillSuggestionService := services.NewSkillSuggestionService(skillRepo, skillProviders(cfg, googleCredentials), cfg.SkillsAI.Timeout, cfg.SkillsAI.MaxRetries)
 	submissionService := services.NewSubmissionService(submissionRepo, activityRepo, enrollmentRepo, courseRepo, fileStorage, authServiceClient)
+	services.SetSubmissionFinalizadosRepo(submissionService, cursoFinalizadoRepo)
+	cvAchievementsService := services.NewCVAchievementsService(authServiceClient, skillService, enrollmentRepo, courseRepo, cursoFinalizadoRepo)
 
 	teacherNames := services.NewTeacherNames(authServiceClient.GetUserNames)
 	courseController := controllers.NewCourseController(courseService).WithTeacherNames(teacherNames).
@@ -159,11 +160,16 @@ func main() {
 		WithComments(services.NewSubmissionCommentService(submissionCommentRepo, activityRepo))
 	commentController := controllers.NewCommentController(services.NewCommentService(commentRepo))
 	teacherContentController := controllers.NewTeacherContentController(services.NewTeacherContentService(teacherContentRepo, fileStorage))
-	participanteController := controllers.NewParticipanteController(services.NewParticipanteService(authServiceClient, enrollmentRepo, activityRepo, attendanceRepo, courseRepo))
+	participanteService := services.NewParticipanteService(authServiceClient, enrollmentRepo, activityRepo, attendanceRepo, courseRepo)
+	services.SetPersonalAttendanceRepos(participanteService, generalAttendanceRepo, submissionRepo)
+	services.SetParticipanteFinalizadosRepo(participanteService, cursoFinalizadoRepo)
+	participanteController := controllers.NewParticipanteController(participanteService)
 	auditoriaController := controllers.NewAuditoriaController(services.NewAuditoriaService(auditRepo, authServiceClient))
 	skillController := controllers.NewSkillController(courseService, activityService, skillService, skillSuggestionService, submissionService)
+	cvAchievementsController := controllers.NewCVAchievementsController(cvAchievementsService, submissionService)
 	grpcEducationController := controllers.NewGrpcEducationController(skillService).
-		WithDashboardServices(courseService, trainingAreaService, activityService)
+		WithDashboardServices(courseService, trainingAreaService, activityService).
+		WithGeneralAttendanceRepository(generalAttendanceRepo)
 
 	r := chi.NewRouter()
 	r.Use(observability.HTTPMiddleware(metrics, routePatternFromRequest))
@@ -189,6 +195,7 @@ func main() {
 			Participante:      participanteController,
 			Auditoria:         auditoriaController,
 			Progress:          controllers.NewProgressController(courseService, progressService),
+			CVAchievements:    cvAchievementsController,
 		},
 	)
 	if observability.MetricsEnabled() {
@@ -197,7 +204,16 @@ func main() {
 
 	handler := mountEducationGRPC(
 		cfg.GRPCPort,
-		routes.WithAsync(r, asyncEndpoints(cfg, firestoreClient, enrollmentRepo, activityRepo, contentfulClient, eventProducer, relay, kvSyncService)),
+		routes.WithAsync(r, asyncEndpoints(asyncDeps{
+			cfg:         cfg,
+			client:      firestoreClient,
+			enrollments: enrollmentRepo,
+			activities:  activityRepo,
+			contentful:  contentfulClient,
+			producer:    eventProducer,
+			relay:       relay,
+			kvSync:      kvSyncService,
+		})),
 		grpcEducationController,
 	)
 
@@ -216,6 +232,23 @@ func main() {
 	}); err != nil {
 		log.Fatalf("error al iniciar el servidor: %v", err)
 	}
+}
+
+func initAuthServiceClient(ctx context.Context, cfg *config.Config) *repositories.AuthServiceClient {
+	authTarget := cfg.AuthServiceGRPCTarget
+	if authTarget == "" {
+		authTarget = cfg.AuthServiceURL
+	}
+	var authIDToken func(context.Context) (string, error)
+	if authTarget == "" {
+		slog.Warn("AUTH_SERVICE_GRPC_TARGET / AUTH_SERVICE_URL no está configurado: endpoints de participantes/asistencia responderán 502")
+	} else if cfg.UpstreamIDToken && strings.HasPrefix(authTarget, "https://") {
+		authIDToken = idTokenPara(ctx, authTarget)
+	}
+	if cfg.AuthServiceGRPCTarget != "" {
+		return repositories.NewAuthServiceClientGRPC(cfg.AuthServiceGRPCTarget, authIDToken)
+	}
+	return repositories.NewAuthServiceClient(authTarget, authIDToken)
 }
 
 func routePatternFromRequest(req *http.Request) string {
@@ -309,13 +342,26 @@ func startRelay(ctx context.Context, cfg *config.Config, client *firestore.Clien
 	return relay
 }
 
+type asyncDeps struct {
+	cfg         *config.Config
+	client      *firestore.Client
+	enrollments repositories.EnrollmentRepository
+	activities  repositories.ActivityRepository
+	contentful  *repositories.ContentfulClient
+	producer    *producers.Educacion
+	relay       *outbox.Relay
+	kvSync      services.KVSyncService
+}
+
 // asyncEndpoints arma los endpoints de eventos según la configuración:
 // los push de Pub/Sub solo si se puede verificar quién los manda, y el
 // webhook de Contentful solo si tiene secreto y hay dónde publicar.
-func asyncEndpoints(cfg *config.Config, client *firestore.Client, enrollments repositories.EnrollmentRepository, activities repositories.ActivityRepository, contentful *repositories.ContentfulClient, producer *producers.Educacion, relay *outbox.Relay, kvSync ...services.KVSyncService) routes.AsyncEndpoints {
+func asyncEndpoints(deps asyncDeps) routes.AsyncEndpoints {
+	cfg, client, enrollments, activities := deps.cfg, deps.client, deps.enrollments, deps.activities
+	contentful, producer, relay := deps.contentful, deps.producer, deps.relay
 	var statsSync consumers.CourseStatsSyncer
-	if len(kvSync) > 0 {
-		statsSync = kvSync[0]
+	if deps.kvSync != nil {
+		statsSync = deps.kvSync
 	}
 	var a routes.AsyncEndpoints
 	if cfg.Events.ContentfulWebhookSecret != "" && producer.Enabled() {

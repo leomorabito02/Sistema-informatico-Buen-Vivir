@@ -18,12 +18,14 @@ var rutasDelFront = []string{
 	"/dashboard/mi-proceso",
 	"/dashboard/cursos/",
 	"/dashboard/cursos",
+	"/dashboard/gestion-cursos",
 	"/dashboard/contenido-docente",
 	"/dashboard/mis-contenidos",
 	"/dashboard/mi-perfil",
 	"/dashboard/usuarios",
 	"/dashboard/ofertas",
 	"/dashboard/campanas",
+	"/dashboard/cv",
 	"/campanas-publico",
 }
 

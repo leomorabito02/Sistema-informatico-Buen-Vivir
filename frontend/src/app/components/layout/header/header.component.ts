@@ -62,12 +62,14 @@ import { MeResponse } from "../../../core/models/auth.model";
 const CURSOS_GESTION: MenuItem = {
   label: "Cursos",
   items: [
-    { label: "Catálogo de cursos", routerLink: "/dashboard/cursos" },
     { label: "Gestión de cursos", routerLink: "/dashboard/gestion-cursos" },
     { label: "Inscripciones", routerLink: "/dashboard/inscripciones" },
     // HU-23 y HU-25: moderar el material de docentes externos y ver
     // quién descargó de la biblioteca.
-    { label: "Contenido docente", routerLink: "/dashboard/contenido-docente" },
+    {
+      label: "Contenido biblioteca comunitaria",
+      routerLink: "/dashboard/contenido-docente",
+    },
   ],
 };
 
@@ -79,8 +81,12 @@ const ASISTENCIA: MenuItem = {
       routerLink: "/dashboard/asistencia-cursos",
     },
     {
-      label: "Asistencia general",
+      label: "Cargar asistencia",
       routerLink: "/dashboard/asistencia-general",
+    },
+    {
+      label: "Asistencia personal",
+      routerLink: "/dashboard/asistencia-personal",
     },
   ],
 };

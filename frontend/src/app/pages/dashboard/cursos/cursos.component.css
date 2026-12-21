@@ -39,8 +39,25 @@
   color: #4b5563;
 }
 
+.status-tabs-bar {
+  margin-bottom: 1.25rem;
+}
+
 .status-badge-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
   margin-top: 0.5rem;
+}
+
+:host ::ng-deep .course-card--finished {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+:host ::ng-deep .course-card--finished .course-cover {
+  filter: grayscale(25%);
+  opacity: 0.9;
 }
 
 .course-cover {

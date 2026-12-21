@@ -53,7 +53,7 @@ func (c *HitoController) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	hito, err := c.service.Update(r.Context(), chi.URLParam(r, "id"), chi.URLParam(r, "hitoId"), input)
+	hito, err := c.service.Update(r.Context(), middlewares.UserIDFromContext(r.Context()), chi.URLParam(r, "id"), chi.URLParam(r, "hitoId"), input)
 	if err != nil {
 		writeError(w, r, err)
 		return

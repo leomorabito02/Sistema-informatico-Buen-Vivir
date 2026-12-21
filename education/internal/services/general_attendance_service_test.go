@@ -33,6 +33,22 @@ func (m *MockGeneralAttendanceRepository) ListByRange(ctx context.Context, desde
 	return args.Get(0).([]models.GeneralAttendance), args.Error(1)
 }
 
+func (m *MockGeneralAttendanceRepository) ListByParticipant(ctx context.Context, participanteID string) ([]models.GeneralAttendance, error) {
+	args := m.Called(ctx, participanteID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]models.GeneralAttendance), args.Error(1)
+}
+
+func (m *MockGeneralAttendanceRepository) GetByID(ctx context.Context, id string) (*models.GeneralAttendance, error) {
+	args := m.Called(ctx, id)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*models.GeneralAttendance), args.Error(1)
+}
+
 func (m *MockGeneralAttendanceRepository) RegisterBatch(ctx context.Context, fecha string, inputs []models.GeneralAttendanceInput) error {
 	return m.Called(ctx, fecha, inputs).Error(0)
 }
