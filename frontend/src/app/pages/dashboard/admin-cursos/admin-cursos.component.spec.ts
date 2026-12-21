@@ -96,6 +96,27 @@ describe("AdminCursosComponent", () => {
     expect(component.loading).toBeFalse();
   });
 
+  it("should deduplicate courses present in drafts during CDN lag", () => {
+    // Arrange
+    educationServiceSpy.listCourses.and.returnValue(
+      of([
+        { id: "c1", title: "Publicado" },
+        { id: "c2", title: "Recien despublicado" },
+      ] as any),
+    );
+    educationServiceSpy.listDraftCourses.and.returnValue(
+      of([{ id: "c2", title: "Recien despublicado" }] as any),
+    );
+
+    // Act
+    component.reloadAll();
+
+    // Assert
+    expect(component.courses).toHaveSize(2);
+    expect(component.courses.find((c) => c.id === "c1")?.publicado).toBeTrue();
+    expect(component.courses.find((c) => c.id === "c2")?.publicado).toBeFalse();
+  });
+
   it("should handle error loading data", () => {
     educationServiceSpy.listCourses.and.returnValue(
       throwError(() => new Error("Load error")),

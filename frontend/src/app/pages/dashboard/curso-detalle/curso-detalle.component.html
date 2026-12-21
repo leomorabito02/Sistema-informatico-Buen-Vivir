@@ -43,6 +43,13 @@
           [severity]="modeSeverity(curso.mode)"
         ></p-tag>
         <p-tag
+          *ngIf="!cursoPublicado"
+          value="Pendiente de publicación"
+          severity="warn"
+          icon="pi pi-eye-slash"
+        ></p-tag>
+        <p-tag
+          *ngIf="cursoPublicado"
           [value]="cursoFinalizado ? 'Finalizado' : 'En curso'"
           [severity]="cursoFinalizado ? 'info' : 'success'"
           [icon]="cursoFinalizado ? 'pi pi-check-circle' : 'pi pi-play-circle'"
@@ -51,7 +58,7 @@
       <div class="course-title-row">
         <h1 class="course-title">{{ curso.title }}</h1>
         <p-button
-          *ngIf="puedeAdministrarCurso"
+          *ngIf="puedeAdministrarCurso && cursoPublicado"
           [label]="cursoFinalizado ? 'Reabrir curso' : 'Finalizar curso'"
           [icon]="cursoFinalizado ? 'pi pi-replay' : 'pi pi-check-circle'"
           [severity]="cursoFinalizado ? 'secondary' : 'warn'"

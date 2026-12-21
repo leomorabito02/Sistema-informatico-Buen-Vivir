@@ -210,6 +210,12 @@ func (s *courseService) UpdateCourse(ctx context.Context, id string, input model
 	return course, err
 }
 
+// courseManagementGetter is optionally implemented by CourseRepository
+// implementations that can resolve unpublished entries directly from CMA.
+type courseManagementGetter interface {
+	GetFromManagement(ctx context.Context, id string) (*models.Course, error)
+}
+
 func (s *courseService) DeleteCourse(ctx context.Context, id string) error {
 	if strings.TrimSpace(id) == "" {
 		return NewValidationError(errCourseIDRequired)
@@ -228,11 +234,14 @@ func (s *courseService) DeleteCourse(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	// El título queda en la baja para leerla sin Contentful. Un borrador
-	// no está en la CDA: queda vacío.
+	// Persist the course title in the soft-delete record; fall back to CMA for unpublished drafts.
 	titulo := ""
-	if c, err := s.repo.Get(ctx, id); err == nil {
+	if c, err := s.repo.Get(ctx, id); err == nil && c != nil {
 		titulo = c.Title
+	} else if mg, ok := s.repo.(courseManagementGetter); ok {
+		if draft, draftErr := mg.GetFromManagement(ctx, id); draftErr == nil && draft != nil {
+			titulo = draft.Title
+		}
 	}
 	err = s.bajas.DarDeBaja(ctx, models.CursoBaja{
 		CursoID:           id,
@@ -267,6 +276,15 @@ func ContarInscripcionesActivas(inscripciones []models.Enrollment) int {
 func (s *courseService) PublishCourse(ctx context.Context, id string) error {
 	if strings.TrimSpace(id) == "" {
 		return NewValidationError(errCourseIDRequired)
+	}
+	if s.bajas != nil {
+		baja, err := s.bajas.EstaDadoDeBaja(ctx, id)
+		if err != nil {
+			return err
+		}
+		if baja {
+			return NewValidationError("El curso fue dado de baja y no se puede publicar")
+		}
 	}
 	err := s.repo.Publish(ctx, id)
 	if err == nil {
@@ -473,6 +491,11 @@ func (s *courseService) applyCourseStatus(ctx context.Context, id, estado string
 func (s *courseService) validateStatusTargetCourse(ctx context.Context, id string) (*models.Course, error) {
 	course, err := s.repo.Get(ctx, id)
 	if err != nil {
+		if repositories.IsNotFound(err) {
+			if exists, existsErr := s.repo.ExistsInManagement(ctx, id); existsErr == nil && exists {
+				return nil, NewValidationError("No se puede cambiar el estado de un curso despublicado. Publicalo primero.")
+			}
+		}
 		return nil, err
 	}
 	if s.bajas != nil {

@@ -247,8 +247,11 @@ export class AdminCursosComponent implements OnInit {
       materials: this.education.listMaterials(),
     }).subscribe({
       next: ({ courses, drafts, areas, materials }) => {
+        const draftIds = new Set(drafts.map((c) => c.id));
         this.courses = [
-          ...courses.map((c) => ({ ...c, publicado: true })),
+          ...courses
+            .filter((c) => !draftIds.has(c.id))
+            .map((c) => ({ ...c, publicado: true })),
           ...drafts.map((c) => ({ ...c, publicado: false })),
         ].map((c) => this.withRecentEdit(c));
         this.areas = areas;

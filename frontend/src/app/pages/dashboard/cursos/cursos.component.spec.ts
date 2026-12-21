@@ -264,17 +264,12 @@ describe("CursosComponent", () => {
     expect(component.emptyMessage).toBe("Todavía no tenés cursos finalizados.");
   });
 
-  it("loads unpublished courses into despublicados tab only for admins", () => {
+  it("loads only published courses in the catalog without fetching drafts", () => {
     // Arrange
-    authServiceSpy.isAuthenticated.and.returnValue(of(me("role_admin")));
+    authServiceSpy.isAuthenticated.and.returnValue(of(me("role_volunteer")));
     educationServiceSpy.listCourses.and.returnValue(
       of([
         { id: "c1", title: "Publicado", mode: "Virtual", finalizado: false },
-      ] as any[]),
-    );
-    educationServiceSpy.listDraftCourses.and.returnValue(
-      of([
-        { id: "d1", title: "Borrador", mode: "Presencial", finalizado: false },
       ] as any[]),
     );
 
@@ -283,10 +278,8 @@ describe("CursosComponent", () => {
     fixture.detectChanges();
 
     // Assert
-    expect(component.canViewDrafts).toBeTrue();
+    expect(educationServiceSpy.listDraftCourses).not.toHaveBeenCalled();
     expect(component.disponiblesCount).toBe(1);
-    expect(component.despublicadosCount).toBe(1);
-    component.onStatusTabChange("despublicados");
-    expect(component.filteredCursos.map((c) => c.id)).toEqual(["d1"]);
+    expect(component.filteredCursos.map((c) => c.id)).toEqual(["c1"]);
   });
 });
