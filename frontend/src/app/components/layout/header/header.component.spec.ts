@@ -235,9 +235,9 @@ describe("HeaderComponent", () => {
       component.toggleGroup(cursos);
       fixture.detectChanges();
       expect(component.isExpanded(cursos)).toBeTrue();
-      // Catálogo, gestión, inscripciones y contenido docente (HU-23).
+      // Gestión, inscripciones y contenido biblioteca comunitaria (HU-23).
       expect(fixture.nativeElement.querySelectorAll(".nav-subitem")).toHaveSize(
-        4,
+        3,
       );
 
       component.toggleGroup(cursos);
