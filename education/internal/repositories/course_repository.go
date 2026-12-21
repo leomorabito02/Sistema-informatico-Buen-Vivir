@@ -137,6 +137,17 @@ func (r *courseRepository) ExistsInManagement(ctx context.Context, id string) (b
 	return true, nil
 }
 
+// GetFromManagement reads a course entry directly from Contentful CMA, allowing
+// title/metadata resolution for unpublished (draft) courses.
+func (r *courseRepository) GetFromManagement(ctx context.Context, id string) (*models.Course, error) {
+	entry, err := r.client.GetManagementEntry(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	course := courseFromCMAEntry(r.client.Locale(), *entry)
+	return &course, nil
+}
+
 func (r *courseRepository) Publish(ctx context.Context, id string) error {
 	current, err := r.client.GetManagementEntry(ctx, id)
 	if err != nil {
@@ -192,12 +203,16 @@ func (r *courseRepository) ListByResponsibleTeachers(ctx context.Context, teache
 	return courses, nil
 }
 
-const publishedVersionExistsQuery = "sys.publishedVersion[exists]"
+const (
+	publishedVersionExistsQuery = "sys.publishedVersion[exists]"
+	archivedVersionExistsQuery  = "sys.archivedVersion[exists]"
+)
 
 func (r *courseRepository) ListDraftsByResponsibleTeacher(ctx context.Context, teacherID string) ([]models.Course, error) {
 	collection, err := r.client.ListManagementEntriesWhere(ctx, courseContentType, map[string]string{
 		"fields.responsibleTeacher": teacherID,
 		publishedVersionExistsQuery: "false",
+		archivedVersionExistsQuery:  "false",
 	})
 	if err != nil {
 		return nil, err
@@ -213,6 +228,7 @@ func (r *courseRepository) ListDraftsByResponsibleTeacher(ctx context.Context, t
 func (r *courseRepository) ListAllDrafts(ctx context.Context) ([]models.Course, error) {
 	collection, err := r.client.ListManagementEntriesWhere(ctx, courseContentType, map[string]string{
 		publishedVersionExistsQuery: "false",
+		archivedVersionExistsQuery:  "false",
 	})
 	if err != nil {
 		return nil, err

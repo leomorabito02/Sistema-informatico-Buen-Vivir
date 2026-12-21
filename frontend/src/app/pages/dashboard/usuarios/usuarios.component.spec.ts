@@ -5,6 +5,7 @@ import {
   tick,
 } from "@angular/core/testing";
 import { NoopAnimationsModule } from "@angular/platform-browser/animations";
+import { Router } from "@angular/router";
 import { Subject, of, throwError } from "rxjs";
 import { ConfirmationService, MessageService } from "primeng/api";
 import {
@@ -17,6 +18,8 @@ import {
 import { AuthService } from "../../../services/auth.service";
 import { UsersService } from "../../../services/users.service";
 import { EducationService } from "../../../services/education.service";
+import { ContenidosService } from "../../../services/contenidos.service";
+import { JobOfferService } from "../../../services/job-offer.service";
 import { RxResumeService } from "../../../services/rxresume.service";
 import { UserDataReportService } from "../../../services/user-data-report.service";
 import { MeResponse, User } from "../../../core/models/auth.model";
@@ -55,6 +58,8 @@ describe("UsuariosComponent", () => {
   let authService: jasmine.SpyObj<AuthService>;
   let usersService: jasmine.SpyObj<UsersService>;
   let education: jasmine.SpyObj<EducationService>;
+  let contenidosService: jasmine.SpyObj<ContenidosService>;
+  let jobOfferService: jasmine.SpyObj<JobOfferService>;
   let rxResumeService: jasmine.SpyObj<RxResumeService>;
   let userDataReportService: jasmine.SpyObj<UserDataReportService>;
 
@@ -164,6 +169,15 @@ describe("UsuariosComponent", () => {
     );
     education.getParticipantEnrollments.and.returnValue(of([]));
     education.getTeacherCourses.and.returnValue(of([]));
+    contenidosService = jasmine.createSpyObj<ContenidosService>(
+      "ContenidosService",
+      ["listar"],
+    );
+    contenidosService.listar.and.returnValue(of([]));
+    jobOfferService = jasmine.createSpyObj<JobOfferService>("JobOfferService", [
+      "getOffers",
+    ]);
+    jobOfferService.getOffers.and.returnValue(of([]));
     spyOn(console, "error");
 
     TestBed.configureTestingModule({
@@ -172,6 +186,8 @@ describe("UsuariosComponent", () => {
         { provide: AuthService, useValue: authService },
         { provide: UsersService, useValue: usersService },
         { provide: EducationService, useValue: education },
+        { provide: ContenidosService, useValue: contenidosService },
+        { provide: JobOfferService, useValue: jobOfferService },
         { provide: RxResumeService, useValue: rxResumeService },
         { provide: UserDataReportService, useValue: userDataReportService },
       ],
@@ -1141,6 +1157,8 @@ describe("UsuariosComponent (descarga de informe de datos personales)", () => {
   let authService: jasmine.SpyObj<AuthService>;
   let usersService: jasmine.SpyObj<UsersService>;
   let education: jasmine.SpyObj<EducationService>;
+  let contenidosService: jasmine.SpyObj<ContenidosService>;
+  let jobOfferService: jasmine.SpyObj<JobOfferService>;
   let rxResumeService: jasmine.SpyObj<RxResumeService>;
   let userDataReportService: jasmine.SpyObj<UserDataReportService>;
 
@@ -1191,6 +1209,15 @@ describe("UsuariosComponent (descarga de informe de datos personales)", () => {
     usersService.getParticipantDocuments.and.returnValue(of([]));
     education.getParticipantEnrollments.and.returnValue(of([]));
     education.getTeacherCourses.and.returnValue(of([]));
+    contenidosService = jasmine.createSpyObj<ContenidosService>(
+      "ContenidosService",
+      ["listar"],
+    );
+    contenidosService.listar.and.returnValue(of([]));
+    jobOfferService = jasmine.createSpyObj<JobOfferService>("JobOfferService", [
+      "getOffers",
+    ]);
+    jobOfferService.getOffers.and.returnValue(of([]));
     rxResumeService.getUserResumeByAdmin.and.returnValue(of(null as any));
     userDataReportService.exportUserDataByStaff.and.resolveTo();
 
@@ -1200,6 +1227,8 @@ describe("UsuariosComponent (descarga de informe de datos personales)", () => {
         { provide: AuthService, useValue: authService },
         { provide: UsersService, useValue: usersService },
         { provide: EducationService, useValue: education },
+        { provide: ContenidosService, useValue: contenidosService },
+        { provide: JobOfferService, useValue: jobOfferService },
         { provide: RxResumeService, useValue: rxResumeService },
         { provide: UserDataReportService, useValue: userDataReportService },
       ],
@@ -1403,5 +1432,241 @@ describe("UsuariosComponent (descarga de informe de datos personales)", () => {
         detail: "fallo pdf",
       }),
     );
+  });
+
+  it("shows associated courses only for participants and internal teachers", () => {
+    // Arrange
+    init("role_admin");
+    const participant = row({
+      originalUser: apiUser({ user_id: "p1", role_id: "role_participant" }),
+    });
+    const internalTeacher = row({
+      originalUser: apiUser({
+        user_id: "t1",
+        role_id: "role_teacher",
+        role_data: { is_external: false },
+      }),
+    });
+    const externalTeacher = row({
+      originalUser: apiUser({
+        user_id: "t2",
+        role_id: "role_teacher",
+        role_data: { is_external: true },
+      }),
+    });
+    const volunteer = row({
+      originalUser: apiUser({ user_id: "v1", role_id: "role_volunteer" }),
+    });
+    const company = row({
+      originalUser: apiUser({ user_id: "c1", role_id: "role_company" }),
+    });
+    const adminUser = row({
+      originalUser: apiUser({ user_id: "a1", role_id: "role_admin" }),
+    });
+
+    // Act & Assert
+    expect(component.shouldShowAssociatedCourses(participant)).toBeTrue();
+    expect(component.shouldShowAssociatedCourses(internalTeacher)).toBeTrue();
+    expect(component.shouldShowAssociatedCourses(externalTeacher)).toBeFalse();
+    expect(component.shouldShowAssociatedCourses(volunteer)).toBeFalse();
+    expect(component.shouldShowAssociatedCourses(company)).toBeFalse();
+    expect(component.shouldShowAssociatedCourses(adminUser)).toBeFalse();
+  });
+
+  it("loads uploaded materials instead of courses for external teachers", () => {
+    // Arrange
+    init("role_admin");
+    const externalUser = row({
+      id: "t-ext",
+      name: "Diego Peralta",
+      role: "Docente",
+      originalUser: apiUser({ user_id: "t-ext", role_id: "role_teacher" }),
+    });
+    usersService.getUserProfile.and.returnValue(
+      of({
+        user: externalUser.originalUser,
+        role_data: { is_external: true },
+      }),
+    );
+    contenidosService.listar.and.returnValue(
+      of([
+        {
+          id: "m1",
+          docenteId: "t-ext",
+          titulo: "Guía de compostaje",
+          descripcion: "",
+          archivoNombre: "compost.pdf",
+          archivoTipo: "application/pdf",
+          archivoTamano: 1024,
+          estadoModeracion: "aprobado",
+          fechaSubida: "2026-04-01T10:00:00Z",
+        },
+        {
+          id: "m2",
+          docenteId: "otro-docente",
+          titulo: "Otro material",
+          descripcion: "",
+          archivoNombre: "otro.pdf",
+          archivoTipo: "application/pdf",
+          archivoTamano: 1024,
+          estadoModeracion: "pendiente",
+          fechaSubida: "2026-04-02T10:00:00Z",
+        },
+      ]),
+    );
+
+    // Act
+    component.openUserDetail(externalUser);
+
+    // Assert
+    expect(component.isExternalTeacher(externalUser)).toBeTrue();
+    expect(education.getTeacherCourses).not.toHaveBeenCalled();
+    expect(contenidosService.listar).toHaveBeenCalled();
+    expect(component.externalTeacherMaterials.map((m) => m.id)).toEqual(["m1"]);
+  });
+
+  it("excludes the currently logged-in user from the users table", () => {
+    // Arrange & Act
+    init("role_admin", [
+      apiUser({
+        user_id: "actor-1",
+        first_name: "Mi",
+        last_name: "Perfil",
+        role_id: "role_admin",
+      }),
+      apiUser({
+        user_id: "u-other",
+        first_name: "Otro",
+        last_name: "Usuario",
+        role_id: "role_volunteer",
+      }),
+    ]);
+
+    // Assert
+    expect(component.filteredUsers.map((u) => u.id)).toEqual(["u-other"]);
+  });
+
+  it("loads only active job offers of the selected company in detail modal", () => {
+    // Arrange
+    init("role_admin");
+    const companyUser = row({
+      id: "comp-user-1",
+      name: "Solares SA",
+      role: "Empresa",
+      originalUser: apiUser({
+        user_id: "comp-user-1",
+        role_id: "role_company",
+      }),
+    });
+    usersService.getUserProfile.and.returnValue(
+      of({
+        user: companyUser.originalUser,
+        role_data: { business_name: "Solares SA", cuit: "30-71234567-8" },
+      }),
+    );
+    jobOfferService.getOffers.and.returnValue(
+      of([
+        {
+          id: "of-activa",
+          empresa_id: "comp-user-1",
+          titulo: "Asistente Junior",
+          descripcion: "",
+          ubicacion: "Córdoba",
+          modalidad: "Presencial",
+          tipo_empleo: "Tiempo completo",
+          salario: "A convenir",
+          horario: "9 a 17",
+          requisitos: [],
+          estado: "Activa",
+        },
+        {
+          id: "of-pendiente",
+          empresa_id: "comp-user-1",
+          titulo: "Soporte",
+          descripcion: "",
+          ubicacion: "Córdoba",
+          modalidad: "Presencial",
+          tipo_empleo: "Medio tiempo",
+          salario: "A convenir",
+          horario: "9 a 13",
+          requisitos: [],
+          estado: "Pendiente",
+        },
+        {
+          id: "of-otra-empresa",
+          empresa_id: "otra-comp",
+          titulo: "Otro puesto",
+          descripcion: "",
+          ubicacion: "Córdoba",
+          modalidad: "Virtual",
+          tipo_empleo: "Tiempo completo",
+          salario: "A convenir",
+          horario: "9 a 17",
+          requisitos: [],
+          estado: "Activa",
+        },
+      ]),
+    );
+
+    // Act
+    component.openUserDetail(companyUser);
+
+    // Assert
+    expect(component.isCompanyUser(companyUser)).toBeTrue();
+    expect(jobOfferService.getOffers).toHaveBeenCalled();
+    expect(component.companyActiveOffers.map((o) => o.id)).toEqual([
+      "of-activa",
+    ]);
+  });
+
+  it("navigates to course, external material, and job offer views from detail modal", () => {
+    // Arrange
+    init("role_admin");
+    const router = TestBed.inject(Router);
+    const navSpy = spyOn(router, "navigate").and.resolveTo(true);
+    component.showDetailModal = true;
+
+    // Act & Assert: course
+    component.navigateToCourse({ cursoId: "curso-web-1" });
+    expect(component.showDetailModal).toBeFalse();
+    expect(navSpy).toHaveBeenCalledWith(["/dashboard/cursos", "curso-web-1"]);
+
+    // Act & Assert: external material
+    component.showDetailModal = true;
+    component.navigateToExternalMaterial({
+      id: "m1",
+      docenteId: "t-ext",
+      titulo: "Guía",
+      descripcion: "",
+      archivoNombre: "guia.pdf",
+      archivoTipo: "application/pdf",
+      archivoTamano: 100,
+      estadoModeracion: "aprobado",
+      fechaSubida: "2026-04-01T10:00:00Z",
+    });
+    expect(component.showDetailModal).toBeFalse();
+    expect(navSpy).toHaveBeenCalledWith(["/dashboard/contenido-docente"], {
+      queryParams: { estado: "aprobado" },
+    });
+
+    // Act & Assert: active job offer
+    component.showDetailModal = true;
+    component.navigateToJobOffer({
+      id: "of-1",
+      empresa_id: "comp-1",
+      titulo: "Asistente Junior",
+      descripcion: "",
+      ubicacion: "Córdoba",
+      modalidad: "Híbrida",
+      tipo_empleo: "Tiempo completo",
+      salario: "A convenir",
+      horario: "9 a 17",
+      requisitos: [],
+      estado: "Activa",
+    });
+    expect(component.showDetailModal).toBeFalse();
+    expect(navSpy).toHaveBeenCalledWith(["/dashboard/ofertas"], {
+      queryParams: { estado: "Activa", q: "Asistente Junior" },
+    });
   });
 });

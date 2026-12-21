@@ -27,6 +27,12 @@ import { SkeletonModule } from "primeng/skeleton";
 import { AuthService } from "../../../services/auth.service";
 import { UsersService } from "../../../services/users.service";
 import { EducationService } from "../../../services/education.service";
+import {
+  ContenidoDocente,
+  ContenidosService,
+  EstadoModeracion,
+} from "../../../services/contenidos.service";
+import { JobOffer, JobOfferService } from "../../../services/job-offer.service";
 import { User } from "../../../core/models/auth.model";
 import { Router } from "@angular/router";
 import { ErrorStateComponent } from "../../../shared/components/error-state.component";
@@ -631,6 +637,12 @@ export class UsuariosComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly usersService = inject(UsersService);
   private readonly educationService = inject(EducationService);
+  private readonly contenidosService = inject(ContenidosService, {
+    optional: true,
+  });
+  private readonly jobOfferService = inject(JobOfferService, {
+    optional: true,
+  });
   private readonly router = inject(Router);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
@@ -698,6 +710,10 @@ export class UsuariosComponent implements OnInit {
   showDetailModal: boolean = false;
   showEditModal: boolean = false;
   selectedUser: DashboardUser | null = null;
+  externalTeacherMaterials: ContenidoDocente[] = [];
+  loadingExternalMaterials = false;
+  companyActiveOffers: JobOffer[] = [];
+  loadingCompanyOffers = false;
   editForm: any = {};
   participantDocuments: any[] = [];
   uploadingDocument: boolean = false;
@@ -791,10 +807,9 @@ export class UsuariosComponent implements OnInit {
   private formatRoleName(roleRaw: string): string {
     if (!roleRaw) return "Participante";
     const r = roleRaw.toLowerCase();
-    if (r.includes("admin")) return "Responsable";
+    if (r.includes("admin") || r.includes("responsable")) return "Responsable";
     if (r.includes("teacher") || r.includes("docente")) return "Docente";
-    if (r.includes("volunteer") || r.includes("voluntario"))
-      return "Voluntario";
+    if (r.includes("volunteer") || r.includes("voluntari")) return "Voluntario";
     if (r.includes("company") || r.includes("empresa")) return "Empresa";
     return "Participante";
   }
@@ -809,11 +824,16 @@ export class UsuariosComponent implements OnInit {
     this.busquedaTimer = setTimeout(() => this.loadUsers(), 300);
   }
 
-  /** Filtros sobre la lista que ya mandó auth-service: rol elegido y restricción del voluntario. */
+  /** Filtros sobre la lista que ya mandó auth-service: excluye al usuario actual, rol elegido y restricción del voluntario. */
   filterUsers() {
     const roleFilter = this.selectedRole;
 
     this.filteredUsers = this.users.filter((u) => {
+      // 0. Exclude the currently logged-in user from the management table
+      if (this.currentUserId && u.id === this.currentUserId) {
+        return false;
+      }
+
       // 1. Volunteer role restriction enforcement
       if (this.isVolunteerOnly && u.role !== "Participante") {
         return false;
@@ -1103,6 +1123,13 @@ export class UsuariosComponent implements OnInit {
     const isParticipant =
       user.originalUser.role_id === "role_participant" ||
       user.role === "Participante";
+    const isTeacher = user.originalUser.role_id === "role_teacher";
+    const isCompany = user.originalUser.role_id === "role_company";
+
+    this.externalTeacherMaterials = [];
+    this.loadingExternalMaterials = false;
+    this.companyActiveOffers = [];
+    this.loadingCompanyOffers = false;
 
     this.usersService.getUserProfile(userId).subscribe({
       next: (profile) => {
@@ -1157,6 +1184,14 @@ export class UsuariosComponent implements OnInit {
           });
         }
 
+        if (isTeacher) {
+          this.loadTeacherResources(user, userId);
+        }
+
+        if (isCompany) {
+          this.loadCompanyActiveOffers(user, userId);
+        }
+
         if (onComplete) onComplete();
       },
       error: (err) => {
@@ -1164,18 +1199,174 @@ export class UsuariosComponent implements OnInit {
         if (isParticipant) {
           this.loadParticipantEnrollments(user, userId);
         }
+        if (isTeacher) {
+          this.loadTeacherResources(user, userId);
+        }
+        if (isCompany) {
+          this.loadCompanyActiveOffers(user, userId);
+        }
         if (onComplete) onComplete();
       },
     });
+  }
 
-    if (user.originalUser.role_id === "role_teacher") {
-      this.educationService.getTeacherCourses(userId).subscribe({
-        next: (courses) => {
-          user.coursesList = courses || [];
-        },
-        error: (err) => console.error("Error fetching teacher courses:", err),
-      });
+  /** Returns whether the given user has the company role. */
+  isCompanyUser(user: DashboardUser | null): boolean {
+    return user?.originalUser?.role_id === "role_company";
+  }
+
+  /** Navigates from the user detail modal to the course detail page for the current role. */
+  navigateToCourse(item: {
+    id?: string;
+    cursoId?: string;
+    curso_id?: string;
+  }): void {
+    const courseId = String(
+      item?.cursoId ?? item?.curso_id ?? item?.id ?? "",
+    ).trim();
+    if (!courseId) return;
+    this.showDetailModal = false;
+    void this.router.navigate(["/dashboard/cursos", courseId]);
+  }
+
+  /** Navigates from an external teacher's detail modal to the community library moderation view. */
+  navigateToExternalMaterial(mat: ContenidoDocente): void {
+    this.showDetailModal = false;
+    void this.router.navigate(["/dashboard/contenido-docente"], {
+      queryParams: { estado: mat.estadoModeracion },
+    });
+  }
+
+  /** Navigates from a company's detail modal to the job offers view filtered to the selected active offer. */
+  navigateToJobOffer(offer: JobOffer): void {
+    this.showDetailModal = false;
+    void this.router.navigate(["/dashboard/ofertas"], {
+      queryParams: {
+        estado: "Activa",
+        q: offer.titulo?.trim() || undefined,
+      },
+    });
+  }
+
+  /** Returns whether the given user is an external teacher (community library uploader). */
+  isExternalTeacher(user: DashboardUser | null): boolean {
+    if (!user || user.originalUser?.role_id !== "role_teacher") {
+      return false;
     }
+    return Boolean(
+      user.profileData?.role_data?.is_external ??
+      user.originalUser?.role_data?.is_external,
+    );
+  }
+
+  /** Shows associated courses only for participants and internal teachers. */
+  shouldShowAssociatedCourses(user: DashboardUser | null): boolean {
+    if (!user) return false;
+    const roleId = user.originalUser?.role_id ?? "";
+    if (roleId === "role_participant") return true;
+    if (roleId === "role_teacher") return !this.isExternalTeacher(user);
+    return false;
+  }
+
+  formatMaterialModerationStatus(estado: EstadoModeracion): string {
+    switch (estado) {
+      case "aprobado":
+        return "Aprobado";
+      case "rechazado":
+        return "Rechazado";
+      default:
+        return "Pendiente";
+    }
+  }
+
+  private loadTeacherResources(user: DashboardUser, userId: string): void {
+    if (this.isExternalTeacher(user)) {
+      user.coursesList = [];
+      this.loadExternalTeacherMaterials(userId);
+      return;
+    }
+    this.educationService.getTeacherCourses(userId).subscribe({
+      next: (courses) => {
+        user.coursesList = courses || [];
+      },
+      error: (err) => console.error("Error fetching teacher courses:", err),
+    });
+  }
+
+  private loadExternalTeacherMaterials(teacherUserId: string): void {
+    if (!this.contenidosService || this.isVolunteerOnly) {
+      this.externalTeacherMaterials = [];
+      this.loadingExternalMaterials = false;
+      return;
+    }
+    this.loadingExternalMaterials = true;
+    this.contenidosService.listar().subscribe({
+      next: (items) => {
+        if (this.selectedUser?.originalUser?.user_id !== teacherUserId) {
+          return;
+        }
+        this.externalTeacherMaterials = (items ?? []).filter(
+          (item) => item.docenteId === teacherUserId,
+        );
+        this.loadingExternalMaterials = false;
+      },
+      error: (err) => {
+        console.error("Error fetching external teacher materials:", err);
+        this.externalTeacherMaterials = [];
+        this.loadingExternalMaterials = false;
+      },
+    });
+  }
+
+  private isOfferActive(offer: JobOffer): boolean {
+    const status = String(offer.estado ?? "")
+      .trim()
+      .toLowerCase();
+    if (status !== "activa" && status !== "active") {
+      return false;
+    }
+    if (!offer.fecha_limite) {
+      return true;
+    }
+    const deadline = new Date(offer.fecha_limite);
+    if (Number.isNaN(deadline.getTime())) {
+      return true;
+    }
+    return deadline.getTime() >= Date.now();
+  }
+
+  private loadCompanyActiveOffers(user: DashboardUser, userId: string): void {
+    if (!this.jobOfferService) {
+      this.companyActiveOffers = [];
+      this.loadingCompanyOffers = false;
+      return;
+    }
+    const companyId = String(
+      user.profileData?.role_data?.company_id ??
+        user.originalUser?.role_data?.company_id ??
+        "",
+    ).trim();
+
+    this.loadingCompanyOffers = true;
+    this.jobOfferService.getOffers().subscribe({
+      next: (offers) => {
+        if (this.selectedUser?.originalUser?.user_id !== userId) {
+          return;
+        }
+        this.companyActiveOffers = (offers ?? []).filter(
+          (offer) =>
+            this.isOfferActive(offer) &&
+            (offer.empresa_id === userId ||
+              (companyId !== "" && offer.empresa_id === companyId)),
+        );
+        this.loadingCompanyOffers = false;
+      },
+      error: (err) => {
+        console.error("Error fetching company active offers:", err);
+        this.companyActiveOffers = [];
+        this.loadingCompanyOffers = false;
+      },
+    });
   }
 
   private loadParticipantEnrollments(

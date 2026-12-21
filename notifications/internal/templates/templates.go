@@ -23,7 +23,6 @@ const (
 	TemplateAccountApproved   EmailTemplateID = "account_approved"
 	TemplateTwoFactorCode     EmailTemplateID = "two_factor_code"
 	TemplatePasswordRecovery  EmailTemplateID = "password_recovery"
-	TemplateEmailChange       EmailTemplateID = "email_change"
 	TemplateGeneralAlert      EmailTemplateID = "general_alert"
 )
 
@@ -51,13 +50,6 @@ type PasswordRecoveryData struct {
 	RecipientName string
 	ActionURL     string
 	ExpiryMinutes int
-	Year          int
-}
-
-type EmailChangeData struct {
-	RecipientName string
-	NewEmail      string
-	ActionURL     string
 	Year          int
 }
 

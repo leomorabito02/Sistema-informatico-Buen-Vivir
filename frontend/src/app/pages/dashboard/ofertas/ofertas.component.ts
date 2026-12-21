@@ -170,6 +170,12 @@ export class OfertasComponent implements OnInit {
   ) {}
 
   ngOnInit() {
+    const initialQuery =
+      this.route.snapshot?.queryParamMap?.get("q")?.trim() ?? "";
+    if (initialQuery) {
+      this.searchTerm = initialQuery;
+    }
+
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
@@ -178,6 +184,11 @@ export class OfertasComponent implements OnInit {
           this.estadoFiltro = estado;
           this.filterJobs();
           if (this.muestraHistorial) this.loadHistoryApplications();
+        }
+        const query = params.get("q")?.trim() ?? "";
+        if (query && query !== this.searchTerm) {
+          this.searchTerm = query;
+          this.loadJobs();
         }
       });
 

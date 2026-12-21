@@ -57,8 +57,6 @@
       [activeTab]="statusTab"
       [disponiblesCount]="disponiblesCount"
       [finalizadosCount]="finalizadosCount"
-      [despublicadosCount]="despublicadosCount"
-      [showDespublicados]="canViewDrafts"
       (activeTabChange)="onStatusTabChange($event)"
     ></app-course-status-tabs>
   </div>
@@ -112,13 +110,7 @@
               [severity]="modeSeverity(curso.mode)"
             ></p-tag>
             <p-tag
-              *ngIf="!curso.publicado"
-              value="Despublicado"
-              severity="warn"
-              icon="pi pi-eye-slash"
-            ></p-tag>
-            <p-tag
-              *ngIf="curso.publicado && curso.raw.finalizado"
+              *ngIf="curso.raw.finalizado"
               value="Finalizado"
               severity="info"
               icon="pi pi-check-circle"
@@ -135,11 +127,7 @@
               (onClick)="openDetail(curso)"
             ></p-button>
             <p-button
-              *ngIf="
-                canEnrollParticipants &&
-                curso.publicado &&
-                !curso.raw.finalizado
-              "
+              *ngIf="canEnrollParticipants && !curso.raw.finalizado"
               label="Inscribir participante"
               icon="pi pi-check-circle"
               styleClass="p-button-success"

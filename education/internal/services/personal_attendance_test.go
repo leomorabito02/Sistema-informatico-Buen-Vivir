@@ -10,8 +10,21 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"buenvivir/education/internal/models"
+	"buenvivir/education/internal/repositories"
 	"buenvivir/education/internal/services"
 )
+
+type courseRepoWithManagement struct {
+	MockCourseRepository
+	drafts map[string]*models.Course
+}
+
+func (m *courseRepoWithManagement) GetFromManagement(_ context.Context, id string) (*models.Course, error) {
+	if c, ok := m.drafts[id]; ok {
+		return c, nil
+	}
+	return nil, repositories.ErrNotFound
+}
 
 func TestParticipanteService_AsistenciaPersonal_ValidatesInput(t *testing.T) {
 	// Arrange
@@ -83,4 +96,41 @@ func TestParticipanteService_AsistenciaPersonal_ConsolidatesCenterAndCourses(t *
 	require.NotNil(t, report.Cursos[0].Actividades[0].FechaEntrega)
 	assert.Equal(t, fechaSub, *report.Cursos[0].Actividades[0].FechaEntrega)
 	assert.False(t, report.Cursos[0].Actividades[1].Entregado)
+}
+
+func TestParticipanteService_AsistenciaPersonal_ResolvesUnpublishedCourseTitle(t *testing.T) {
+	// Arrange
+	enrollments := new(MockEnrollmentRepository)
+	activities := new(MockActivityRepository)
+	attendance := new(MockAttendanceRepository)
+	courses := &courseRepoWithManagement{
+		drafts: map[string]*models.Course{
+			"c-draft": {ID: "c-draft", Title: "Panadería artesanal"},
+		},
+	}
+	generalRepo := new(MockGeneralAttendanceRepository)
+	submissionRepo := new(MockSubmissionRepository)
+
+	svc := services.NewParticipanteService(nil, enrollments, activities, attendance, courses)
+	services.SetPersonalAttendanceRepos(svc, generalRepo, submissionRepo)
+
+	generalRepo.On("ListByParticipant", mock.Anything, "p-1").Return([]models.GeneralAttendance{}, nil)
+	enrollments.On("ListByParticipant", mock.Anything, "p-1").Return([]models.Enrollment{
+		{CursoID: "c-draft", Estado: models.EnrollmentEstadoActiva, FechaInscripcion: time.Date(2026, 9, 2, 0, 0, 0, 0, time.UTC)},
+		{CursoID: "c-gone", Estado: models.EnrollmentEstadoBaja, FechaInscripcion: time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)},
+	}, nil)
+	attendance.On("ListByParticipant", mock.Anything, "p-1").Return([]models.Attendance{}, nil)
+	courses.On("Get", mock.Anything, "c-draft").Return(nil, repositories.ErrNotFound)
+	courses.On("Get", mock.Anything, "c-gone").Return(nil, repositories.ErrNotFound)
+	activities.On("ListByCourse", mock.Anything, "c-draft").Return([]models.Activity{}, nil)
+	activities.On("ListByCourse", mock.Anything, "c-gone").Return([]models.Activity{}, nil)
+
+	// Act
+	report, err := svc.AsistenciaPersonal(context.Background(), "p-1", "", "", "")
+
+	// Assert
+	require.NoError(t, err)
+	require.Len(t, report.Cursos, 2)
+	assert.Equal(t, "Panadería artesanal (despublicado)", report.Cursos[0].CursoTitulo)
+	assert.Equal(t, "Curso no disponible", report.Cursos[1].CursoTitulo)
 }

@@ -142,6 +142,7 @@ export class CursoDetalleComponent implements OnInit {
   error = "";
 
   curso: Course | null = null;
+  cursoPublicado = true;
   docenteNombre = "";
   actividades: ParticipantActivity[] = [];
   progreso: ParticipantProgress | null = null;
@@ -371,6 +372,7 @@ export class CursoDetalleComponent implements OnInit {
    * cursos": si no está publicado, se busca entre los borradores.
    */
   private cargarCurso(): Observable<Course> {
+    this.cursoPublicado = true;
     return this.education.getCourse(this.cursoId).pipe(
       catchError((err: Error) => {
         if (this.modo !== "gestion") throw err;
@@ -378,6 +380,7 @@ export class CursoDetalleComponent implements OnInit {
           map((borradores) => {
             const curso = borradores.find((c) => c.id === this.cursoId);
             if (!curso) throw err;
+            this.cursoPublicado = false;
             return curso;
           }),
         );

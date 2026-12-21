@@ -322,7 +322,9 @@
         <span>
           <strong>Importante:</strong> Los avisos críticos de seguridad (como
           cambios de contraseña o restablecimientos de cuenta) siempre serán
-          enviados por razones de seguridad de tu cuenta.
+          enviados por razones de seguridad de tu cuenta. En las demás
+          categorías, si desactivás todos los canales disponibles también
+          dejarás de recibir avisos en la campana de la aplicación.
         </span>
       </div>
     </div>
@@ -408,7 +410,10 @@
               ></p-toggleswitch>
             </div>
 
-            <div class="toggle-group">
+            <div
+              class="toggle-group"
+              *ngIf="supportsEmailChannel(pref.category)"
+            >
               <span class="channel-label">
                 <i class="pi pi-envelope" aria-hidden="true"></i>
                 Email

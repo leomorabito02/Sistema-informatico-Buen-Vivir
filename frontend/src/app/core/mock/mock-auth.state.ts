@@ -79,7 +79,7 @@ export const MOCK_ROLES: readonly MockRoleOption[] = [
       last_name: "Mendoza",
       email: "admin.mock@buenvivir.local",
       role_id: "role_admin",
-      role_name: "Responsable",
+      role_name: "Administrador",
     }),
   },
   {
@@ -92,7 +92,12 @@ export const MOCK_ROLES: readonly MockRoleOption[] = [
       last_name: "Soria",
       email: "voluntariado.mock@buenvivir.local",
       role_id: "role_volunteer",
-      role_name: "Voluntariado",
+      role_name: "Voluntario",
+      role_data: {
+        approval_status: "approved",
+        approval_date: "2026-01-16T10:00:00Z",
+        approved_by: "mock-user-admin",
+      },
     }),
   },
   {

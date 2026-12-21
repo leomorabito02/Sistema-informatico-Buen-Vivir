@@ -39,6 +39,7 @@ type participanteService struct {
 	courseRepo            repositories.CourseRepository
 	generalAttendanceRepo repositories.GeneralAttendanceRepository
 	submissionRepo        repositories.SubmissionRepository
+	finalizadosRepo       repositories.CursoFinalizadoRepository
 }
 
 // SetPersonalAttendanceRepos attaches repositories required for consolidated personal attendance reports.
@@ -50,6 +51,17 @@ func SetPersonalAttendanceRepos(
 	if s, ok := svc.(*participanteService); ok {
 		s.generalAttendanceRepo = generalAttendanceRepo
 		s.submissionRepo = submissionRepo
+	}
+}
+
+// SetParticipanteFinalizadosRepo attaches finalized course snapshots as a title fallback
+// when a course is no longer available in Contentful.
+func SetParticipanteFinalizadosRepo(
+	svc ParticipanteService,
+	finalizadosRepo repositories.CursoFinalizadoRepository,
+) {
+	if s, ok := svc.(*participanteService); ok {
+		s.finalizadosRepo = finalizadosRepo
 	}
 }
 
@@ -196,11 +208,22 @@ func (s *participanteService) HistorialAsistencia(ctx context.Context, participa
 	return out, nil
 }
 
-// tituloCurso lee el título del curso publicado (CDA, con caché). Un
-// curso despublicado o borrado ya no está ahí.
+// tituloCurso resolves the course title from CDA (published), falling back to
+// CMA (unpublished draft) and finalized course snapshots before returning
+// "Curso no disponible".
 func (s *participanteService) tituloCurso(ctx context.Context, cursoID string) string {
-	if c, err := s.courseRepo.Get(ctx, cursoID); err == nil && c != nil && c.Title != "" {
+	if c, err := s.courseRepo.Get(ctx, cursoID); err == nil && c != nil && strings.TrimSpace(c.Title) != "" {
 		return c.Title
+	}
+	if mg, ok := s.courseRepo.(courseManagementGetter); ok {
+		if draft, err := mg.GetFromManagement(ctx, cursoID); err == nil && draft != nil && strings.TrimSpace(draft.Title) != "" {
+			return draft.Title + " (despublicado)"
+		}
+	}
+	if s.finalizadosRepo != nil {
+		if fin, err := s.finalizadosRepo.Obtener(ctx, cursoID); err == nil && fin != nil && strings.TrimSpace(fin.Titulo) != "" {
+			return fin.Titulo
+		}
 	}
 	return "Curso no disponible"
 }

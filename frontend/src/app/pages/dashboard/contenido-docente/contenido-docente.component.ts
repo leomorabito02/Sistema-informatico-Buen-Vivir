@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
+import { ActivatedRoute } from "@angular/router";
 import { ButtonModule } from "primeng/button";
 import { TagModule } from "primeng/tag";
 import { DialogModule } from "primeng/dialog";
@@ -49,6 +50,7 @@ export class ContenidoDocenteComponent implements OnInit {
   private readonly service = inject(ContenidosService);
   private readonly users = inject(UsersService);
   private readonly toast = inject(MessageService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   readonly tamano = tamanoLegible;
   readonly estados = [
@@ -76,6 +78,15 @@ export class ContenidoDocenteComponent implements OnInit {
   enviando = false;
 
   ngOnInit(): void {
+    const queryEstado = this.route?.snapshot?.queryParamMap?.get("estado");
+    if (
+      queryEstado === "pendiente" ||
+      queryEstado === "aprobado" ||
+      queryEstado === "rechazado" ||
+      queryEstado === ""
+    ) {
+      this.estado = queryEstado;
+    }
     this.users
       .listByRole("role_teacher")
       .pipe(catchError(() => of([])))
@@ -137,7 +148,7 @@ export class ContenidoDocenteComponent implements OnInit {
 
   fecha(iso: string): string {
     const d = new Date(iso);
-    return isNaN(d.getTime())
+    return Number.isNaN(d.getTime())
       ? ""
       : d.toLocaleDateString("es-AR", {
           day: "2-digit",

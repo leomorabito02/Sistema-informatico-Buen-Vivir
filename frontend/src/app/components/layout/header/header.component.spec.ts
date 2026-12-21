@@ -170,10 +170,11 @@ describe("HeaderComponent", () => {
       expect(routesOf(component.items)[0]).toBe("/dashboard/mis-cursos");
     });
 
-    it("el administrador modera el contenido docente", () => {
-      expect(routesOf(NAV_BY_ROLE["role_admin"])).toContain(
-        "/dashboard/contenido-docente",
-      );
+    it("el administrador modera el contenido docente y usa gestión de cursos en lugar del catálogo", () => {
+      const rutas = routesOf(NAV_BY_ROLE["role_admin"]);
+      expect(rutas).toContain("/dashboard/contenido-docente");
+      expect(rutas).toContain("/dashboard/gestion-cursos");
+      expect(rutas).not.toContain("/dashboard/cursos");
     });
 
     it("el participante no recibe rutas exclusivas del docente", () => {
@@ -185,6 +186,7 @@ describe("HeaderComponent", () => {
     it("el voluntario no tiene gestión de cursos ni usuarios de admin", () => {
       const rutas = routesOf(NAV_BY_ROLE["role_volunteer"]);
       expect(rutas).not.toContain("/dashboard/gestion-cursos");
+      expect(rutas).toContain("/dashboard/cursos");
       expect(rutas).toContain("/dashboard/inscripciones");
     });
 
@@ -233,9 +235,9 @@ describe("HeaderComponent", () => {
       component.toggleGroup(cursos);
       fixture.detectChanges();
       expect(component.isExpanded(cursos)).toBeTrue();
-      // Catálogo, gestión, inscripciones y contenido docente (HU-23).
+      // Gestión, inscripciones y contenido biblioteca comunitaria (HU-23).
       expect(fixture.nativeElement.querySelectorAll(".nav-subitem")).toHaveSize(
-        4,
+        3,
       );
 
       component.toggleGroup(cursos);

@@ -162,6 +162,7 @@ func main() {
 	teacherContentController := controllers.NewTeacherContentController(services.NewTeacherContentService(teacherContentRepo, fileStorage))
 	participanteService := services.NewParticipanteService(authServiceClient, enrollmentRepo, activityRepo, attendanceRepo, courseRepo)
 	services.SetPersonalAttendanceRepos(participanteService, generalAttendanceRepo, submissionRepo)
+	services.SetParticipanteFinalizadosRepo(participanteService, cursoFinalizadoRepo)
 	participanteController := controllers.NewParticipanteController(participanteService)
 	auditoriaController := controllers.NewAuditoriaController(services.NewAuditoriaService(auditRepo, authServiceClient))
 	skillController := controllers.NewSkillController(courseService, activityService, skillService, skillSuggestionService, submissionService)
