@@ -22,7 +22,6 @@ func TestPlantillas_IdentidadDelCentro(t *testing.T) {
 		{TemplateAccountApproved, AccountApprovedData{RecipientName: "Paula", ActionURL: "https://x/login", Year: 2026}, []string{"https://x/login"}},
 		{TemplateTwoFactorCode, TwoFactorCodeData{Code: "123456", ExpiryMinutes: 10, Year: 2026}, []string{"123456", "Seguridad y Control de Acceso"}},
 		{TemplatePasswordRecovery, PasswordRecoveryData{ActionURL: "https://x/change-password?token=t", Year: 2026}, []string{"https://x/change-password?token=t", "Seguridad y Recuperación"}},
-		{TemplateEmailChange, EmailChangeData{NewEmail: "nuevo@example.com", ActionURL: "https://x/c", Year: 2026}, []string{"nuevo@example.com", "Seguridad de la Cuenta"}},
 		{TemplateGeneralAlert, GeneralAlertData{Title: "Aviso", Message: "Mensaje", IsCritical: true, Year: 2026}, []string{"Aviso", "Mensaje", "#b91c1c"}},
 		{TemplateGeneralAlert, GeneralAlertData{Title: "Aviso", Message: "Mensaje", Year: 2026}, []string{"Centro de Alertas y Notificaciones", "#485839"}},
 	}

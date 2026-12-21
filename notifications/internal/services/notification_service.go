@@ -393,6 +393,25 @@ func buildNotificationModel(notifID string, req dto.SendNotificationRequestDTO) 
 	}
 }
 
+func channelDeliveryStatus(requested, allowed bool) models.DeliveryStatus {
+	if !requested {
+		return models.DeliveryStatusNotRequested
+	}
+	if allowed {
+		return models.DeliveryStatusPending
+	}
+	return models.DeliveryStatusSkipped
+}
+
+func resolveChannelPermissions(pref *models.NotificationPreference, isCritical bool) (emailAllowed, pushAllowed, inAppAllowed bool) {
+	if pref == nil {
+		return true, true, true
+	}
+	return pref.AllowsChannel("email", isCritical),
+		pref.AllowsChannel("push", isCritical),
+		pref.AllowsChannel("in_app", isCritical)
+}
+
 func buildNotificationRecipients(
 	notif *models.Notification,
 	req dto.SendNotificationRequestDTO,
@@ -407,46 +426,23 @@ func buildNotificationRecipients(
 			continue
 		}
 
-		pref := prefMap[trimmedUID]
-		emailAllowed := pref == nil || pref.AllowsChannel("email", isCritical)
-		pushAllowed := pref == nil || pref.AllowsChannel("push", isCritical)
-		inAppAllowed := pref == nil || pref.AllowsChannel("in_app", isCritical)
-
+		emailAllowed, pushAllowed, inAppAllowed := resolveChannelPermissions(prefMap[trimmedUID], isCritical)
 		// If user chose "Ninguna" (both channels false and in_app disabled) and notification is not critical/security:
 		// completely omit recipient from inbox and dispatching.
 		if !isCritical && !emailAllowed && !pushAllowed && !inAppAllowed {
 			continue
 		}
 
-		emailStatus := models.DeliveryStatusNotRequested
-		if req.SendEmail {
-			if emailAllowed {
-				emailStatus = models.DeliveryStatusPending
-			} else {
-				emailStatus = models.DeliveryStatusSkipped
-			}
-		}
-
-		pushStatus := models.DeliveryStatusNotRequested
-		if req.SendPush {
-			if pushAllowed {
-				pushStatus = models.DeliveryStatusPending
-			} else {
-				pushStatus = models.DeliveryStatusSkipped
-			}
-		}
-
-		rec := models.NotificationRecipient{
+		recipients = append(recipients, models.NotificationRecipient{
 			RecipientID:    generateEntityID("rcp"),
 			NotificationID: notif.ID,
 			UserID:         trimmedUID,
 			RoleID:         req.TargetRole,
 			IsRead:         false,
-			EmailStatus:    emailStatus,
-			PushStatus:     pushStatus,
+			EmailStatus:    channelDeliveryStatus(req.SendEmail, emailAllowed),
+			PushStatus:     channelDeliveryStatus(req.SendPush, pushAllowed),
 			CreatedAt:      time.Now(),
-		}
-		recipients = append(recipients, rec)
+		})
 	}
 	return recipients
 }
@@ -763,6 +759,47 @@ func isChannelPermitted(prefEnabled, isCritical bool, category models.Notificati
 	return prefEnabled || isCritical || category == models.CategorySecurity
 }
 
+func (s *notificationService) resolveDispatchEmail(
+	ctx context.Context,
+	userID string,
+	dataMap map[string]interface{},
+) (string, bool, bool, map[string]interface{}) {
+	toEmail := resolveEmail(userID, dataMap)
+	if toEmail != "" || s.authClient == nil || userID == "" || strings.Contains(userID, "@") {
+		return toEmail, false, false, dataMap
+	}
+	contact, err := s.authClient.GetUserContact(ctx, userID)
+	if err != nil || contact == nil || contact.Email == "" {
+		return "", false, false, dataMap
+	}
+	fullName := strings.TrimSpace(contact.FirstName + " " + contact.LastName)
+	if fullName != "" {
+		if dataMap == nil {
+			dataMap = make(map[string]interface{})
+		}
+		if _, exists := dataMap["recipient_name"]; !exists {
+			dataMap["recipient_name"] = fullName
+		}
+	}
+	return contact.Email, true, contact.IsEmailVerified, dataMap
+}
+
+func (s *notificationService) isRecipientVerifiedForEmail(
+	ctx context.Context,
+	notif *models.Notification,
+	userID string,
+	dataMap map[string]interface{},
+	verifiedKnown, verifiedVal bool,
+) bool {
+	if isEmailVerificationMessage(notif, dataMap) {
+		return true
+	}
+	if verifiedKnown {
+		return verifiedVal
+	}
+	return s.isUserEmailVerified(ctx, userID, dataMap)
+}
+
 func (s *notificationService) dispatchEmailChannel(
 	ctx context.Context,
 	notif *models.Notification,
@@ -774,47 +811,19 @@ func (s *notificationService) dispatchEmailChannel(
 		return models.DeliveryStatusNotRequested, nil, nil
 	}
 
-	emailAllowed := pref == nil || isChannelPermitted(pref.EmailEnabled, notif.IsCritical, notif.Category)
-	if !emailAllowed {
+	if pref != nil && !isChannelPermitted(pref.EmailEnabled, notif.IsCritical, notif.Category) {
 		return models.DeliveryStatusSkipped, nil, nil
 	}
 
-	toEmail := resolveEmail(userID, dataMap)
-	isVerifiedKnown := false
-	isVerifiedVal := false
-	if toEmail == "" && s.authClient != nil && userID != "" && !strings.Contains(userID, "@") {
-		contact, err := s.authClient.GetUserContact(ctx, userID)
-		if err == nil && contact != nil && contact.Email != "" {
-			toEmail = contact.Email
-			isVerifiedKnown = true
-			isVerifiedVal = contact.IsEmailVerified
-			if contact.FirstName != "" || contact.LastName != "" {
-				fullName := strings.TrimSpace(contact.FirstName + " " + contact.LastName)
-				if dataMap == nil {
-					dataMap = make(map[string]interface{})
-				}
-				if _, exists := dataMap["recipient_name"]; !exists && fullName != "" {
-					dataMap["recipient_name"] = fullName
-				}
-			}
-		}
-	}
+	toEmail, isVerifiedKnown, isVerifiedVal, dataMap := s.resolveDispatchEmail(ctx, userID, dataMap)
 	if toEmail == "" {
 		return models.DeliveryStatusSkipped, nil, nil
 	}
 
 	// Email Verification Validation: Recipient must have verified their email before receiving emails.
 	// Exception: The verification email itself is allowed through to deliver the verification token.
-	if !isEmailVerificationMessage(notif, dataMap) {
-		verified := false
-		if isVerifiedKnown {
-			verified = isVerifiedVal
-		} else {
-			verified = s.isUserEmailVerified(ctx, userID, dataMap)
-		}
-		if !verified {
-			return models.DeliveryStatusSkipped, nil, nil
-		}
+	if !s.isRecipientVerifiedForEmail(ctx, notif, userID, dataMap, isVerifiedKnown, isVerifiedVal) {
+		return models.DeliveryStatusSkipped, nil, nil
 	}
 
 	senderType := EmailSenderNotification
@@ -935,13 +944,6 @@ func (s *notificationService) renderAuthTemplate(
 			RecipientName: recipientName,
 			ActionURL:     actionURL,
 			ExpiryMinutes: extractExpiry(dataMap, 30),
-			Year:          year,
-		})
-	case templates.TemplateEmailChange:
-		return s.tmplEngine.RenderEmail(templateID, templates.EmailChangeData{
-			RecipientName: recipientName,
-			NewEmail:      extractString(dataMap, "new_email"),
-			ActionURL:     actionURL,
 			Year:          year,
 		})
 	default:

@@ -75,17 +75,6 @@ func TestRenderEmail_AllTemplates(t *testing.T) {
 			contains: "Solicitud de restablecimiento de contraseña",
 		},
 		{
-			name:       "Email Change",
-			templateID: TemplateEmailChange,
-			data: EmailChangeData{
-				RecipientName: "Sofia Cuozzo",
-				NewEmail:      "sofia.new@example.com",
-				ActionURL:     "https://buenvivir.org/confirm-email?token=123",
-				Year:          2026,
-			},
-			contains: "sofia.new@example.com",
-		},
-		{
 			name:       "General Alert",
 			templateID: TemplateGeneralAlert,
 			data: GeneralAlertData{

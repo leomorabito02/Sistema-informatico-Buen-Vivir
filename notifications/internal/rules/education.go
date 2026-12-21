@@ -276,7 +276,7 @@ func (r *CursoCreadoRule) EventType() string {
 
 func (r *CursoCreadoRule) Build(_ context.Context, env events.Envelope) ([]NotificationPlan, error) {
 	adminRole := "role_admin"
-	actionURL := "/dashboard/cursos"
+	actionURL := "/dashboard/gestion-cursos"
 	return []NotificationPlan{
 		{
 			SourceService: "education",
@@ -286,7 +286,7 @@ func (r *CursoCreadoRule) Build(_ context.Context, env events.Envelope) ([]Notif
 			AudienceType:  AudienceRole,
 			TargetRole:    &adminRole,
 			Title:         "Nuevo curso creado",
-			Message:       "Se ha publicado un nuevo curso formativo en el catálogo.",
+			Message:       "Se ha creado un nuevo curso formativo (pendiente de publicación).",
 			ActionURL:     &actionURL,
 			SendInApp:     true,
 			DedupeKey:     fmt.Sprintf("%s_admin", env.EventID),

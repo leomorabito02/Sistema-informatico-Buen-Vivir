@@ -443,8 +443,17 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
     }
   }
 
+  supportsEmailChannel(category?: string): boolean {
+    return category !== "calendar";
+  }
+
   onPreferenceChange(): void {
     for (const p of this.preferences) {
+      if (!this.supportsEmailChannel(p.category)) {
+        p.email_enabled = false;
+        p.in_app_enabled = p.push_enabled;
+        continue;
+      }
       p.in_app_enabled = p.email_enabled || p.push_enabled;
     }
     this.hasUnsavedChanges = this.checkUnsavedChanges();
@@ -546,6 +555,9 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
   }
 
   getChannelModeLabel(pref: NotificationPreference): string {
+    if (!this.supportsEmailChannel(pref.category)) {
+      return pref.push_enabled ? "Solo Push" : "Ninguna";
+    }
     if (pref.email_enabled && pref.push_enabled) {
       return "Ambas";
     }
@@ -561,6 +573,9 @@ export class NotificacionesComponent implements OnInit, OnDestroy {
   getChannelModeSeverity(
     pref: NotificationPreference,
   ): "success" | "info" | "warn" | "danger" | "secondary" {
+    if (!this.supportsEmailChannel(pref.category)) {
+      return pref.push_enabled ? "info" : "warn";
+    }
     if (pref.email_enabled && pref.push_enabled) {
       return "success";
     }
