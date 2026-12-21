@@ -67,48 +67,52 @@ func NewAuthController(authService services.AuthService, opts ...any) *AuthContr
 }
 
 func (c *AuthController) setAuthCookies(w http.ResponseWriter, token, refreshToken string) {
-	// #nosec G124 -- SameSiteNoneMode is required for cross-origin requests
+	// #nosec G124 -- SameSiteNoneMode + Partitioned (CHIPS) is required for cross-site cookies in incognito
 	http.SetCookie(w, &http.Cookie{
-		Name:     cookieHostAccess,
-		Value:    token,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteNoneMode,
-		MaxAge:   900, // 15 minutes
+		Name:        cookieHostAccess,
+		Value:       token,
+		Path:        "/",
+		HttpOnly:    true,
+		Secure:      true,
+		SameSite:    http.SameSiteNoneMode,
+		Partitioned: true,
+		MaxAge:      900, // 15 minutes
 	})
-	// #nosec G124 -- SameSiteNoneMode is required for cross-origin requests
+	// #nosec G124 -- SameSiteNoneMode + Partitioned (CHIPS) is required for cross-site cookies in incognito
 	http.SetCookie(w, &http.Cookie{
-		Name:     cookieHostRefresh,
-		Value:    refreshToken,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteNoneMode,
-		MaxAge:   7 * 24 * 3600, // 7 days
+		Name:        cookieHostRefresh,
+		Value:       refreshToken,
+		Path:        "/",
+		HttpOnly:    true,
+		Secure:      true,
+		SameSite:    http.SameSiteNoneMode,
+		Partitioned: true,
+		MaxAge:      7 * 24 * 3600, // 7 days
 	})
 }
 
 func (c *AuthController) clearAuthCookies(w http.ResponseWriter) {
-	// #nosec G124 -- SameSiteNoneMode is required for cross-origin requests
+	// #nosec G124 -- SameSiteNoneMode + Partitioned (CHIPS) is required for cross-site cookies in incognito
 	http.SetCookie(w, &http.Cookie{
-		Name:     cookieHostAccess,
-		Value:    "",
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteNoneMode,
-		MaxAge:   -1,
+		Name:        cookieHostAccess,
+		Value:       "",
+		Path:        "/",
+		HttpOnly:    true,
+		Secure:      true,
+		SameSite:    http.SameSiteNoneMode,
+		Partitioned: true,
+		MaxAge:      -1,
 	})
-	// #nosec G124 -- SameSiteNoneMode is required for cross-origin requests
+	// #nosec G124 -- SameSiteNoneMode + Partitioned (CHIPS) is required for cross-site cookies in incognito
 	http.SetCookie(w, &http.Cookie{
-		Name:     cookieHostRefresh,
-		Value:    "",
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteNoneMode,
-		MaxAge:   -1,
+		Name:        cookieHostRefresh,
+		Value:       "",
+		Path:        "/",
+		HttpOnly:    true,
+		Secure:      true,
+		SameSite:    http.SameSiteNoneMode,
+		Partitioned: true,
+		MaxAge:      -1,
 	})
 }
 
@@ -117,28 +121,30 @@ func (c *AuthController) setTrustedDeviceCookie(w http.ResponseWriter, token str
 	if maxAge < 0 {
 		maxAge = 0
 	}
-	// #nosec G124 -- SameSiteNoneMode is required for cross-origin requests
+	// #nosec G124 -- SameSiteNoneMode + Partitioned (CHIPS) is required for cross-site cookies in incognito
 	http.SetCookie(w, &http.Cookie{
-		Name:     cookieTrustedDevice,
-		Value:    token,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteNoneMode,
-		MaxAge:   maxAge,
+		Name:        cookieTrustedDevice,
+		Value:       token,
+		Path:        "/",
+		HttpOnly:    true,
+		Secure:      true,
+		SameSite:    http.SameSiteNoneMode,
+		Partitioned: true,
+		MaxAge:      maxAge,
 	})
 }
 
 func (c *AuthController) clearTrustedDeviceCookie(w http.ResponseWriter) {
-	// #nosec G124 -- SameSiteNoneMode is required for cross-origin requests
+	// #nosec G124 -- SameSiteNoneMode + Partitioned (CHIPS) is required for cross-site cookies in incognito
 	http.SetCookie(w, &http.Cookie{
-		Name:     cookieTrustedDevice,
-		Value:    "",
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteNoneMode,
-		MaxAge:   -1,
+		Name:        cookieTrustedDevice,
+		Value:       "",
+		Path:        "/",
+		HttpOnly:    true,
+		Secure:      true,
+		SameSite:    http.SameSiteNoneMode,
+		Partitioned: true,
+		MaxAge:      -1,
 	})
 }
 
