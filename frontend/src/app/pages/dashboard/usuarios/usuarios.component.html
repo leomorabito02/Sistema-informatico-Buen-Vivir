@@ -648,43 +648,189 @@
         </button>
       </div>
 
-      <hr class="detail-divider detail-divider--compact" />
-      <h4 class="detail-subtitle edit-section-heading">
-        <i class="pi pi-book" aria-hidden="true"></i>
-        <span>Cursos asociados</span>
-      </h4>
-      <ul
-        class="courses-list"
-        *ngIf="
-          selectedUser.coursesList && selectedUser.coursesList.length > 0;
-          else noCourses
-        "
-      >
-        <li *ngFor="let item of selectedUser.coursesList">
-          <div
-            class="course-row-content"
-            *ngIf="item.cursoId || item.curso_id; else isCourse"
-          >
-            <strong>{{
-              item.courseTitle ||
-                item.titulo_curso ||
-                "Curso " + (item.cursoId || item.curso_id)
-            }}</strong>
-            <span class="course-role badge-participant">Participante</span>
-          </div>
-          <ng-template #isCourse>
-            <div class="course-row-content">
-              <strong>{{ item.title }}</strong>
-              <span class="course-role badge-teacher">Docente</span>
-            </div>
-          </ng-template>
-        </li>
-      </ul>
-      <ng-template #noCourses>
-        <p class="text-muted detail-no-margin">
-          No está asociado a ningún curso.
+      <ng-container *ngIf="shouldShowAssociatedCourses(selectedUser)">
+        <hr class="detail-divider detail-divider--compact" />
+        <h4 class="detail-subtitle edit-section-heading">
+          <i class="pi pi-book" aria-hidden="true"></i>
+          <span>Cursos asociados</span>
+        </h4>
+        <ul
+          class="courses-list"
+          *ngIf="
+            selectedUser.coursesList && selectedUser.coursesList.length > 0;
+            else noCourses
+          "
+        >
+          <li *ngFor="let item of selectedUser.coursesList">
+            <button
+              type="button"
+              class="detail-nav-item"
+              (click)="navigateToCourse(item)"
+            >
+              <div
+                class="course-row-content"
+                *ngIf="item.cursoId || item.curso_id; else isCourse"
+              >
+                <strong>{{
+                  item.courseTitle ||
+                    item.titulo_curso ||
+                    "Curso " + (item.cursoId || item.curso_id)
+                }}</strong>
+                <span class="detail-nav-end">
+                  <span class="course-role badge-participant"
+                    >Participante</span
+                  >
+                  <i
+                    class="pi pi-chevron-right detail-nav-chevron"
+                    aria-hidden="true"
+                  ></i>
+                </span>
+              </div>
+              <ng-template #isCourse>
+                <div class="course-row-content">
+                  <strong>{{ item.title }}</strong>
+                  <span class="detail-nav-end">
+                    <span class="course-role badge-teacher">Docente</span>
+                    <i
+                      class="pi pi-chevron-right detail-nav-chevron"
+                      aria-hidden="true"
+                    ></i>
+                  </span>
+                </div>
+              </ng-template>
+            </button>
+          </li>
+        </ul>
+        <ng-template #noCourses>
+          <p class="text-muted detail-no-margin">
+            No está asociado a ningún curso.
+          </p>
+        </ng-template>
+      </ng-container>
+
+      <ng-container *ngIf="isExternalTeacher(selectedUser)">
+        <hr class="detail-divider detail-divider--compact" />
+        <h4 class="detail-subtitle edit-section-heading">
+          <i class="pi pi-file" aria-hidden="true"></i>
+          <span>Material subido</span>
+        </h4>
+        <p *ngIf="loadingExternalMaterials" class="text-muted detail-no-margin">
+          Cargando materiales subidos…
         </p>
-      </ng-template>
+        <ul
+          class="courses-list"
+          *ngIf="
+            !loadingExternalMaterials && externalTeacherMaterials.length > 0;
+            else noExternalMaterials
+          "
+        >
+          <li *ngFor="let mat of externalTeacherMaterials">
+            <button
+              type="button"
+              class="detail-nav-item"
+              (click)="navigateToExternalMaterial(mat)"
+            >
+              <div class="course-row-content">
+                <div class="material-row-info">
+                  <strong>{{ mat.titulo }}</strong>
+                  <span class="material-meta">
+                    {{ mat.archivoNombre }}
+                    <ng-container *ngIf="mat.fechaSubida">
+                      · {{ mat.fechaSubida | date: "dd/MM/yyyy" }}
+                    </ng-container>
+                  </span>
+                </div>
+                <span class="detail-nav-end">
+                  <span
+                    class="course-role"
+                    [ngClass]="{
+                      'badge-material-approved':
+                        mat.estadoModeracion === 'aprobado',
+                      'badge-material-pending':
+                        mat.estadoModeracion === 'pendiente',
+                      'badge-material-rejected':
+                        mat.estadoModeracion === 'rechazado',
+                    }"
+                  >
+                    {{ formatMaterialModerationStatus(mat.estadoModeracion) }}
+                  </span>
+                  <i
+                    class="pi pi-chevron-right detail-nav-chevron"
+                    aria-hidden="true"
+                  ></i>
+                </span>
+              </div>
+            </button>
+          </li>
+        </ul>
+        <ng-template #noExternalMaterials>
+          <p
+            *ngIf="!loadingExternalMaterials"
+            class="text-muted detail-no-margin"
+          >
+            No subió materiales todavía.
+          </p>
+        </ng-template>
+      </ng-container>
+
+      <ng-container *ngIf="isCompanyUser(selectedUser)">
+        <hr class="detail-divider detail-divider--compact" />
+        <h4 class="detail-subtitle edit-section-heading">
+          <i class="pi pi-briefcase" aria-hidden="true"></i>
+          <span>Ofertas laborales activas</span>
+        </h4>
+        <p *ngIf="loadingCompanyOffers" class="text-muted detail-no-margin">
+          Cargando ofertas activas…
+        </p>
+        <ul
+          class="courses-list"
+          *ngIf="
+            !loadingCompanyOffers && companyActiveOffers.length > 0;
+            else noCompanyOffers
+          "
+        >
+          <li *ngFor="let offer of companyActiveOffers">
+            <button
+              type="button"
+              class="detail-nav-item"
+              (click)="navigateToJobOffer(offer)"
+            >
+              <div class="course-row-content">
+                <div class="material-row-info">
+                  <strong>{{ offer.titulo }}</strong>
+                  <span class="material-meta">
+                    {{ offer.ubicacion }}
+                    <ng-container *ngIf="offer.modalidad">
+                      · {{ offer.modalidad }}
+                    </ng-container>
+                    <ng-container *ngIf="offer.tipo_empleo">
+                      · {{ offer.tipo_empleo }}
+                    </ng-container>
+                    <ng-container *ngIf="offer.vacantes">
+                      · {{ offer.vacantes }}
+                      {{ offer.vacantes === 1 ? "vacante" : "vacantes" }}
+                    </ng-container>
+                  </span>
+                </div>
+                <span class="detail-nav-end">
+                  <span class="course-role badge-material-approved"
+                    >Activa</span
+                  >
+                  <i
+                    class="pi pi-chevron-right detail-nav-chevron"
+                    aria-hidden="true"
+                  ></i>
+                </span>
+              </div>
+            </button>
+          </li>
+        </ul>
+        <ng-template #noCompanyOffers>
+          <p *ngIf="!loadingCompanyOffers" class="text-muted detail-no-margin">
+            No tiene ofertas laborales activas.
+          </p>
+        </ng-template>
+      </ng-container>
     </div>
     <ng-template pTemplate="footer">
       <div class="modal-footer-actions" *ngIf="selectedUser">
