@@ -129,7 +129,12 @@ export class AsistenciaPersonalComponent implements OnInit {
         .pipe(
           map((list) =>
             (list ?? []).map((p) =>
-              itemParticipante(p.participanteId, p.nombre, p.apellido, p.cursos),
+              itemParticipante(
+                p.participanteId,
+                p.nombre,
+                p.apellido,
+                p.cursos,
+              ),
             ),
           ),
         );

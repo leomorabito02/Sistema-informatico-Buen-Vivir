@@ -47,7 +47,12 @@ describe("AsistenciaPersonalComponent", () => {
           apellido: "Ríos",
           cursos: ["Huerta", "Panadería"],
         },
-        { participanteId: "p-8", nombre: "Ana", apellido: "Paz", cursos: ["Huerta"] },
+        {
+          participanteId: "p-8",
+          nombre: "Ana",
+          apellido: "Paz",
+          cursos: ["Huerta"],
+        },
       ]),
     );
     const reporteVacio = {
@@ -62,7 +67,9 @@ describe("AsistenciaPersonalComponent", () => {
       },
       cursos: [],
     };
-    education.getParticipantPersonalAttendance.and.returnValue(of(reporteVacio));
+    education.getParticipantPersonalAttendance.and.returnValue(
+      of(reporteVacio),
+    );
     education.getTeacherParticipantAttendance.and.returnValue(of(reporteVacio));
 
     TestBed.configureTestingModule({

@@ -160,7 +160,10 @@
             @for (r of e.recipients; track r.user_id) {
               <li class="invitado">
                 <span>{{ r.name }}</span>
-                <span class="respuesta" [attr.data-r]="r.response || 'pendiente'">
+                <span
+                  class="respuesta"
+                  [attr.data-r]="r.response || 'pendiente'"
+                >
                   {{ textoRespuesta(r.response) }}
                 </span>
               </li>
