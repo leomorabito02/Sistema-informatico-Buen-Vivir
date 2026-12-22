@@ -10,7 +10,9 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
+import { Observable, map } from "rxjs";
 import { EducationService } from "../../../services/education.service";
+import { AuthService } from "../../../services/auth.service";
 import { ParticipanteResumen } from "../../../core/models/education.model";
 import { etiquetaParticipante } from "../../../shared/components/participant-picker.component";
 import { LoadingStateComponent } from "../../../shared/components/loading-state.component";
@@ -23,12 +25,34 @@ interface ActiveParticipantItem {
   participanteId: string;
   nombreCompleto: string;
   iniciales: string;
+  /** Para el docente: sus cursos en los que está inscripto. */
+  cursos?: string[];
+}
+
+function itemParticipante(
+  participanteId: string,
+  nombreRaw?: string,
+  apellidoRaw?: string,
+  cursos?: string[],
+): ActiveParticipantItem {
+  const nombre = nombreRaw?.trim() ?? "";
+  const apellido = apellidoRaw?.trim() ?? "";
+  const nombreCompleto = `${nombre} ${apellido}`.trim() || participanteId;
+  const iniciales = (
+    (nombre[0] ?? "") + (apellido[0] ?? "") ||
+    nombreCompleto[0] ||
+    "P"
+  ).toUpperCase();
+  return { participanteId, nombreCompleto, iniciales, cursos };
 }
 
 /**
  * Staff page for viewing and exporting a participant's consolidated attendance
  * (daily center attendance and course activity submissions). Lists all active,
  * non-blocked participants directly to skip an extra lookup step.
+ *
+ * El docente interno ve solo a los participantes de sus cursos y solo las entregas en
+ * esos cursos, sin la asistencia diaria al centro.
  */
 @Component({
   selector: "app-asistencia-personal",
@@ -49,6 +73,7 @@ export class AsistenciaPersonalComponent implements OnInit {
   private readonly panelSection?: ElementRef<HTMLElement>;
 
   private readonly education = inject(EducationService);
+  private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -60,6 +85,8 @@ export class AsistenciaPersonalComponent implements OnInit {
 
   selectedParticipanteId = "";
   selectedParticipanteNombre = "";
+  /** Docente interno: ve solo sus cursos. */
+  esDocente = false;
 
   get filteredParticipants(): ActiveParticipantItem[] {
     const q = this.searchTerm.trim().toLowerCase();
@@ -82,35 +109,57 @@ export class AsistenciaPersonalComponent implements OnInit {
       this.selectedParticipanteId = queryId;
       this.selectedParticipanteNombre = queryNombre;
     }
-    this.loadParticipants();
+    this.auth
+      .isAuthenticated()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (me) => {
+          this.esDocente =
+            (me.role_id ?? me.user?.role_id ?? "") === "role_teacher";
+          this.loadParticipants();
+        },
+        error: () => this.loadParticipants(),
+      });
+  }
+
+  private participantes$(): Observable<ActiveParticipantItem[]> {
+    if (this.esDocente) {
+      return this.education
+        .listMyParticipants()
+        .pipe(
+          map((list) =>
+            (list ?? []).map((p) =>
+              itemParticipante(
+                p.participanteId,
+                p.nombre,
+                p.apellido,
+                p.cursos,
+              ),
+            ),
+          ),
+        );
+    }
+    return this.education
+      .getGeneralAttendance(todayYMD())
+      .pipe(
+        map((list) =>
+          (list ?? []).map((p) =>
+            itemParticipante(p.participanteId, p.nombre, p.apellido),
+          ),
+        ),
+      );
   }
 
   loadParticipants(): void {
     this.loadingParticipants = true;
     this.error = "";
-    this.education
-      .getGeneralAttendance(todayYMD())
+    this.participantes$()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (list) => {
-          this.participants = (list ?? [])
-            .map((p) => {
-              const nombre = p.nombre?.trim() ?? "";
-              const apellido = p.apellido?.trim() ?? "";
-              const nombreCompleto =
-                `${nombre} ${apellido}`.trim() || p.participanteId;
-              const iniciales = (
-                (nombre[0] ?? "") + (apellido[0] ?? "") ||
-                nombreCompleto[0] ||
-                "P"
-              ).toUpperCase();
-              return {
-                participanteId: p.participanteId,
-                nombreCompleto,
-                iniciales,
-              };
-            })
-            .sort((a, b) => a.nombreCompleto.localeCompare(b.nombreCompleto));
+          this.participants = list.sort((a, b) =>
+            a.nombreCompleto.localeCompare(b.nombreCompleto),
+          );
           this.loadingParticipants = false;
           this.applyInitialSelection();
         },

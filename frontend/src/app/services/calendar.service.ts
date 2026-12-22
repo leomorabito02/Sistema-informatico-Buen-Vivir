@@ -4,6 +4,9 @@ import { Observable, catchError, map, throwError } from "rxjs";
 import { environment } from "../../environments/environment";
 import { withSkipGlobalError } from "../core/interceptors/error.interceptor";
 
+/** Respuesta de un invitado a un evento. */
+export type RespuestaEvento = "pendiente" | "aceptado" | "rechazado";
+
 export interface Evento {
   id: string;
   title: string;
@@ -13,8 +16,10 @@ export interface Evento {
   ends_at: string;
   creator_name: string;
   can_edit: boolean;
+  /** Respuesta del usuario, si está invitado al evento. */
+  my_response?: RespuestaEvento;
   /** Solo viene si el usuario puede editar el evento. */
-  recipients?: { user_id: string; name: string }[];
+  recipients?: { user_id: string; name: string; response?: RespuestaEvento }[];
 }
 
 export interface EventoInput {
@@ -67,6 +72,20 @@ export class CalendarService {
   eliminar(id: string): Observable<void> {
     return this.http
       .delete<void>(this.url(id), this.opciones)
+      .pipe(catchError(this.handleError));
+  }
+
+  /** El invitado acepta o rechaza el evento. */
+  responder(
+    id: string,
+    respuesta: Exclude<RespuestaEvento, "pendiente">,
+  ): Observable<Evento> {
+    return this.http
+      .put<Evento>(
+        `${this.url(id)}/response`,
+        { response: respuesta },
+        this.opciones,
+      )
       .pipe(catchError(this.handleError));
   }
 

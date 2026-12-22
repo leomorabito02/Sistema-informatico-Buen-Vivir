@@ -43,6 +43,10 @@ func (participantesFalsos) AsistenciaPersonal(_ context.Context, id, desde, hast
 	return &models.PersonalAttendanceReport{ParticipanteID: id, Desde: desde, Hasta: hasta}, nil
 }
 
+func (participantesFalsos) AsistenciaPersonalEnCursos(_ context.Context, id, desde, hasta, _ string, _ []string) (*models.PersonalAttendanceReport, error) {
+	return &models.PersonalAttendanceReport{ParticipanteID: id, Desde: desde, Hasta: hasta}, nil
+}
+
 type auditoriaFalsa struct{}
 
 func (auditoriaFalsa) List(_ context.Context, f services.FiltroAuditoria, _ string) ([]models.RegistroAuditoria, error) {

@@ -123,10 +123,11 @@ func (r *materialRepository) Delete(ctx context.Context, id string) error {
 }
 
 func (r *materialRepository) UploadAndCreate(ctx context.Context, title, materialType, fileName, contentType string, data []byte) (*models.Material, error) {
-	assetID, err := r.client.UploadAsset(ctx, title, fileName, contentType, data)
+	asset, err := r.client.uploadAssetRef(ctx, title, fileName, contentType, data)
 	if err != nil {
 		return nil, err
 	}
+	assetID := asset.ID
 
 	locale := r.client.Locale()
 	fields := map[string]any{
@@ -152,7 +153,7 @@ func (r *materialRepository) UploadAndCreate(ctx context.Context, title, materia
 		ID:    created.Sys.ID,
 		Title: title,
 		Type:  materialType,
-		File:  &models.AssetRef{ID: assetID},
+		File:  &asset,
 	}
 	return &m, nil
 }

@@ -9,6 +9,7 @@ import { of } from "rxjs";
 import { MessageService } from "primeng/api";
 import { AsistenciaPersonalComponent } from "./asistencia-personal.component";
 import { EducationService } from "../../../services/education.service";
+import { AuthService } from "../../../services/auth.service";
 import { GeneralAttendance } from "../../../core/models/education.model";
 
 describe("AsistenciaPersonalComponent", () => {
@@ -29,26 +30,47 @@ describe("AsistenciaPersonalComponent", () => {
   function setup(
     queryParams: Record<string, string> = {},
     list: GeneralAttendance[] = activeParticipants,
+    rol = "role_admin",
   ) {
     education = jasmine.createSpyObj<EducationService>("EducationService", [
       "getGeneralAttendance",
       "getParticipantPersonalAttendance",
+      "listMyParticipants",
+      "getTeacherParticipantAttendance",
     ]);
     education.getGeneralAttendance.and.returnValue(of(list));
-    education.getParticipantPersonalAttendance.and.returnValue(
-      of({
-        participanteId: "p-1",
-        resumenCentro: { total: 0, presentes: 0, ausentes: 0, porcentaje: 0 },
-        asistenciaCentro: [],
-        resumenCursos: {
-          cursosTotal: 0,
-          actividadesTotal: 0,
-          actividadesEntregadas: 0,
-          porcentaje: 0,
+    education.listMyParticipants.and.returnValue(
+      of([
+        {
+          participanteId: "p-7",
+          nombre: "Sol",
+          apellido: "Ríos",
+          cursos: ["Huerta", "Panadería"],
         },
-        cursos: [],
-      }),
+        {
+          participanteId: "p-8",
+          nombre: "Ana",
+          apellido: "Paz",
+          cursos: ["Huerta"],
+        },
+      ]),
     );
+    const reporteVacio = {
+      participanteId: "p-1",
+      resumenCentro: { total: 0, presentes: 0, ausentes: 0, porcentaje: 0 },
+      asistenciaCentro: [],
+      resumenCursos: {
+        cursosTotal: 0,
+        actividadesTotal: 0,
+        actividadesEntregadas: 0,
+        porcentaje: 0,
+      },
+      cursos: [],
+    };
+    education.getParticipantPersonalAttendance.and.returnValue(
+      of(reporteVacio),
+    );
+    education.getTeacherParticipantAttendance.and.returnValue(of(reporteVacio));
 
     TestBed.configureTestingModule({
       imports: [AsistenciaPersonalComponent, NoopAnimationsModule],
@@ -56,6 +78,10 @@ describe("AsistenciaPersonalComponent", () => {
         provideRouter([]),
         MessageService,
         { provide: EducationService, useValue: education },
+        {
+          provide: AuthService,
+          useValue: { isAuthenticated: () => of({ role_id: rol }) },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -127,5 +153,39 @@ describe("AsistenciaPersonalComponent", () => {
     // Assert
     expect(component.selectedParticipanteId).toBe("p-2");
     expect(component.selectedParticipanteNombre).toBe("Luis Gómez");
+  });
+
+  describe("docente interno", () => {
+    it("lista solo a los participantes de sus cursos, con sus cursos", () => {
+      setup({}, activeParticipants, "role_teacher");
+
+      expect(component.esDocente).toBeTrue();
+      expect(education.getGeneralAttendance).not.toHaveBeenCalled();
+      expect(component.participants.map((p) => p.participanteId)).toEqual([
+        "p-8",
+        "p-7",
+      ]);
+      expect(fixture.nativeElement.textContent).toContain("Huerta · Panadería");
+    });
+
+    it("el panel pide solo sus cursos, sin la asistencia diaria al centro", () => {
+      setup({}, activeParticipants, "role_teacher");
+
+      component.selectParticipant(component.participants[0], false);
+      fixture.detectChanges();
+
+      const panel = fixture.nativeElement.querySelector(
+        "app-asistencia-personal-panel",
+      );
+      expect(panel).not.toBeNull();
+      expect(education.getTeacherParticipantAttendance).toHaveBeenCalled();
+      expect(education.getParticipantPersonalAttendance).not.toHaveBeenCalled();
+    });
+
+    it("admin sigue viendo a todos los participantes activos", () => {
+      setup();
+      expect(component.esDocente).toBeFalse();
+      expect(education.listMyParticipants).not.toHaveBeenCalled();
+    });
   });
 });

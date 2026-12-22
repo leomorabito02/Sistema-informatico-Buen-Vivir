@@ -55,9 +55,13 @@ describe("AsistenciaPersonalPanelComponent", () => {
   beforeEach(async () => {
     education = jasmine.createSpyObj<EducationService>("EducationService", [
       "getParticipantPersonalAttendance",
+      "getTeacherParticipantAttendance",
     ]);
     education.getParticipantPersonalAttendance.and.returnValue(
       of(sampleReport),
+    );
+    education.getTeacherParticipantAttendance.and.returnValue(
+      of({ ...sampleReport, asistenciaCentro: [] }),
     );
 
     await TestBed.configureTestingModule({
@@ -129,5 +133,32 @@ describe("AsistenciaPersonalPanelComponent", () => {
     // Assert
     expect(component.rangoValido).toBeFalse();
     expect(education.getParticipantPersonalAttendance).not.toHaveBeenCalled();
+  });
+
+  it("modo docente: pide solo sus cursos y no muestra la asistencia al centro", () => {
+    component.participanteId = "part-1";
+    component.soloCursos = true;
+
+    component.ngOnChanges({
+      participanteId: {
+        currentValue: "part-1",
+        previousValue: "",
+        firstChange: true,
+        isFirstChange: () => true,
+      },
+    });
+    fixture.detectChanges();
+
+    expect(education.getTeacherParticipantAttendance).toHaveBeenCalledWith(
+      "part-1",
+      "",
+      "",
+    );
+    expect(education.getParticipantPersonalAttendance).not.toHaveBeenCalled();
+    const texto: string = fixture.nativeElement.textContent;
+    expect(texto).not.toContain("Asistencia diaria al centro");
+    expect(texto).not.toContain("Asistencias diarias al centro");
+    expect(texto).toContain("Entrega de trabajos por cursos");
+    expect(texto).toContain("Huerta");
   });
 });

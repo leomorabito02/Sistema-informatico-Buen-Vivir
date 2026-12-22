@@ -30,6 +30,7 @@ type Controllers struct {
 	Auditoria         *controllers.AuditoriaController
 	Progress          *controllers.ProgressController
 	CVAchievements    *controllers.CVAchievementsController
+	DocenteAsistencia *controllers.DocenteAsistenciaController
 }
 
 func RegisterRoutes(
@@ -139,6 +140,11 @@ func RegisterRoutes(
 			r.Get("/actividades/{actividadId}/asistencia", ctrls.Docente.ListAttendance)
 			r.Get("/cursos/{cursoId}/inscriptos", ctrls.Docente.ListEnrollments)
 			r.Get("/cursos/{cursoId}/progreso", ctrls.Docente.GetProgress)
+			// Asistencia personal de los participantes de sus cursos.
+			if ctrls.DocenteAsistencia != nil {
+				r.Get("/participantes", ctrls.DocenteAsistencia.ListParticipantes)
+				r.Get("/participantes/{id}/asistencia-personal", ctrls.DocenteAsistencia.AsistenciaPersonal)
+			}
 		})
 
 		// -- participante: sus cursos, actividades y entregas. El participanteId sale del

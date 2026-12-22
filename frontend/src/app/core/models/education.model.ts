@@ -66,7 +66,7 @@ export function portadaUrl(
 
 /** Devuelve el enlace efectivo de un material: el archivo subido o la URL externa. */
 export function materialHref(m: Material): string | null {
-  return m.file?.url ?? m.url ?? null;
+  return m.file?.url || m.url || null;
 }
 
 export type CourseMode = "Presencial" | "Virtual" | "Mixta";
@@ -349,6 +349,15 @@ export interface PersonalCourseSubmissionView {
   actividadesEntregadas: number;
   porcentajeEntrega: number;
   actividades: PersonalActivityStatus[];
+}
+
+/** Participante inscripto en algún curso del docente (`GET /api/docente/participantes`). */
+export interface ParticipanteDeDocente {
+  participanteId: string;
+  nombre?: string;
+  apellido?: string;
+  /** Títulos de los cursos del docente en los que está inscripto. */
+  cursos: string[];
 }
 
 /** Consolidated personal attendance response (`GET /api/participants/{id}/asistencia-personal`). */

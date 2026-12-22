@@ -59,6 +59,7 @@ describe("CalendarioComponent", () => {
       "editar",
       "eliminar",
       "buscarInvitados",
+      "responder",
     ]);
     service.listar.and.returnValue(of([evento()]));
     service.crear.and.returnValue(of(evento()));
@@ -190,5 +191,51 @@ describe("CalendarioComponent", () => {
     service.listar.and.returnValue(throwError(() => new Error("sin conexión")));
     const { fixture } = crear();
     expect(fixture.nativeElement.textContent).toContain("sin conexión");
+  });
+
+  describe("respuesta del invitado", () => {
+    const futuro = () =>
+      evento({
+        can_edit: false,
+        recipients: undefined,
+        my_response: "pendiente",
+        starts_at: new Date(Date.now() + 86400000).toISOString(),
+        ends_at: new Date(Date.now() + 90000000).toISOString(),
+      });
+
+    it("el invitado puede aceptar un evento que no terminó", () => {
+      const { c } = crear({ rol: "role_participant" });
+      const e = futuro();
+      service.responder.and.returnValue(of({ ...e, my_response: "aceptado" }));
+      c.verDetalle(e);
+      expect(c.puedeResponder(e)).toBeTrue();
+      c.responder(e, "aceptado");
+      expect(service.responder).toHaveBeenCalledWith("evt-1", "aceptado");
+      expect(c.detalle?.my_response).toBe("aceptado");
+    });
+
+    it("quien creó el evento o un evento terminado no muestran los botones", () => {
+      const { c } = crear();
+      expect(c.puedeResponder(evento())).toBeFalse();
+      expect(
+        c.puedeResponder(evento({ can_edit: false, my_response: "pendiente" })),
+      ).toBeFalse();
+    });
+
+    it("si falla, avisa y deja responder de nuevo", () => {
+      const { c } = crear({ rol: "role_participant" });
+      service.responder.and.returnValue(
+        throwError(() => new Error("El evento ya terminó.")),
+      );
+      c.responder(futuro(), "rechazado");
+      expect(c.respondiendo).toBeFalse();
+    });
+
+    it("muestra la respuesta de cada invitado a quien creó el evento", () => {
+      const { c } = crear();
+      expect(c.textoRespuesta("aceptado")).toBe("Asiste");
+      expect(c.textoRespuesta("rechazado")).toBe("No asiste");
+      expect(c.textoRespuesta(undefined)).toBe("Sin responder");
+    });
   });
 });

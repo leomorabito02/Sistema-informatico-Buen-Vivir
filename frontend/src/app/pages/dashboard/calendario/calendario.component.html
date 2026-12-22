@@ -117,7 +117,12 @@
 </div>
 
 <ng-template #chip let-e="e" let-dia="dia">
-  <button type="button" class="evento" (click)="verDetalle(e)">
+  <button
+    type="button"
+    class="evento"
+    [class.rechazado]="e.my_response === 'rechazado'"
+    (click)="verDetalle(e)"
+  >
     @if (hora(e, dia); as h) {
       <span class="hora">{{ h }}</span>
     }
@@ -153,12 +158,47 @@
         <dd>
           <ul>
             @for (r of e.recipients; track r.user_id) {
-              <li>{{ r.name }}</li>
+              <li class="invitado">
+                <span>{{ r.name }}</span>
+                <span
+                  class="respuesta"
+                  [attr.data-r]="r.response || 'pendiente'"
+                >
+                  {{ textoRespuesta(r.response) }}
+                </span>
+              </li>
             }
           </ul>
         </dd>
       }
+      @if (e.my_response) {
+        <dt>Tu respuesta</dt>
+        <dd>
+          <span class="respuesta" [attr.data-r]="e.my_response">
+            {{ textoRespuesta(e.my_response) }}
+          </span>
+        </dd>
+      }
     </dl>
+    @if (puedeResponder(e)) {
+      <div class="acciones">
+        <p-button
+          label="Rechazar"
+          icon="pi pi-times"
+          severity="secondary"
+          [outlined]="e.my_response !== 'rechazado'"
+          [disabled]="respondiendo || e.my_response === 'rechazado'"
+          (onClick)="responder(e, 'rechazado')"
+        ></p-button>
+        <p-button
+          label="Aceptar"
+          icon="pi pi-check"
+          [outlined]="e.my_response !== 'aceptado'"
+          [disabled]="respondiendo || e.my_response === 'aceptado'"
+          (onClick)="responder(e, 'aceptado')"
+        ></p-button>
+      </div>
+    }
     @if (e.can_edit) {
       <div class="acciones">
         <p-button

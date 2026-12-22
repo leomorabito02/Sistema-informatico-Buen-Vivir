@@ -27,7 +27,7 @@ export const USUARIOS: Record<Rol, { email: string; menu: string[] }> = {
   },
   docente: {
     email: "e2e.docente@example.com",
-    menu: ["Mis cursos", "Asistencia", "Seguimiento educativo", "Calendario"],
+    menu: ["Mis cursos", "Asistencia", "Asistencia personal", "Calendario"],
   },
   docente_externo: {
     email: "e2e.docente.externo@example.com",

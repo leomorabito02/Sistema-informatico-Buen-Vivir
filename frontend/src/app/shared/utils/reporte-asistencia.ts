@@ -78,6 +78,7 @@ function buildPersonalCourseRows(
 export function reporteAsistenciaPersonal(
   reporte: PersonalAttendanceReport,
   nombreFallback = "",
+  opciones: { soloCursos?: boolean } = {},
 ): ReporteMultiSeccion {
   const nombreApi = `${reporte.nombre ?? ""} ${reporte.apellido ?? ""}`.trim();
   const nombre = nombreApi || nombreFallback || reporte.participanteId;
@@ -92,22 +93,29 @@ export function reporteAsistenciaPersonal(
   ]);
   const filasCursos = buildPersonalCourseRows(reporte.cursos);
 
+  const seccionCentro = {
+    titulo: "1. Asistencias diarias al centro",
+    resumen: `${c.total} registro(s) — ${Math.round(c.porcentaje)}% de asistencia`,
+    columnas: ["Fecha", "Asistencia", "Observación"],
+    filas: filasCentro,
+  };
+  const lineaCentro = `Asistencia al centro: ${c.presentes} presentes, ${c.ausentes} ausentes de ${c.total} registros (${Math.round(c.porcentaje)}%)`;
+  // El docente interno solo ve las entregas en sus cursos.
+  const soloCursos = !!opciones.soloCursos;
+
   return {
     titulo: `Asistencias personales - ${nombre}`,
     detalle: [
       periodo,
-      `Asistencia al centro: ${c.presentes} presentes, ${c.ausentes} ausentes de ${c.total} registros (${Math.round(c.porcentaje)}%)`,
+      ...(soloCursos ? [] : [lineaCentro]),
       `Trabajos por cursos: ${cur.actividadesEntregadas} de ${cur.actividadesTotal} entregados en ${cur.cursosTotal} curso(s) (${Math.round(cur.porcentaje)}%)`,
     ],
     secciones: [
+      ...(soloCursos ? [] : [seccionCentro]),
       {
-        titulo: "1. Asistencias diarias al centro",
-        resumen: `${c.total} registro(s) — ${Math.round(c.porcentaje)}% de asistencia`,
-        columnas: ["Fecha", "Asistencia", "Observación"],
-        filas: filasCentro,
-      },
-      {
-        titulo: "2. Entrega de trabajos por cursos",
+        titulo: soloCursos
+          ? "Entrega de trabajos por cursos"
+          : "2. Entrega de trabajos por cursos",
         resumen: `${cur.actividadesEntregadas} de ${cur.actividadesTotal} entregas (${Math.round(cur.porcentaje)}%)`,
         columnas: [
           "Curso",

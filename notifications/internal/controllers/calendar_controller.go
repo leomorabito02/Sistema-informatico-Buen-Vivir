@@ -36,21 +36,28 @@ type calendarRequest struct {
 }
 
 type calendarRecipientDTO struct {
-	UserID string `json:"user_id"`
-	Name   string `json:"name"`
+	UserID   string `json:"user_id"`
+	Name     string `json:"name"`
+	Response string `json:"response"`
+}
+
+type calendarResponseRequest struct {
+	Response string `json:"response"`
 }
 
 // calendarEventDTO lleva los destinatarios solo si quien consulta puede editar el evento.
 type calendarEventDTO struct {
-	ID          string                 `json:"id"`
-	Title       string                 `json:"title"`
-	Description string                 `json:"description"`
-	Location    string                 `json:"location"`
-	StartsAt    time.Time              `json:"starts_at"`
-	EndsAt      time.Time              `json:"ends_at"`
-	CreatorName string                 `json:"creator_name"`
-	CanEdit     bool                   `json:"can_edit"`
-	Recipients  []calendarRecipientDTO `json:"recipients,omitempty"`
+	ID          string    `json:"id"`
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	Location    string    `json:"location"`
+	StartsAt    time.Time `json:"starts_at"`
+	EndsAt      time.Time `json:"ends_at"`
+	CreatorName string    `json:"creator_name"`
+	CanEdit     bool      `json:"can_edit"`
+	// MyResponse es la respuesta de quien consulta, si está invitado.
+	MyResponse string                 `json:"my_response,omitempty"`
+	Recipients []calendarRecipientDTO `json:"recipients,omitempty"`
 }
 
 func toCalendarDTO(ev *models.CalendarEvent, r *http.Request) calendarEventDTO {
@@ -60,9 +67,12 @@ func toCalendarDTO(ev *models.CalendarEvent, r *http.Request) calendarEventDTO {
 		StartsAt: ev.StartsAt.UTC(), EndsAt: ev.EndsAt.UTC(), CreatorName: ev.CreatorName,
 		CanEdit: ev.CreatorID == userID && services.CanManageCalendar(middlewares.GetUserRole(r.Context())),
 	}
-	if out.CanEdit {
-		for _, rec := range ev.Recipients {
-			out.Recipients = append(out.Recipients, calendarRecipientDTO{UserID: rec.UserID, Name: rec.Name})
+	for _, rec := range ev.Recipients {
+		if rec.UserID == userID {
+			out.MyResponse = rec.Response
+		}
+		if out.CanEdit {
+			out.Recipients = append(out.Recipients, calendarRecipientDTO{UserID: rec.UserID, Name: rec.Name, Response: rec.Response})
 		}
 	}
 	return out
@@ -136,6 +146,23 @@ func (c *CalendarController) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// Respond responde PUT /api/v1/calendar/events/{id}/response: el invitado acepta o
+// rechaza el evento ({"response": "aceptado" | "rechazado"}).
+func (c *CalendarController) Respond(w http.ResponseWriter, r *http.Request) {
+	var req calendarResponseRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxCalendarBody)).Decode(&req); err != nil {
+		calendarJSON(w, http.StatusBadRequest, map[string]string{"error": "La respuesta es inválida."})
+		return
+	}
+	userID, _ := middlewares.GetUserID(r.Context())
+	ev, err := c.service.Respond(r.Context(), r.PathValue("id"), userID, req.Response)
+	if err != nil {
+		calendarError(w, err)
+		return
+	}
+	calendarJSON(w, http.StatusOK, toCalendarDTO(ev, r))
 }
 
 // Reminders responde POST /internal/calendar/reminders, que llama la tarea programada.

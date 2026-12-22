@@ -31,6 +31,9 @@ type CalendarRepository interface {
 	// lo había marcado.
 	ClaimReminder(ctx context.Context, id string, at time.Time) (bool, error)
 	ReleaseReminder(ctx context.Context, id string) error
+	// SetResponse guarda la respuesta de un invitado. Devuelve ErrEventNotFound si el
+	// usuario no está invitado a ese evento.
+	SetResponse(ctx context.Context, eventID, userID, response string, at time.Time) error
 }
 
 type calendarRepository struct {
@@ -167,6 +170,19 @@ func (r *calendarRepository) ReleaseReminder(ctx context.Context, id string) err
 		Where("id = ?", id).UpdateColumn("reminded_at", nil).Error
 }
 
+func (r *calendarRepository) SetResponse(ctx context.Context, eventID, userID, response string, at time.Time) error {
+	res := r.db.WithContext(ctx).Model(&models.CalendarEventRecipient{}).
+		Where("event_id = ? AND user_id = ?", eventID, userID).
+		Updates(map[string]any{"response": response, "responded_at": at})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return ErrEventNotFound
+	}
+	return nil
+}
+
 type memoryCalendarRepository struct {
 	mu  sync.Mutex
 	evs map[string]models.CalendarEvent
@@ -249,4 +265,24 @@ func (m *memoryCalendarRepository) ReleaseReminder(_ context.Context, id string)
 		m.evs[id] = ev
 	}
 	return nil
+}
+
+func (m *memoryCalendarRepository) SetResponse(_ context.Context, eventID, userID, response string, at time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ev, ok := m.evs[eventID]
+	if !ok {
+		return ErrEventNotFound
+	}
+	recipients := append([]models.CalendarEventRecipient(nil), ev.Recipients...)
+	for i := range recipients {
+		if recipients[i].UserID == userID {
+			recipients[i].Response = response
+			recipients[i].RespondedAt = &at
+			ev.Recipients = recipients
+			m.evs[eventID] = ev
+			return nil
+		}
+	}
+	return ErrEventNotFound
 }

@@ -169,5 +169,13 @@ describe("reporte-asistencia", () => {
     expect(csv).toContain("Entregado");
     expect(csv).toContain("Sin entregar");
     expect((await leer(pdf)).startsWith("%PDF")).toBeTrue();
+
+    // El docente interno descarga solo las entregas de sus cursos.
+    const docente = reporteAsistenciaPersonal(data, "", { soloCursos: true });
+    const csvDocente = await leer(generarCsvMultiSeccion(docente));
+    expect(docente.secciones).toHaveSize(1);
+    expect(csvDocente).not.toContain("Asistencias diarias al centro");
+    expect(csvDocente).not.toContain("Asistencia al centro:");
+    expect(csvDocente).toContain("Entrega de trabajos por cursos");
   });
 });

@@ -8,7 +8,10 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
+
+	"buenvivir/education/internal/models"
 )
 
 // defaultUploadBaseURL es el host de la Upload API de Contentful (los tests lo reemplazan).
@@ -27,9 +30,17 @@ const (
 //  4. esperar a que el procesamiento termine (poll)
 //  5. publicar el Asset
 func (c *ContentfulClient) UploadAsset(ctx context.Context, title, fileName, contentType string, data []byte) (string, error) {
+	ref, err := c.uploadAssetRef(ctx, title, fileName, contentType, data)
+	return ref.ID, err
+}
+
+// uploadAssetRef hace lo mismo que UploadAsset pero devuelve también la
+// URL del archivo, para que quien lo subió pueda abrirlo sin recargar.
+func (c *ContentfulClient) uploadAssetRef(ctx context.Context, title, fileName, contentType string, data []byte) (models.AssetRef, error) {
+	fail := func(err error) (models.AssetRef, error) { return models.AssetRef{}, err }
 	uploadID, err := c.uploadBinary(ctx, data)
 	if err != nil {
-		return "", fmt.Errorf("no se pudo subir el archivo a Contentful: %w", err)
+		return fail(fmt.Errorf("no se pudo subir el archivo a Contentful: %w", err))
 	}
 
 	assetBody, _ := json.Marshal(map[string]any{
@@ -46,7 +57,7 @@ func (c *ContentfulClient) UploadAsset(ctx context.Context, title, fileName, con
 	})
 	body, _, err := c.doCMA(ctx, http.MethodPost, "/assets", nil, assetBody)
 	if err != nil {
-		return "", err
+		return fail(err)
 	}
 	var created struct {
 		Sys struct {
@@ -55,23 +66,24 @@ func (c *ContentfulClient) UploadAsset(ctx context.Context, title, fileName, con
 		} `json:"sys"`
 	}
 	if err := json.Unmarshal(body, &created); err != nil || created.Sys.ID == "" {
-		return "", fmt.Errorf("respuesta inesperada al crear el asset: %s", string(body))
+		return fail(fmt.Errorf("respuesta inesperada al crear el asset: %s", string(body)))
 	}
 
 	if _, _, err := c.doCMA(ctx, http.MethodPut,
 		fmt.Sprintf("/assets/%s/files/%s/process", created.Sys.ID, c.locale),
 		map[string]string{"X-Contentful-Version": strconv.Itoa(created.Sys.Version)}, nil); err != nil {
-		return "", fmt.Errorf("no se pudo iniciar el procesamiento del asset: %w", err)
+		return fail(fmt.Errorf("no se pudo iniciar el procesamiento del asset: %w", err))
 	}
 
 	// 4. poll hasta que fields.file[locale].url exista
 	version := created.Sys.Version + 1
 	processed := false
+	fileURL := ""
 	for i := 0; i < 25; i++ {
 		time.Sleep(800 * time.Millisecond)
 		b, _, err := c.doCMA(ctx, http.MethodGet, assetsPathPrefix+created.Sys.ID, nil, nil)
 		if err != nil {
-			return "", err
+			return fail(err)
 		}
 		var a struct {
 			Sys struct {
@@ -84,24 +96,34 @@ func (c *ContentfulClient) UploadAsset(ctx context.Context, title, fileName, con
 			} `json:"fields"`
 		}
 		if err := json.Unmarshal(b, &a); err != nil {
-			return "", err
+			return fail(err)
 		}
 		if f, ok := a.Fields.File[c.locale]; ok && f.URL != "" {
 			version = a.Sys.Version
+			fileURL = f.URL
 			processed = true
 			break
 		}
 	}
 	if !processed {
-		return "", fmt.Errorf("el archivo no terminó de procesarse en Contentful (reintentá)")
+		return fail(fmt.Errorf("el archivo no terminó de procesarse en Contentful (reintentá)"))
 	}
 
 	if _, _, err := c.doCMA(ctx, http.MethodPut, assetsPathPrefix+created.Sys.ID+publishedPathSuffix,
 		map[string]string{"X-Contentful-Version": strconv.Itoa(version)}, nil); err != nil {
-		return "", fmt.Errorf("el asset se subió pero no se pudo publicar: %w", err)
+		return fail(fmt.Errorf("el asset se subió pero no se pudo publicar: %w", err))
 	}
 
-	return created.Sys.ID, nil
+	if strings.HasPrefix(fileURL, "//") {
+		fileURL = "https:" + fileURL
+	}
+	return models.AssetRef{
+		ID:          created.Sys.ID,
+		Title:       title,
+		URL:         fileURL,
+		FileName:    fileName,
+		ContentType: contentType,
+	}, nil
 }
 
 func (c *ContentfulClient) uploadBinary(ctx context.Context, data []byte) (string, error) {

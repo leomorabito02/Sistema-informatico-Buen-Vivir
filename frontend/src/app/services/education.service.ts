@@ -36,6 +36,7 @@ import {
   ParticipantProgress,
   ParticipanteResumen,
   PersonalAttendanceReport,
+  ParticipanteDeDocente,
   PublicCVAchievements,
   RegistroAuditoria,
   Submission,
@@ -609,6 +610,35 @@ export class EducationService {
       .get<HistorialCurso[]>(
         `${this.base}/api/participants/${participanteId}/asistencia`,
         { withCredentials: true },
+      )
+      .pipe(catchError(this.handleError));
+  }
+
+  /** Participantes inscriptos en los cursos del docente interno autenticado. */
+  listMyParticipants(): Observable<ParticipanteDeDocente[]> {
+    return this.http
+      .get<ParticipanteDeDocente[]>(`${this.base}/api/docente/participantes`, {
+        withCredentials: true,
+      })
+      .pipe(catchError(this.handleError));
+  }
+
+  /**
+   * Asistencia personal que ve el docente interno: solo las entregas en sus cursos,
+   * sin la asistencia diaria al centro.
+   */
+  getTeacherParticipantAttendance(
+    participanteId: string,
+    desde = "",
+    hasta = "",
+  ): Observable<PersonalAttendanceReport> {
+    let params = new HttpParams();
+    if (desde.trim()) params = params.set("desde", desde.trim());
+    if (hasta.trim()) params = params.set("hasta", hasta.trim());
+    return this.http
+      .get<PersonalAttendanceReport>(
+        `${this.base}/api/docente/participantes/${encodeURIComponent(participanteId)}/asistencia-personal`,
+        { withCredentials: true, params },
       )
       .pipe(catchError(this.handleError));
   }

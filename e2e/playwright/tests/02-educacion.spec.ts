@@ -145,7 +145,7 @@ test.describe("Educación: del curso nuevo a la asistencia", () => {
     await expect(page.getByText("1 de 1 actividades entregadas")).toBeVisible();
   });
 
-  test("HU-19 / HU-20: el docente ve la entrega en Asistencia y en Seguimiento", async ({ comoRol }) => {
+  test("HU-19 / HU-20: el docente ve la entrega en Asistencia y en Asistencia personal", async ({ comoRol }) => {
     const page = await comoRol("docente");
 
     await page.goto("/dashboard/asistencia");
@@ -154,10 +154,11 @@ test.describe("Educación: del curso nuevo a la asistencia", () => {
     await expect(filaAsistencia.getByLabel(`Entregó ${ACTIVIDAD}`)).toBeVisible();
     await expect(filaAsistencia).toContainText("100%");
 
-    await page.goto("/dashboard/seguimiento");
-    await elegir(page, page.locator("section.filtros p-select").first(), CURSO);
-    const filaSeguimiento = page.locator("tr", { hasText: PARTICIPANTE }).filter({ hasText: CURSO });
-    await expect(filaSeguimiento).toContainText("1 / 1");
+    await page.goto("/dashboard/asistencia-personal");
+    await page.locator("button.participant-card", { hasText: PARTICIPANTE }).click();
+    const bloqueCurso = page.locator(".curso-bloque", { hasText: CURSO });
+    await expect(bloqueCurso).toContainText("1 / 1 entregadas");
+    await expect(page.getByText("Asistencias diarias al centro")).toHaveCount(0);
   });
 
   test("HU-16: el docente elimina un curso que todavía no fue publicado", async ({ comoRol }) => {

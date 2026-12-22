@@ -15,6 +15,7 @@ import {
   CalendarService,
   Evento,
   Invitado,
+  RespuestaEvento,
 } from "../../../services/calendar.service";
 import { ErrorStateComponent } from "../../../shared/components/error-state.component";
 import { formatYMD, parseYMD } from "../../../shared/utils/date-ymd";
@@ -54,6 +55,12 @@ const MESES = [
   "noviembre",
   "diciembre",
 ];
+
+const RESPUESTAS: Record<RespuestaEvento, string> = {
+  pendiente: "Sin responder",
+  aceptado: "Asiste",
+  rechazado: "No asiste",
+};
 
 const ROLES: Record<string, string> = {
   role_admin: "Responsable",
@@ -129,6 +136,7 @@ export class CalendarioComponent implements OnInit {
 
   detalle: Evento | null = null;
   detalleVisible = false;
+  respondiendo = false;
 
   dialogo = false;
   editandoId: string | null = null;
@@ -276,6 +284,40 @@ export class CalendarioComponent implements OnInit {
   verDetalle(e: Evento): void {
     this.detalle = e;
     this.detalleVisible = true;
+  }
+
+  // ── Respuesta del invitado ──
+
+  textoRespuesta(r?: RespuestaEvento): string {
+    return RESPUESTAS[r ?? "pendiente"];
+  }
+
+  /** Se puede responder mientras el evento no haya terminado. */
+  puedeResponder(e: Evento): boolean {
+    return !!e.my_response && new Date(e.ends_at) > new Date();
+  }
+
+  responder(e: Evento, respuesta: "aceptado" | "rechazado"): void {
+    if (this.respondiendo) return;
+    this.respondiendo = true;
+    this.service.responder(e.id, respuesta).subscribe({
+      next: (actualizado) => {
+        this.respondiendo = false;
+        this.detalle = actualizado;
+        this.toast.add({
+          severity: "success",
+          summary:
+            respuesta === "aceptado"
+              ? "Aceptaste la invitación"
+              : "Rechazaste la invitación",
+        });
+        this.cargar();
+      },
+      error: (err: Error) => {
+        this.respondiendo = false;
+        this.avisarError("No se pudo guardar tu respuesta", err);
+      },
+    });
   }
 
   // ── Alta y edición (HU-64) ──

@@ -109,6 +109,8 @@ func TestMaterialRepository_UploadAndCreate_FullAssetFlow(t *testing.T) {
 	assert.Equal(t, "PDF", material.Type)
 	require.NotNil(t, material.File)
 	assert.Equal(t, "asset-1", material.File.ID)
+	// la URL vuelve ya resuelta para que el docente pueda abrir lo que subió
+	assert.Equal(t, "https://images.ctfassets.net/guia.pdf", material.File.URL)
 }
 
 func TestMaterialRepository_UploadAndCreate_UploadFailurePropagates(t *testing.T) {

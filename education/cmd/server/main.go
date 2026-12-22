@@ -193,6 +193,7 @@ func main() {
 			Comment:           commentController,
 			TeacherContent:    teacherContentController,
 			Participante:      participanteController,
+			DocenteAsistencia: controllers.NewDocenteAsistenciaController(courseService, enrollmentService, participanteService),
 			Auditoria:         auditoriaController,
 			Progress:          controllers.NewProgressController(courseService, progressService),
 			CVAchievements:    cvAchievementsController,
