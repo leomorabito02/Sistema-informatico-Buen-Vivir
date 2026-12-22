@@ -276,3 +276,29 @@
     font-size: var(--font-size-xs, 0.75rem);
   }
 }
+
+/* Respuesta de los invitados */
+.invitado {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.respuesta {
+  font-size: var(--font-size-xs, 0.75rem);
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.respuesta[data-r="aceptado"] {
+  color: #15803d;
+}
+
+.respuesta[data-r="rechazado"] {
+  color: #b91c1c;
+}
+
+.evento.rechazado .nombre {
+  text-decoration: line-through;
+  opacity: 0.6;
+}

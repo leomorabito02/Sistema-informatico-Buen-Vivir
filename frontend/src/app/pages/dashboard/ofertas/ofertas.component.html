@@ -898,11 +898,11 @@
           </div>
 
           <!-- Habilidades -->
-          <div *ngIf="candidate.resume?.data?.skills?.length" class="mt-2">
+          <div *ngIf="candidateSkills(candidate).length" class="mt-2">
             <span class="candidate-skills-label">HABILIDADES DESTACADAS</span>
             <div class="flex flex-wrap gap-2">
               <p-tag
-                *ngFor="let skill of candidate.resume?.data?.skills"
+                *ngFor="let skill of candidateSkills(candidate)"
                 [value]="skill.name"
                 [style]="{ 'background-color': '#7a4b40', color: '#ffffff' }"
               ></p-tag>

@@ -72,5 +72,6 @@ func RegisterCalendarRoutes(mux *http.ServeMux, ctrl *controllers.CalendarContro
 	mux.Handle("POST /api/v1/calendar/events", ctrl.Access(true, ctrl.Create))
 	mux.Handle("PUT /api/v1/calendar/events/{id}", ctrl.Access(true, ctrl.Update))
 	mux.Handle("DELETE /api/v1/calendar/events/{id}", ctrl.Access(true, ctrl.Delete))
+	mux.Handle("PUT /api/v1/calendar/events/{id}/response", ctrl.Access(false, ctrl.Respond))
 	mux.Handle("POST /internal/calendar/reminders", reminders)
 }

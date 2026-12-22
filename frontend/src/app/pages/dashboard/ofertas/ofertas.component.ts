@@ -18,7 +18,13 @@ import {
   JobApplication,
 } from "../../../services/job-offer.service";
 import { AuthService } from "../../../services/auth.service";
-import { RxResumeService, Resume } from "../../../services/rxresume.service";
+import {
+  RxResumeService,
+  Resume,
+  Skill,
+} from "../../../services/rxresume.service";
+import { EducationService } from "../../../services/education.service";
+import { conHabilidadesDelCentro } from "../../../shared/utils/cv-enrichment";
 import { UsersService } from "../../../services/users.service";
 import { ProfileService } from "../../../services/profile.service";
 import { WebShareService } from "../../../services/web-share.service";
@@ -77,6 +83,7 @@ export class OfertasComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly webShare = inject(WebShareService);
+  private readonly educationService = inject(EducationService);
 
   readonly centroContacto = CENTRO_CONTACTO;
 
@@ -140,7 +147,11 @@ export class OfertasComponent implements OnInit {
   applicationsDialogVisible = false;
   currentJob: JobOffer | null = null;
   currentJobTitle = "";
-  currentCandidates: { app: JobApplication; resume?: Resume }[] = [];
+  currentCandidates: {
+    app: JobApplication;
+    resume?: Resume;
+    habilidadesCentro?: string[];
+  }[] = [];
   appliedJobs: Set<string> = new Set();
   myApplicationsMap: Map<string, string> = new Map(); // oferta_id -> estado
 
@@ -923,8 +934,19 @@ export class OfertasComponent implements OnInit {
           const candidateData = {
             app,
             resume: undefined as Resume | undefined,
+            habilidadesCentro: [] as string[],
           };
           this.currentCandidates.push(candidateData);
+
+          // Habilidades ganadas en el centro: las mismas que muestra el CV público.
+          this.educationService
+            .getPublicCVAchievements(this.cvId(app))
+            .subscribe({
+              next: (ach) => {
+                candidateData.habilidadesCentro = ach.habilidades ?? [];
+              },
+              error: () => {},
+            });
 
           this.rxResumeService.getPublicResume(this.cvId(app)).subscribe({
             next: (resume) => {
@@ -960,6 +982,17 @@ export class OfertasComponent implements OnInit {
   }
 
   /** CV documents are indexed by user_id. */
+  /** Habilidades del CV más las ganadas en el centro, sin repetir. */
+  candidateSkills(candidate: {
+    resume?: Resume;
+    habilidadesCentro?: string[];
+  }): Skill[] {
+    return conHabilidadesDelCentro(
+      candidate.resume?.data?.skills,
+      candidate.habilidadesCentro ?? [],
+    );
+  }
+
   cvId(app: JobApplication): string {
     return app.usuario_id || app.participante_id;
   }

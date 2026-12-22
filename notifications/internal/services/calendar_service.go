@@ -118,9 +118,9 @@ func (s *CalendarService) Update(ctx context.Context, id, userID string, in Cale
 		return nil, err
 	}
 
-	already := map[string]string{}
+	already := map[string]models.CalendarEventRecipient{}
 	for _, r := range before.Recipients {
-		already[r.UserID] = r.Name
+		already[r.UserID] = r
 	}
 	ev := *before
 	if err := applyInput(&ev, in, names, already); err != nil {
@@ -128,6 +128,14 @@ func (s *CalendarService) Update(ctx context.Context, id, userID string, in Cale
 	}
 	if !ev.StartsAt.Equal(before.StartsAt) {
 		ev.RemindedAt = nil
+	}
+	// Si cambió el horario, quienes ya habían respondido tienen que volver a confirmar.
+	newSchedule := !ev.StartsAt.Equal(before.StartsAt) || !ev.EndsAt.Equal(before.EndsAt)
+	if newSchedule {
+		for i := range ev.Recipients {
+			ev.Recipients[i].Response = models.CalendarResponsePending
+			ev.Recipients[i].RespondedAt = nil
+		}
 	}
 	ev.UpdatedAt = s.now().UTC()
 	if err := s.repo.Save(ctx, &ev); err != nil {
@@ -151,9 +159,13 @@ func (s *CalendarService) Update(ctx context.Context, id, userID string, in Cale
 	if !changed {
 		kept = nil
 	}
+	changedMsg := "El evento cambió. Es el " + cuando(&ev) + "."
+	if newSchedule {
+		changedMsg += " Confirmá de nuevo si vas a ir."
+	}
 	s.send(ctx,
 		invitation(&ev, added),
-		eventPlan(&ev, "modificado", "Evento modificado: "+ev.Title, "El evento cambió. Es el "+cuando(&ev)+".", kept),
+		eventPlan(&ev, "modificado", "Evento modificado: "+ev.Title, changedMsg, kept),
 		eventPlan(before, "cancelado", "Evento cancelado: "+before.Title, "Ya no estás entre los invitados al evento del "+cuando(before)+".", removed),
 	)
 	return &ev, nil
@@ -192,7 +204,7 @@ func (s *CalendarService) SendReminders(ctx context.Context) (int, error) {
 		if !claimed {
 			continue
 		}
-		p := eventPlan(ev, "recordatorio", "Recordatorio: "+ev.Title, "El evento es el "+cuando(ev)+".", recipientIDs(ev))
+		p := eventPlan(ev, "recordatorio", "Recordatorio: "+ev.Title, "El evento es el "+cuando(ev)+".", attendeeIDs(ev))
 		if err := s.notify(ctx, []rules.NotificationPlan{p}); err != nil {
 			errs = append(errs, err, s.repo.ReleaseReminder(ctx, ev.ID))
 			continue
@@ -200,6 +212,52 @@ func (s *CalendarService) SendReminders(ctx context.Context) (int, error) {
 		sent++
 	}
 	return sent, errors.Join(errs...)
+}
+
+// Respond guarda si un invitado acepta o rechaza el evento y le avisa a quien lo creó.
+// Solo responden los invitados, y no se puede responder un evento que ya terminó.
+func (s *CalendarService) Respond(ctx context.Context, id, userID, response string) (*models.CalendarEvent, error) {
+	if response != models.CalendarResponseAccepted && response != models.CalendarResponseRejected {
+		return nil, CalendarValidationError("La respuesta tiene que ser aceptar o rechazar.")
+	}
+	ev, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	idx := -1
+	for i, r := range ev.Recipients {
+		if r.UserID == userID {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		if ev.CreatorID == userID {
+			return nil, CalendarValidationError("Quien creó el evento no responde la invitación.")
+		}
+		return nil, repositories.ErrEventNotFound
+	}
+	now := s.now().UTC()
+	if !ev.EndsAt.After(now) {
+		return nil, CalendarValidationError("El evento ya terminó.")
+	}
+	previous := ev.Recipients[idx].Response
+	if err := s.repo.SetResponse(ctx, id, userID, response, now); err != nil {
+		return nil, err
+	}
+	ev.Recipients[idx].Response = response
+	ev.Recipients[idx].RespondedAt = &now
+
+	if previous != response {
+		verb := "aceptó"
+		if response == models.CalendarResponseRejected {
+			verb = "rechazó"
+		}
+		name := ev.Recipients[idx].Name
+		s.send(ctx, eventPlan(ev, "respuesta", name+" "+verb+" la invitación: "+ev.Title,
+			name+" "+verb+" la invitación al evento del "+cuando(ev)+".", []string{ev.CreatorID}))
+	}
+	return ev, nil
 }
 
 // own devuelve el evento si lo creó el usuario. A quien no lo ve le responde que no existe.
@@ -283,18 +341,24 @@ func validateEvent(in CalendarInput, creatorID string) (CalendarInput, error) {
 }
 
 // applyInput vuelca los datos en el evento. Solo acepta destinatarios habilitados (names)
-// o que ya lo eran (already).
-func applyInput(ev *models.CalendarEvent, in CalendarInput, names, already map[string]string) error {
+// o que ya lo eran (already); a estos últimos les conserva la respuesta.
+func applyInput(ev *models.CalendarEvent, in CalendarInput, names map[string]string, already map[string]models.CalendarEventRecipient) error {
 	recipients := make([]models.CalendarEventRecipient, 0, len(in.RecipientIDs))
 	for _, id := range in.RecipientIDs {
-		name, ok := names[id]
-		if !ok {
-			name, ok = already[id]
+		rec := models.CalendarEventRecipient{EventID: ev.ID, UserID: id, Response: models.CalendarResponsePending}
+		prev, wasInvited := already[id]
+		if wasInvited {
+			rec.Name, rec.Response, rec.RespondedAt = prev.Name, prev.Response, prev.RespondedAt
 		}
-		if !ok {
+		if name, ok := names[id]; ok {
+			rec.Name = name
+		} else if !wasInvited {
 			return CalendarValidationError("Alguno de los destinatarios no está habilitado.")
 		}
-		recipients = append(recipients, models.CalendarEventRecipient{EventID: ev.ID, UserID: id, Name: name})
+		if rec.Response == "" {
+			rec.Response = models.CalendarResponsePending
+		}
+		recipients = append(recipients, rec)
 	}
 	ev.Title, ev.Description, ev.Location = in.Title, in.Description, in.Location
 	ev.StartsAt, ev.EndsAt = in.StartsAt.UTC(), in.EndsAt.UTC()
@@ -306,6 +370,17 @@ func recipientIDs(ev *models.CalendarEvent) []string {
 	ids := make([]string, 0, len(ev.Recipients))
 	for _, r := range ev.Recipients {
 		ids = append(ids, r.UserID)
+	}
+	return ids
+}
+
+// attendeeIDs son los invitados que no rechazaron el evento: a ellos se les recuerda.
+func attendeeIDs(ev *models.CalendarEvent) []string {
+	ids := make([]string, 0, len(ev.Recipients))
+	for _, r := range ev.Recipients {
+		if r.Response != models.CalendarResponseRejected {
+			ids = append(ids, r.UserID)
+		}
 	}
 	return ids
 }

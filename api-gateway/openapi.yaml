@@ -5723,6 +5723,45 @@ paths:
               type: boolean
             Access-Control-Max-Age:
               type: integer
+  /api/v1/calendar/events/{id}/response:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      type: string
+    put:
+      summary: PUT /api/v1/calendar/events/{id}/response
+      operationId: put__api_v1_calendar_events_id_response
+      x-google-backend:
+        address: ${NOTIFICATIONS_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${NOTIFICATIONS_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+    options:
+      summary: CORS preflight for /api/v1/calendar/events/{id}/response
+      operationId: options__api_v1_calendar_events_id_response
+      x-google-backend:
+        address: ${NOTIFICATIONS_SERVICE_URL}
+        path_translation: APPEND_PATH_TO_ADDRESS
+        jwt_audience: ${NOTIFICATIONS_SERVICE_URL}
+      responses:
+        '200':
+          description: OK
+          headers:
+            Access-Control-Allow-Origin:
+              type: string
+            Access-Control-Allow-Methods:
+              type: string
+            Access-Control-Allow-Headers:
+              type: string
+            Access-Control-Expose-Headers:
+              type: string
+            Access-Control-Allow-Credentials:
+              type: boolean
+            Access-Control-Max-Age:
+              type: integer
   /api/v1/users/me/devices:
     post:
       summary: POST /api/v1/users/me/devices

@@ -20,9 +20,19 @@ type CalendarEvent struct {
 	Recipients []CalendarEventRecipient `gorm:"foreignKey:EventID"`
 }
 
+// Respuestas de un invitado a un evento.
+const (
+	CalendarResponsePending  = "pendiente"
+	CalendarResponseAccepted = "aceptado"
+	CalendarResponseRejected = "rechazado"
+)
+
 // CalendarEventRecipient es un destinatario de un evento. Name se guarda cifrado.
 type CalendarEventRecipient struct {
 	EventID string `gorm:"primaryKey;size:64"`
 	UserID  string `gorm:"primaryKey;size:64;index"`
 	Name    string `gorm:"type:text;not null"`
+	// Response es si el invitado aceptó o rechazó la invitación (pendiente hasta que responde).
+	Response    string `gorm:"size:16;not null;default:pendiente"`
+	RespondedAt *time.Time
 }

@@ -47,6 +47,23 @@ describe("OfertasComponent", () => {
     expect(component).toBeTruthy();
   });
 
+  it("postulados: suma las habilidades del centro a las del CV, sin repetir", () => {
+    const skills = component.candidateSkills({
+      resume: {
+        data: { skills: [{ id: "s1", name: "Cocina", level: "" }] },
+      } as never,
+      habilidadesCentro: ["cocina", "Trabajo en equipo"],
+    });
+    expect(skills.map((s) => s.name)).toEqual(["Cocina", "Trabajo en equipo"]);
+  });
+
+  it("postulados: sin CV igual muestra las habilidades del centro", () => {
+    const skills = component.candidateSkills({
+      habilidadesCentro: ["Huerta"],
+    });
+    expect(skills.map((s) => s.name)).toEqual(["Huerta"]);
+  });
+
   it("asks labor-integration for the search text after typing stops", fakeAsync(() => {
     const service = TestBed.inject(JobOfferService);
     const getOffers = spyOn(service, "getOffers").and.returnValue(of([]));

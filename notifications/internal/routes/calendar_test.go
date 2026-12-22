@@ -252,3 +252,101 @@ func TestCalendario_RecordatorioUnaSolaVez(t *testing.T) {
 		t.Errorf("si cambia la fecha se recuerda de nuevo: %s", body)
 	}
 }
+
+func (p *calendarioPrueba) responder(userID, rol, id, respuesta string) (int, string) {
+	p.t.Helper()
+	return p.pedir(userID, rol, http.MethodPut, rutaEventos+"/"+id+"/response", map[string]string{"response": respuesta})
+}
+
+func TestCalendario_InvitadoAceptaORechaza(t *testing.T) {
+	p := nuevoCalendario(t)
+	id := p.crear(time.Now().Add(48*time.Hour), "u-par", "u-vol")
+
+	if body := p.lista("u-par", "role_participant"); !strings.Contains(body, `"my_response":"pendiente"`) {
+		t.Errorf("la invitación arranca pendiente: %s", body)
+	}
+
+	p.avisos = nil
+	if code, body := p.responder("u-par", "role_participant", id, "aceptado"); code != http.StatusOK || !strings.Contains(body, `"my_response":"aceptado"`) {
+		t.Fatalf("aceptar: %d %s", code, body)
+	}
+	if code, _ := p.responder("u-vol", "role_volunteer", id, "rechazado"); code != http.StatusOK {
+		t.Fatalf("rechazar: %d", code)
+	}
+	if len(p.avisos) != 2 || !slices.Equal(p.avisos[0].RecipientUserIDs, []string{"u-doc"}) ||
+		p.avisos[0].Title != "Nombre u-par aceptó la invitación: Taller" ||
+		p.avisos[1].Title != "Nombre u-vol rechazó la invitación: Taller" {
+		t.Errorf("se le avisa a quien creó el evento: %+v", p.avisos)
+	}
+
+	p.avisos = nil
+	p.responder("u-par", "role_participant", id, "aceptado")
+	if len(p.avisos) != 0 {
+		t.Errorf("repetir la misma respuesta no vuelve a avisar: %+v", p.avisos)
+	}
+
+	body := p.lista("u-doc", "role_teacher")
+	if !strings.Contains(body, `"user_id":"u-par","name":"Nombre u-par","response":"aceptado"`) ||
+		!strings.Contains(body, `"user_id":"u-vol","name":"Nombre u-vol","response":"rechazado"`) {
+		t.Errorf("quien creó el evento ve quién acepta y quién rechaza: %s", body)
+	}
+}
+
+func TestCalendario_RespuestaPermisosYValidaciones(t *testing.T) {
+	p := nuevoCalendario(t)
+	id := p.crear(time.Now().Add(48*time.Hour), "u-par")
+	pasado := p.crear(time.Now().Add(-3*time.Hour), "u-par")
+
+	casos := []struct {
+		nombre, user, rol, ev, resp string
+		code                        int
+	}{
+		{"respuesta inválida", "u-par", "role_participant", id, "quizás", http.StatusBadRequest},
+		{"quien lo creó no responde", "u-doc", "role_teacher", id, "aceptado", http.StatusBadRequest},
+		{"un tercero no lo ve", "u-otro", "role_admin", id, "aceptado", http.StatusNotFound},
+		{"evento que no existe", "u-par", "role_participant", "evt-x", "aceptado", http.StatusNotFound},
+		{"evento terminado", "u-par", "role_participant", pasado, "aceptado", http.StatusBadRequest},
+	}
+	for _, c := range casos {
+		if code, body := p.responder(c.user, c.rol, c.ev, c.resp); code != c.code {
+			t.Errorf("%s: %d %s", c.nombre, code, body)
+		}
+	}
+}
+
+func TestCalendario_RespuestasAlEditar(t *testing.T) {
+	p := nuevoCalendario(t)
+	inicio := time.Now().Add(48 * time.Hour)
+	id := p.crear(inicio, "u-par")
+	p.responder("u-par", "role_participant", id, "aceptado")
+
+	ev := evento(inicio, "u-par", "u-vol")
+	ev["title"] = "Taller de huerta"
+	p.pedir("u-doc", "role_teacher", http.MethodPut, rutaEventos+"/"+id, ev)
+	if body := p.lista("u-par", "role_participant"); !strings.Contains(body, `"my_response":"aceptado"`) {
+		t.Errorf("cambiar el título no borra la respuesta: %s", body)
+	}
+
+	p.avisos = nil
+	p.pedir("u-doc", "role_teacher", http.MethodPut, rutaEventos+"/"+id, evento(inicio.Add(2*time.Hour), "u-par", "u-vol"))
+	if body := p.lista("u-par", "role_participant"); !strings.Contains(body, `"my_response":"pendiente"`) {
+		t.Errorf("si cambia el horario hay que volver a confirmar: %s", body)
+	}
+	for _, a := range p.avisos {
+		if strings.HasPrefix(a.Title, "Evento modificado") && !strings.Contains(a.Message, "Confirmá de nuevo") {
+			t.Errorf("el aviso pide confirmar de nuevo: %+v", a)
+		}
+	}
+}
+
+func TestCalendario_NoSeLeRecuerdaAQuienRechazo(t *testing.T) {
+	p := nuevoCalendario(t)
+	id := p.crear(time.Now().Add(23*time.Hour), "u-par", "u-vol")
+	p.responder("u-vol", "role_volunteer", id, "rechazado")
+
+	p.avisos = nil
+	p.pedir("", "", http.MethodPost, "/internal/calendar/reminders", nil)
+	if len(p.avisos) != 1 || !slices.Equal(p.avisos[0].RecipientUserIDs, []string{"u-par"}) {
+		t.Errorf("solo se le recuerda a quien no rechazó: %+v", p.avisos)
+	}
+}
