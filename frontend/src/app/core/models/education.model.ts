@@ -351,6 +351,15 @@ export interface PersonalCourseSubmissionView {
   actividades: PersonalActivityStatus[];
 }
 
+/** Participante inscripto en algún curso del docente (`GET /api/docente/participantes`). */
+export interface ParticipanteDeDocente {
+  participanteId: string;
+  nombre?: string;
+  apellido?: string;
+  /** Títulos de los cursos del docente en los que está inscripto. */
+  cursos: string[];
+}
+
 /** Consolidated personal attendance response (`GET /api/participants/{id}/asistencia-personal`). */
 export interface PersonalAttendanceReport {
   participanteId: string;

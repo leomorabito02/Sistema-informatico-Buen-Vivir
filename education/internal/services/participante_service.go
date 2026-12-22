@@ -29,6 +29,10 @@ type ParticipanteService interface {
 	// AsistenciaPersonal consolidates daily center attendance and course activity submissions
 	// for a participant, optionally filtered by an inclusive YYYY-MM-DD date range.
 	AsistenciaPersonal(ctx context.Context, participanteID, desde, hasta, bearerToken string) (*models.PersonalAttendanceReport, error)
+	// AsistenciaPersonalEnCursos es la asistencia personal que ve un docente interno:
+	// solo las entregas en los cursos indicados (los suyos), sin la asistencia diaria al
+	// centro. Si el participante no está inscripto en ninguno, responde prohibido.
+	AsistenciaPersonalEnCursos(ctx context.Context, participanteID, desde, hasta, bearerToken string, cursoIDs []string) (*models.PersonalAttendanceReport, error)
 }
 
 type participanteService struct {
@@ -375,9 +379,12 @@ func (s *participanteService) buildCourseSubmissionView(
 	return view, nil
 }
 
+// loadCourseSubmissions arma las entregas por curso. Con soloCursos, deja afuera los
+// cursos que no están en ese conjunto.
 func (s *participanteService) loadCourseSubmissions(
 	ctx context.Context,
 	participanteID, desde, hasta string,
+	soloCursos map[string]bool,
 ) ([]models.PersonalCourseSubmissionView, models.PersonalCoursesSummary, error) {
 	enrollments, err := s.enrollmentRepo.ListByParticipant(ctx, participanteID)
 	if err != nil {
@@ -400,6 +407,9 @@ func (s *participanteService) loadCourseSubmissions(
 	totalAct := 0
 	totalEnt := 0
 	for _, e := range enrollments {
+		if soloCursos != nil && !soloCursos[e.CursoID] {
+			continue
+		}
 		view, viewErr := s.buildCourseSubmissionView(ctx, participanteID, e, presente, desde, hasta)
 		if viewErr != nil {
 			return nil, models.PersonalCoursesSummary{}, viewErr
@@ -435,7 +445,7 @@ func (s *participanteService) AsistenciaPersonal(
 	if err != nil {
 		return nil, err
 	}
-	courses, coursesSummary, err := s.loadCourseSubmissions(ctx, participanteID, desde, hasta)
+	courses, coursesSummary, err := s.loadCourseSubmissions(ctx, participanteID, desde, hasta, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -449,11 +459,52 @@ func (s *participanteService) AsistenciaPersonal(
 		ResumenCursos:    coursesSummary,
 		Cursos:           courses,
 	}
-	if s.authClient != nil {
-		if u, nameErr := s.authClient.GetParticipantName(ctx, participanteID, bearerToken); nameErr == nil {
-			report.Nombre = u.FirstName
-			report.Apellido = u.LastName
-		}
-	}
+	s.completarNombre(ctx, report, bearerToken)
 	return report, nil
+}
+
+func (s *participanteService) AsistenciaPersonalEnCursos(
+	ctx context.Context,
+	participanteID, desde, hasta, bearerToken string,
+	cursoIDs []string,
+) (*models.PersonalAttendanceReport, error) {
+	participanteID = strings.TrimSpace(participanteID)
+	if participanteID == "" {
+		return nil, NewValidationError("participanteId es obligatorio")
+	}
+	desde, hasta, err := parseOptionalDateRange(desde, hasta)
+	if err != nil {
+		return nil, err
+	}
+	solo := make(map[string]bool, len(cursoIDs))
+	for _, id := range cursoIDs {
+		solo[id] = true
+	}
+	courses, coursesSummary, err := s.loadCourseSubmissions(ctx, participanteID, desde, hasta, solo)
+	if err != nil {
+		return nil, err
+	}
+	if len(courses) == 0 {
+		return nil, NewForbiddenError("Ese participante no está inscripto en tus cursos.")
+	}
+	report := &models.PersonalAttendanceReport{
+		ParticipanteID:   participanteID,
+		Desde:            desde,
+		Hasta:            hasta,
+		AsistenciaCentro: []models.GeneralAttendance{},
+		ResumenCursos:    coursesSummary,
+		Cursos:           courses,
+	}
+	s.completarNombre(ctx, report, bearerToken)
+	return report, nil
+}
+
+func (s *participanteService) completarNombre(ctx context.Context, report *models.PersonalAttendanceReport, bearerToken string) {
+	if s.authClient == nil {
+		return
+	}
+	if u, err := s.authClient.GetParticipantName(ctx, report.ParticipanteID, bearerToken); err == nil {
+		report.Nombre = u.FirstName
+		report.Apellido = u.LastName
+	}
 }

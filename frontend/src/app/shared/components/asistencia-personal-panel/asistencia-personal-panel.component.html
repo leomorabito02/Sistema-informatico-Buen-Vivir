@@ -82,7 +82,7 @@
 
   <ng-container *ngIf="reporte && !loading && !error">
     <div class="resumen-grid">
-      <div class="resumen-card">
+      <div class="resumen-card" *ngIf="!soloCursos">
         <span class="resumen-label">Asistencia diaria al centro</span>
         <strong class="resumen-valor">
           {{ reporte.resumenCentro.porcentaje | number: "1.0-0" }}%
@@ -117,7 +117,7 @@
       </div>
     </div>
 
-    <section class="bloque-seccion">
+    <section class="bloque-seccion" *ngIf="!soloCursos">
       <h3 class="seccion-titulo">1. Asistencias diarias al centro</h3>
       <p-table
         [value]="reporte.asistenciaCentro"
@@ -156,7 +156,9 @@
     </section>
 
     <section class="bloque-seccion">
-      <h3 class="seccion-titulo">2. Entrega de trabajos por cursos</h3>
+      <h3 class="seccion-titulo">
+        {{ soloCursos ? "" : "2. " }}Entrega de trabajos por cursos
+      </h3>
 
       <p *ngIf="!reporte.cursos.length" class="empty-cell">
         No hay cursos inscriptos registrados para este participante.

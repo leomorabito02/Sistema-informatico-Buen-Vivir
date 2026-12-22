@@ -167,7 +167,11 @@ export const NAV_BY_ROLE: Record<string, MenuItem[]> = {
   role_teacher: [
     { label: "Mis cursos", routerLink: "/dashboard/mis-cursos" },
     { label: "Asistencia", routerLink: "/dashboard/asistencia" },
-    { label: "Seguimiento educativo", routerLink: "/dashboard/seguimiento" },
+    // Asistencia personal de los participantes de sus cursos.
+    {
+      label: "Asistencia personal",
+      routerLink: "/dashboard/asistencia-personal",
+    },
     CALENDARIO,
   ],
   role_company: [
@@ -199,6 +203,7 @@ const NAV_ICONS: Record<string, LucideIconData> = {
   "Mi CV": FileText,
   "Mis contenidos": FileText,
   "Seguimiento educativo": ClipboardList,
+  "Asistencia personal": ClipboardList,
   Auditoría: ShieldCheck,
   "Roles y permisos": ShieldCheck,
   "Contacto con el centro": MessageCircle,

@@ -134,3 +134,49 @@ func TestParticipanteService_AsistenciaPersonal_ResolvesUnpublishedCourseTitle(t
 	assert.Equal(t, "Panadería artesanal (despublicado)", report.Cursos[0].CursoTitulo)
 	assert.Equal(t, "Curso no disponible", report.Cursos[1].CursoTitulo)
 }
+
+func TestParticipanteService_AsistenciaPersonalEnCursos_SoloLosCursosDelDocente(t *testing.T) {
+	enrollments := new(MockEnrollmentRepository)
+	activities := new(MockActivityRepository)
+	attendance := new(MockAttendanceRepository)
+	courses := new(MockCourseRepository)
+	generalRepo := new(MockGeneralAttendanceRepository)
+	submissionRepo := new(MockSubmissionRepository)
+
+	svc := services.NewParticipanteService(nil, enrollments, activities, attendance, courses)
+	services.SetPersonalAttendanceRepos(svc, generalRepo, submissionRepo)
+
+	enrollments.On("ListByParticipant", mock.Anything, "p-1").Return([]models.Enrollment{
+		{CursoID: "c-mio", Estado: models.EnrollmentEstadoActiva, FechaInscripcion: time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)},
+		{CursoID: "c-otro", Estado: models.EnrollmentEstadoActiva, FechaInscripcion: time.Date(2026, 9, 2, 0, 0, 0, 0, time.UTC)},
+	}, nil)
+	attendance.On("ListByParticipant", mock.Anything, "p-1").Return([]models.Attendance{}, nil)
+	courses.On("Get", mock.Anything, "c-mio").Return(&models.Course{ID: "c-mio", Title: "Huerta"}, nil)
+	activities.On("ListByCourse", mock.Anything, "c-mio").Return([]models.Activity{}, nil)
+
+	report, err := svc.AsistenciaPersonalEnCursos(context.Background(), "p-1", "", "", "", []string{"c-mio"})
+
+	require.NoError(t, err)
+	require.Len(t, report.Cursos, 1, "el curso de otro docente no aparece")
+	assert.Equal(t, "Huerta", report.Cursos[0].CursoTitulo)
+	assert.Equal(t, 1, report.ResumenCursos.CursosTotal)
+	assert.Empty(t, report.AsistenciaCentro, "el docente no ve la asistencia diaria al centro")
+	generalRepo.AssertNotCalled(t, "ListByParticipant", mock.Anything, mock.Anything)
+	courses.AssertNotCalled(t, "Get", mock.Anything, "c-otro")
+}
+
+func TestParticipanteService_AsistenciaPersonalEnCursos_ParticipanteAjeno(t *testing.T) {
+	enrollments := new(MockEnrollmentRepository)
+	attendance := new(MockAttendanceRepository)
+	svc := services.NewParticipanteService(nil, enrollments, new(MockActivityRepository), attendance, new(MockCourseRepository))
+
+	enrollments.On("ListByParticipant", mock.Anything, "p-2").Return([]models.Enrollment{
+		{CursoID: "c-otro", Estado: models.EnrollmentEstadoActiva},
+	}, nil)
+	attendance.On("ListByParticipant", mock.Anything, "p-2").Return([]models.Attendance{}, nil)
+
+	_, err := svc.AsistenciaPersonalEnCursos(context.Background(), "p-2", "", "", "", []string{"c-mio"})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "no está inscripto en tus cursos")
+}

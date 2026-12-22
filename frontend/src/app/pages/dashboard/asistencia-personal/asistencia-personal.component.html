@@ -2,9 +2,13 @@
   <div class="header-section">
     <div>
       <h1 class="page-title">Asistencia personal</h1>
-      <p class="page-subtitle">
+      <p class="page-subtitle" *ngIf="!esDocente">
         Elegí un participante activo para consultar y descargar sus asistencias
         diarias al centro y entregas de trabajos por curso.
+      </p>
+      <p class="page-subtitle" *ngIf="esDocente">
+        Elegí un participante de tus cursos para consultar y descargar sus
+        entregas de trabajos en esos cursos.
       </p>
     </div>
   </div>
@@ -27,7 +31,11 @@
       *ngIf="participants.length === 0 && !error && !selectedParticipanteId"
       [compact]="true"
     >
-      No hay participantes activos disponibles todavía.
+      {{
+        esDocente
+          ? "Todavía no hay participantes inscriptos en tus cursos."
+          : "No hay participantes activos disponibles todavía."
+      }}
     </app-empty-state>
 
     <ng-container *ngIf="participants.length > 0">
@@ -66,7 +74,12 @@
           <span class="participant-card__avatar" aria-hidden="true">{{
             p.iniciales
           }}</span>
-          <span class="participant-card__name">{{ p.nombreCompleto }}</span>
+          <span class="participant-card__texto">
+            <span class="participant-card__name">{{ p.nombreCompleto }}</span>
+            <span *ngIf="p.cursos?.length" class="participant-card__cursos">{{
+              p.cursos?.join(" · ")
+            }}</span>
+          </span>
         </button>
       </div>
     </ng-container>
@@ -97,6 +110,7 @@
       <app-asistencia-personal-panel
         [participanteId]="selectedParticipanteId"
         [participanteNombre]="selectedParticipanteNombre"
+        [soloCursos]="esDocente"
       ></app-asistencia-personal-panel>
     </section>
   </ng-container>

@@ -55,6 +55,11 @@ export class AsistenciaPersonalPanelComponent implements OnChanges {
   @Input({ required: true }) participanteId = "";
   @Input() participanteNombre = "";
   @Input() compacto = false;
+  /**
+   * Modo docente interno: pide solo las entregas en sus cursos y no muestra la
+   * asistencia diaria al centro.
+   */
+  @Input() soloCursos = false;
 
   loading = false;
   error = "";
@@ -101,9 +106,10 @@ export class AsistenciaPersonalPanelComponent implements OnChanges {
 
     this.loading = true;
     this.error = "";
-    this.education
-      .getParticipantPersonalAttendance(id, desde, hasta)
-      .subscribe({
+    const pedido = this.soloCursos
+      ? this.education.getTeacherParticipantAttendance(id, desde, hasta)
+      : this.education.getParticipantPersonalAttendance(id, desde, hasta);
+    pedido.subscribe({
         next: (data) => {
           this.reporte = data;
           this.loading = false;
@@ -130,6 +136,7 @@ export class AsistenciaPersonalPanelComponent implements OnChanges {
       const tabla = reporteAsistenciaPersonal(
         this.reporte,
         this.participanteNombre,
+        { soloCursos: this.soloCursos },
       );
       await descargarReporteMultiSeccion(tabla, formato);
     } catch {

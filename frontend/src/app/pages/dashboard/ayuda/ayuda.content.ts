@@ -77,9 +77,11 @@ const DOCENTE: AyudaTema[] = [
     ],
   },
   {
-    pregunta: "¿Dónde veo cómo avanza el grupo?",
+    pregunta: "¿Dónde veo cómo avanza cada participante?",
     pasos: [
-      "Seguimiento educativo: asistencia y avance de cada participante en tus cursos.",
+      "En el menú, Asistencia personal lista a los participantes de tus cursos.",
+      "Elegís uno y ves qué actividades entregó en cada uno de tus cursos.",
+      "Podés filtrar por fechas y descargar el reporte en Excel o PDF.",
     ],
   },
 ];

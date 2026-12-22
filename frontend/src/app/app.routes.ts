@@ -241,9 +241,7 @@ export const routes: Routes = [
       },
       {
         path: "seguimiento",
-        canActivate: [
-          rolesGuard("role_admin", "role_volunteer", "role_teacher"),
-        ],
+        canActivate: [rolesGuard("role_admin", "role_volunteer")],
         loadComponent: () =>
           import("./pages/dashboard/seguimiento/seguimiento.component").then(
             (m) => m.SeguimientoComponent,
@@ -283,7 +281,9 @@ export const routes: Routes = [
       },
       {
         path: "asistencia-personal",
-        canActivate: [adminOrVolunteerGuard],
+        canActivate: [
+          rolesGuard("role_admin", "role_volunteer", "role_teacher"),
+        ],
         loadComponent: () =>
           import("./pages/dashboard/asistencia-personal/asistencia-personal.component").then(
             (m) => m.AsistenciaPersonalComponent,
