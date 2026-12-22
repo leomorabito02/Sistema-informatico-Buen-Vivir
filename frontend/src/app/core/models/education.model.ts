@@ -66,7 +66,7 @@ export function portadaUrl(
 
 /** Devuelve el enlace efectivo de un material: el archivo subido o la URL externa. */
 export function materialHref(m: Material): string | null {
-  return m.file?.url ?? m.url ?? null;
+  return m.file?.url || m.url || null;
 }
 
 export type CourseMode = "Presencial" | "Virtual" | "Mixta";
